@@ -43,6 +43,10 @@
       location.reload();
     }catch(e){ alert('구글 로그인에 실패했어요: ' + (e && e.message || e)); }
   };
+  window.gmSiteLogout = async function(){
+    await init();
+    await firebase.auth().signOut();
+  };
   window.claude = {use: async function(n){
     try{
       var x = await Promise.race([init(), new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},12000);})]);

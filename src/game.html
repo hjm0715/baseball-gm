@@ -227,6 +227,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13px}
 .fav{color:var(--amber);margin-right:3px}
 .link[data-act=player]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .pv{position:fixed;z-index:70;width:max-content;max-width:min(300px,calc(100vw - 16px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:5px;font-size:13px;pointer-events:none}
+.pv[hidden]{display:none!important}
 .pv-h{display:flex;align-items:center;gap:8px}.pv-h b{flex:1}
 .pv-r{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted)}
 .pv-memo{font-size:12px;background:var(--panel2);border-radius:6px;padding:5px 8px;border-left:3px solid var(--amber)}
@@ -2209,10 +2210,12 @@ function showPv(el){
 }
 function hidePv(){clearTimeout(pvTimer);const pv=document.getElementById('pv');if(pv)pv.hidden=true;}
 const pvLink=e=>e.target.closest&&e.target.closest('.link[data-act=player],[data-pv]');
-document.addEventListener('pointerover',e=>{const el=pvLink(e);if(el&&e.pointerType==='mouse'&&!(e.relatedTarget&&el.contains(e.relatedTarget))){clearTimeout(pvTimer);pvTimer=setTimeout(()=>showPv(el),250);}});
+document.addEventListener('pointerover',e=>{const el=pvLink(e);if(!el&&e.pointerType==='mouse'){hidePv();return;}if(el&&e.pointerType==='mouse'&&!(e.relatedTarget&&el.contains(e.relatedTarget))){clearTimeout(pvTimer);pvTimer=setTimeout(()=>showPv(el),250);}});
 document.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const el=pvLink(e);if(el&&!(e.relatedTarget&&el.contains(e.relatedTarget)))hidePv();});
 document.addEventListener('touchstart',e=>{const el=pvLink(e);if(!el){hidePv();return;}clearTimeout(pvTimer);pvTimer=setTimeout(()=>{showPv(el);pvSuppress=true;},450);},{passive:true});
 document.addEventListener('touchmove',()=>clearTimeout(pvTimer),{passive:true});
+window.addEventListener('scroll',()=>hidePv(),{passive:true});
+document.addEventListener('pointerleave',()=>hidePv());window.addEventListener('blur',()=>hidePv());
 document.addEventListener('touchend',()=>clearTimeout(pvTimer),{passive:true});
 document.addEventListener('contextmenu',e=>{if(pvLink(e))e.preventDefault();});
 window.addEventListener('scroll',hidePv,{passive:true});

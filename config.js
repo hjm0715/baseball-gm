@@ -12,4 +12,4 @@ window.GM_FIREBASE = {
 };
 
 /* 방문자 통계 (Google 애널리틱스 측정 ID, 예: "G-ABC123XYZ"). 비워 두면 통계를 모으지 않습니다. */
-window.GM_GA_ID = "";
+window.GM_GA_ID = "G-5WZLP4JZ3G";

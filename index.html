@@ -70,6 +70,16 @@ button,select,input,textarea{font:inherit;color:inherit}
 .club h1{font-size:1.25rem;white-space:nowrap}
 .club .sub{font-size:12px;color:var(--muted)}
 .hstats{display:flex;gap:16px;margin-left:auto;flex-wrap:wrap}
+.gbtn{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:999px;padding:10px 18px;font:600 15px/1.2 inherit;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.gbtn:hover{background:#f6f8fb;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.gbtn svg{width:20px;height:20px;flex:none}
+.gbtn.sm{padding:6px 12px;font-size:13px;gap:7px}.gbtn.sm svg{width:16px;height:16px}
+.card.login-card{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.login-card .lc-t{flex:1;min-width:220px}
+.login-card h2{margin:0 0 4px;font-size:18px}
+.login-card p{margin:0;font-size:13px;color:var(--muted)}
+.login-card .lc-x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:13px;text-decoration:underline}
+.login-ok{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--good,#15803d);font-weight:600}
 .hstat{display:flex;flex-direction:column;line-height:1.2}
 .hstat b{font-family:var(--f-mono);font-size:15px}
 .hstat span{font-size:11px;color:var(--muted);letter-spacing:.04em}
@@ -2164,6 +2174,23 @@ async function cloudLoadNow(){
   catch(e){toast('불러오기에 실패했어요. 잠시 후 다시 시도해 주세요.');}
 }
 function cloudMetaText(m){return `${m.year} 시즌 · ${esc(m.team)} · ${esc(m.gm)} 단장${m.rec?' · '+esc(m.rec):''} · ${new Date(m.savedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 저장`;}
+/* ---------- 사이트 구글 로그인 안내 ---------- */
+const G_SVG='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+const siteOn=()=>!!window.gmSiteLogin,siteG=()=>!!(window.gmSiteUser&&window.gmSiteUser.google);
+function loginLater(){try{return +localStorage.getItem('gm_login_later')||0;}catch(e){return 0;}}
+function siteLoginCard(start){
+  if(!siteOn())return '';
+  if(siteG())return start?`<p class="login-ok" style="margin:0">✅ ${window.gmSiteUser.name?esc(window.gmSiteUser.name)+'님, ':''}구글 계정으로 로그인돼 있어요. 게임이 자동으로 저장되고 어느 기기에서든 이어서 할 수 있어요.</p>`:'';
+  if(!start&&Date.now()-loginLater()<3*864e5)return '';
+  return `<div class="card login-card"><div class="lc-t"><h2>☁️ 구글 로그인하고 어디서나 이어하기</h2>
+    <p>로그인하면 <b>휴대폰·태블릿·컴퓨터 어디서든</b> 같은 구단을 이어서 운영할 수 있어요. 로그인하지 않으면 이 브라우저에만 저장돼서, 기록을 지우거나 기기를 바꾸면 게임이 사라져요.</p></div>
+    <div class="row" style="gap:10px;align-items:center"><button class="gbtn" data-act="siteLogin">${G_SVG}Google로 로그인</button>${start?'':'<button class="lc-x" data-act="loginLater">나중에</button>'}</div></div>`;
+}
+function siteLoginChip(){
+  if(!siteOn())return '';
+  return siteG()?`<div class="hstat" title="구글 계정에 자동 저장 중"><b style="font-size:13px">☁️ 저장 중</b><span>${esc(window.gmSiteUser.name||'구글 계정')}</span></div>`
+    :`<div class="hstat" style="justify-content:center"><button class="gbtn sm" data-act="siteLogin" title="구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요">${G_SVG}로그인</button></div>`;
+}
 function cloudBanner(){return cloud.newer&&cloud.meta?`<div class="cloud-banner"><span>온라인 계정에 더 최근 저장이 있어요: ${cloudMetaText(cloud.meta)}</span><span class="btn-group"><button class="btn sm primary" data-act="cloudLoad">불러오기</button><button class="btn sm" data-act="cloudDismiss">지금 게임 유지</button></span></div>`:'';}
 function exportCode(){return btoa(unescape(encodeURIComponent(JSON.stringify(S))));}
 function importCode(c){const o=JSON.parse(decodeURIComponent(escape(atob(c.trim()))));if(!o||!o.teams||!o.players)throw new Error('bad');return o;}
@@ -2342,7 +2369,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${cloudBanner()}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -2386,6 +2413,7 @@ function renderStart(){
     <p>10개 구단, 144경기 정규시즌, 와일드카드부터 한국시리즈까지. 단장으로서 타순과 마운드를 짜고, 트레이드와 FA, 신인 드래프트로 구단을 우승으로 이끄세요. 구단주의 신뢰를 잃으면 해임됩니다.</p>
   </div></section>
   <main class="wrap stack">
+    ${siteLoginCard(true)}
     ${cloud.meta?`<div class="card cloud-cont"><div class="card-h"><h2>이어서 하기</h2><span class="muted small">온라인 계정에 저장된 게임</span></div><p style="margin:0 0 10px">${cloudMetaText(cloud.meta)}</p><button class="btn primary" data-act="cloudLoad">이어서 하기</button></div>`
       :`<p class="muted small" style="margin:0">${cloud.status==='checking'?'저장된 게임을 찾는 중이에요…':cloud.status==='local'?'게임은 자동으로 저장돼요. 구단 운영 탭에서 구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요.':''}</p>`}
     <div class="card"><div class="card-h"><h2>맡을 구단을 고르세요</h2><span class="muted small">구단과 선수는 모두 가상입니다 · 이름과 색으로 어느 구단인지 떠올려 보세요</span></div>
@@ -2413,6 +2441,7 @@ function renderHeader(){
       <div class="hstat"><b style="color:${S.cash<0?'var(--bad)':'inherit'}">${won(S.cash)}</b><span>운영 자금</span></div>
       <div class="hstat"><b style="color:${fanMood(S.fans)[2]}">${fanMood(S.fans)[1]}</b><span>팬 여론</span></div>
       <div class="hstat" style="min-width:96px"><b>${Math.round(S.owner)}</b><span>구단주 신뢰</span><div class="meter ${om}" style="margin-top:3px"><i style="width:${S.owner}%"></i></div></div>
+      ${siteLoginChip()}
     </div></div>
     <nav class="tabs" aria-label="메뉴">${tabs.map(([k,l])=>`<button class="tab" data-act="tab" data-arg="${k}" ${ui.tab===k?'aria-current="page"':''}>${l}</button>`).join('')}</nav>
   </header>`;
@@ -3117,7 +3146,7 @@ function renderOffice(){
    <div class="card span2"><div class="card-h"><h2>저장 관리</h2><span class="muted small">온라인 계정 + 이 브라우저에 자동 저장</span></div>
     <div class="cloud-box"><span id="cloudDot" class="cloud-dot ${cloud.status}" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>온라인 계정 저장</b><div id="cloudStat" class="small muted">${esc(cloudStatusText())}</div>
       <div class="small muted" style="margin-top:4px">구글로 로그인하면 어느 기기에서든 같은 게임을 이어서 할 수 있어요. 로그인하지 않으면 이 브라우저에서만 이어집니다. 세이브는 나만 볼 수 있어요.</div></div>
-      ${window.gmSiteLogin?`<div style="margin-top:8px">${window.gmSiteUser&&window.gmSiteUser.google?`<span class="small">구글 계정 연결됨${window.gmSiteUser.name?' · '+esc(window.gmSiteUser.name):''}</span>`:`<button class="btn sm primary" data-act="siteLogin">구글로 로그인해서 다른 기기에서도 이어하기</button>`}</div>`:''}
+      ${window.gmSiteLogin?`<div style="margin-top:8px">${window.gmSiteUser&&window.gmSiteUser.google?`<span class="small">구글 계정 연결됨${window.gmSiteUser.name?' · '+esc(window.gmSiteUser.name):''}</span>`:`<button class="gbtn" data-act="siteLogin">${G_SVG}Google로 로그인해서 다른 기기에서도 이어하기</button>`}</div>`:''}
       ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button><button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button></span>`:''}</div>
     <p class="muted small" style="margin:12px 0 8px">로그인 없이 옮기려면 저장 코드를 복사해 두었다가 아래 칸에 붙여넣고 불러오세요.</p>
     <textarea id="saveCode" class="inp" rows="3" placeholder="저장 코드를 붙여넣으세요" style="font-family:var(--f-mono);font-size:11px"></textarea>
@@ -3358,6 +3387,7 @@ function act(a,v,el,e){
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
     case 'siteLogin':if(window.gmSiteLogin)window.gmSiteLogin();return;
+    case 'loginLater':try{localStorage.setItem('gm_login_later',String(Date.now()));}catch(e){}toast('3일 뒤에 다시 알려드릴게요. 상단의 로그인 버튼으로 언제든 로그인할 수 있어요.');render();return;
     case 'cloudSaveNow':clearTimeout(cloud.timer);cloud.lastStr='';cloudSave();toast('온라인 계정에 저장합니다.');return;
     case 'cloudDismiss':cloud.newer=false;render();cloudSave();return;
     case 'newgameGo':S=null;ui.confirm=null;ui.preview=buildLeague();ui.startTeam=null;ui.tab='home';try{localStorage.removeItem(LS_KEY);}catch(err){}render();return;

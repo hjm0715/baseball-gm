@@ -1025,6 +1025,8 @@ function simDay(){
   if(S.day%10===9){const f=S.fans,d=f<20?-2:f<30?-1:f>=80?1:f>=70?0.5:0;
     if(d){S.owner=clamp(S.owner+d,0,100);news(d<0?`팬 여론이 '${fanMood(f)[1]}' 상태라 구단주가 우려하고 있습니다 (구단주 신뢰 ${d}).`:`팬 여론이 '${fanMood(f)[1]}' 상태라 구단주가 흡족해합니다 (구단주 신뢰 +${d}).`,d<0?'bad':'good');}}
   if(S.day%10===9)hotSeatCheck();
+  if(S.day===14||S.day===59){try{genSeasonReqs();}catch(e){console.warn(e);}}
+  try{sreqTick();}catch(e){}
   (S.fanHist=S.fanHist||[]).push(Math.round(S.fans*10)/10);if(S.fanHist.length>60)S.fanHist.shift();
   S.day++;
   if(S.day<F_SWAP_DAY&&S.day%15===7)seasonImports();
@@ -1286,13 +1288,89 @@ function genFieldReqs(){
   if(keep)reqs.push({type:'keep',id:keep.id,name:keep.name,text:`${isFranchise(keep)?'프랜차이즈 스타 ':''}${keep.name} 선수는 우리 팀에 꼭 필요합니다. 내부 FA로 꼭 잡아 주세요.`,st:'open'});
   _an=null;const needs=teamNeeds(ut);
   for(const nd of needs.slice(0,2)){if(reqs.filter(r=>r.type==='pos').length>=(keep?1:2))break;
-    reqs.push({type:'pos',k:nd.a.k,area:nd.a.n,v:nd.v,text:`${nd.a.n} 부문이 리그 ${nd.rank}위로 약합니다. 지금 주전보다 나은 선수를 데려와 주세요.`,st:'open'});}
+    {const fc=S.fa.map(P).filter(p=>p&&nd.a.match(p)&&nd.a.better(p,nd.a.val(ut),ut)).sort((a,b)=>ovr(b)-ovr(a))[0];
+    reqs.push({type:'pos',k:nd.a.k,area:nd.a.n,v:nd.v,text:`${nd.a.n} 부문이 리그 ${nd.rank}위로 약합니다. ${(SREQ_TXT[nd.a.k]||'지금 주전보다 나은 선수를 데려와 주세요.').split('. ').slice(-1)[0]}${fc?` FA 중에는 ${fc.name}(${fc.pos}, OVR ${ovr(fc)})이(가) 눈에 띕니다.`:''}`,st:'open'});}}
   const fo=FOREIGN_MAX-foreignCount(ut);
   if(fo>0)reqs.push({type:'foreign',n:fo,text:`외국인 선수 자리가 ${fo}개 비어 있습니다. 시즌 전에 꼭 채워 주세요.`,st:'open'});
   S.fieldReqs={mgr:m.name,list:reqs.slice(0,3)};
   if(reqs.length)news(`${m.name} 감독이 FA 시장 현장 요청 ${S.fieldReqs.list.length}건을 전달했습니다.`);
 }
+/* ---------- 시즌 중 현장 요청 ---------- */
+const SREQ_TXT={sp:'선발이 5회를 못 버티니 불펜까지 무너집니다. 이닝을 먹어 줄 선발 한 명만 구해 주세요.',rp:'7·8회만 되면 불안합니다. 믿고 맡길 불펜 투수가 필요합니다.',c:'안방이 약합니다. 투수들을 잘 이끌어 줄 포수가 필요해요.',if:'내야에 구멍이 있어요. 주전급 내야수 한 명이면 훨씬 단단해집니다.',of:'외야가 약합니다. 주전으로 쓸 외야수를 데려와 주세요.',con:'찬스에서 방망이가 안 맞습니다. 정확하게 칠 줄 아는 타자가 필요해요.',pow:'한 방이 없어요. 담장을 넘길 거포가 있으면 경기가 달라집니다.',eye:'타자들이 공을 너무 못 골라요. 출루 잘하는 타자가 필요합니다.',spd:'뛸 수 있는 선수가 없어요. 발 빠른 선수가 있으면 작전을 걸 수 있습니다.',def:'수비 실책으로 내주는 경기가 많아요. 수비 잘하는 선수가 필요합니다.',dep:'주전이 쉬면 대신 나갈 선수가 없어요. 쓸 만한 백업이 필요합니다.',
+  lsp:'로테이션에 왼손 선발이 없어요. 좌타자 많은 팀을 만나면 답이 없습니다. 왼손 선발이 필요해요.',lrp:'상대 좌타자를 잡아 줄 왼손 불펜이 부족해요. 왼손 불펜 투수 한 명 부탁드립니다.',lbat:'타선이 오른손 일색이라 상대가 우완만 내면 꽉 막힙니다. 왼손 타자가 필요해요.'};
+const SREQ_STYLE={small:['spd','저는 뛰는 야구를 하고 싶은데, '],power:['pow','저는 시원하게 치는 야구를 원하는데, '],bullpen:['rp','불펜으로 승부하는 게 제 야구인데, '],starter:['sp','선발이 길게 던져 줘야 하는 야구인데, ']};
+const SREQ_NAME={lsp:'왼손 선발',lrp:'왼손 불펜',lbat:'왼손 타자'};
+function sreqMatch(r,p,t){
+  if(!p||(t&&p.team===t.id&&r.type!=='area'&&false))return false;
+  assignHands(p);
+  if(r.type==='area'){const a=AREAS.find(x=>x.k===r.k);return !!(a&&a.match(p)&&a.better(p,a.val(t),t));}
+  if(r.k==='lsp')return p.pos==='SP'&&p.throws==='L'&&ovr(p)>=topAvg(pitchers(t).filter(q=>q.pos==='SP'),5)-2;
+  if(r.k==='lrp')return p.pos==='RP'&&p.throws==='L'&&ovr(p)>=topAvg(pitchers(t).filter(q=>q.pos==='RP'),6)-1;
+  if(r.k==='lbat'){const lu=luPlayers(t),av=lu.length?lu.reduce((x,q)=>x+ovr(q),0)/lu.length:50;return !isP(p)&&(p.bats==='L'||p.bats==='S')&&ovr(p)>=av-1;}
+  return false;
+}
+function sreqStill(r,t){
+  if(r.type==='area'){_an=null;const x=analyzeAll()[t.id].find(y=>y.a.k===r.k);return x&&x.rank>=6;}
+  t.roster.map(P).forEach(assignHands);
+  if(r.k==='lsp')return t.rot.map(P).filter(p=>p&&p.throws==='L').length===0;
+  if(r.k==='lrp')return pitchers(t).filter(p=>p.pos==='RP'&&p.act&&p.throws==='L').length<=1;
+  if(r.k==='lbat')return luPlayers(t).filter(p=>p.bats==='L'||p.bats==='S').length<=2;
+  return false;
+}
+function sreqCand(r,t,youth,used){
+  const pool=S.teams.filter(x=>x.id!==t.id).flatMap(x=>x.roster.map(P)).concat((S.fa||[]).map(P)).filter(p=>p&&!p.inj&&!p.foreign&&!p.asia&&!isFranchise(p)&&!(used||[]).includes(p.id)&&sreqMatch(r,p,t));
+  pool.sort((a,b)=>(youth?(a.age<=26)-(b.age<=26):0)*-1||ovr(b)-ovr(a));
+  const p=pool[Math.min(pool.length-1,Math.floor(rand()*Math.min(3,pool.length)))];
+  return p?{id:p.id,name:p.name}:null;
+}
+function genSeasonReqs(){
+  const ut=T(S.user),m=mgrOf(ut),round=S.day<40?1:2,due=round===1?55:DEADLINE;
+  _an=null;const an=analyzeAll()[ut.id],cands=[];
+  const st=SREQ_STYLE[m.style];
+  if(st){const x=an.find(y=>y.a.k===st[0]);if(x&&x.rank>=5)cands.push({type:'area',k:st[0],rank:x.rank,pre:st[1],pri:20+x.rank});}
+  teamNeeds(ut).forEach(x=>cands.push({type:'area',k:x.a.k,rank:x.rank,pri:x.rank+(['sp','rp','c','if','of'].includes(x.a.k)?2:0)}));
+  ['lsp','lrp','lbat'].forEach(k=>{const r={type:'hand',k};if(sreqStill(r,ut))cands.push({...r,pri:k==='lsp'?9:7});});
+  cands.sort((a,b)=>b.pri-a.pri);
+  const list=[];
+  for(const c of cands){if(list.length>=2)break;if(list.some(x=>x.k===c.k))continue;
+    const base=SREQ_TXT[c.k];if(!base)continue;
+    let text=c.pre?c.pre+base:base;
+    if(m.style==='youth')text+=' 가능하면 젊은 선수면 좋겠어요.';
+    const r={type:c.type,k:c.k,name:c.type==='area'?AREAS.find(a=>a.k===c.k).n:SREQ_NAME[c.k],rank:c.rank||0,text,st:'open',due};
+    r.cand=sreqCand(r,ut,m.style==='youth',list.map(x=>x.cand&&x.cand.id));
+    list.push(r);}
+  S.sreq={y:S.year,round,mgr:m.name,list,due};
+  list.forEach(r=>news(`${m.name} 감독: "${r.text}"`));
+  if(!list.length)news(`${m.name} 감독: "지금 전력이면 충분합니다. 이대로 밀고 가겠습니다."`,'good');
+}
+function sreqDone(r,by,trade){
+  r.st='done';r.by=by;S.owner=clamp(S.owner+2,0,100);S.fans=clamp(S.fans+1.5,0,100);S.mood=clamp((S.mood||0)+0.002,-0.006,0.006);
+  news(`현장 요청 완료: ${r.name} 보강${by?` (${by}${trade?', 트레이드':''})`:''}. ${S.sreq.mgr} 감독이 "이제 해볼 만합니다!"라며 반겼습니다 (구단주 신뢰 +2).`,'good');
+}
+function sreqTick(){
+  const q=S.sreq;if(!q||q.y!==S.year||q.closed||S.day<q.due)return;q.closed=true;
+  const ut=T(S.user);let ok=0,bad=0;
+  for(const r of q.list){if(r.st==='open'){if(!sreqStill(r,ut)){r.st='done';r.self=true;ok++;S.owner=clamp(S.owner+1,0,100);}else{r.st='fail';bad++;S.owner=clamp(S.owner-1.5,0,100);S.mood=clamp((S.mood||0)-0.001,-0.006,0.006);}}}
+  if(ok||bad)news(`${q.mgr} 감독: ${bad?`"요청드린 ${q.list.filter(r=>r.st==='fail').map(r=>r.name).join(', ')} 보강이 끝내 안 됐네요. 있는 선수로 버텨 보겠습니다." (구단주 신뢰 -${bad*1.5})`:'"선수들이 스스로 약점을 메웠습니다. 다행입니다."'}`,bad?'bad':'good');
+}
+function seasonReqHtml(){
+  const q=S.sreq;if(!q||q.y!==S.year||S.phase!=='season'||!q.list.length)return '';
+  const tag=r=>r.st==='done'?'<span class="tag f">완료</span>':r.st==='fail'?'<span class="tag inj">실패</span>':'<span class="tag cl">진행 중</span>';
+  const cand=r=>{const p=r.cand&&P(r.cand.id);if(!p||r.st!=='open')return '';const t=p.team!=null?T(p.team):null;
+    return `<div class="small muted" style="margin-top:4px">감독이 눈여겨본 선수: <button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button> (${t?esc(t.short):'FA'} · ${esc(p.pos)} · ${hb(p)} · OVR ${ovr(p)})</div>`;};
+  const btn=r=>{if(r.st!=='open')return '';const p=r.cand&&P(r.cand.id);
+    if(p&&p.team!=null&&p.team!==S.user&&!tradeOpen())return `<button class="btn sm primary" data-act="tradeFor" data-arg="${p.id}">트레이드 문의</button>`;
+    if(p&&p.team==null)return `<button class="btn sm primary" data-act="player" data-arg="${p.id}">영입 제안</button>`;
+    return `<button class="btn sm" data-act="tab" data-arg="trade">트레이드</button>`;};
+  const left=q.due-S.day;
+  return `<div class="card span2 req-card"><div class="card-h"><h2>현장 요청 · ${esc(q.mgr)} 감독</h2><span class="muted small">${q.closed?'평가 완료':`${q.due===DEADLINE?'트레이드 마감':q.due+'경기'}까지 D-${left}`}</span></div>
+   <ul class="sec-list">${q.list.map(r=>`<li class="sec-${r.st==='done'?'info':r.st==='fail'?'urgent':'todo'}"><span class="sec-dot"></span><span class="t">${tag(r)} <b>${esc(r.name)}</b>${r.rank?` <span class="muted small">리그 ${r.rank}위</span>`:''} “${esc(r.text)}”${r.by?` <span class="muted small">→ ${esc(r.by)} 영입</span>`:r.self?' <span class="muted small">→ 기존 선수로 해결</span>':''}${cand(r)}</span>${btn(r)}</li>`).join('')}</ul>
+   <p class="small muted" style="margin:8px 0 0">트레이드나 영입으로 들어주면 구단주 신뢰 +2, 팬 여론과 선수단 분위기가 좋아져요. 기한까지 못 들어주면 구단주 신뢰 -1.5.</p></div>`;
+}
 function reqOnSign(p,t,trade){
+  if(S.phase==='season'&&S.sreq&&S.sreq.y===S.year&&!S.sreq.closed&&t.id===S.user){
+    for(const r of S.sreq.list)if(r.st==='open'&&sreqMatch(r,p,t))sreqDone(r,p.name,trade);
+    return;}
   const fr=S.fieldReqs;if(!fr||S.phase!=='off')return;
   for(const r of fr.list){if(r.st!=='open')continue;
     if(r.type==='keep'&&r.id===p.id){if(t.id===S.user){r.st='done';news(`현장 요청 완료: ${p.name} 재계약`,'good');}else{r.st='fail';news(`현장 요청 실패: ${p.name}이(가) ${tname(t)}로 떠났습니다.`,'bad');}}
@@ -2184,6 +2262,7 @@ function secItems(){
     if(asiaCount(ut)<ASIA_MAX)add('todo','아시아쿼터 자리가 비어 있어요.','tab','intl','외국인 영입');
     const rank=standings().indexOf(ut)+1;if(S.day>=40&&rank>S.target+1)add('info',`지금 ${rank}위로 구단주 목표(${S.target}위)보다 낮아요.`,'tab','scout','전력 분석');
     ut.roster.map(P).filter(p=>isFranchise(p)&&((p.ct==='fa'&&p.yrs<=1&&S.year-(p.faYear||0)>=3)||(p.ct==='res'&&(p.svc||0)>=(p.hs?8:7)-1))).forEach(p=>add('info',`프랜차이즈 스타 ${p.name}이(가) 이번 시즌 뒤 FA가 될 수 있어요. 놓치면 팬들이 실망해요.`,'player',p.id,'선수 보기'));
+    {const q=S.sreq;if(q&&q.y===S.year&&!q.closed)q.list.filter(r=>r.st==='open').forEach(r=>{const p=r.cand&&P(r.cand.id);add('todo',`현장 요청(${q.mgr} 감독): ${r.name} 보강을 원해요. 기한까지 ${q.due-S.day}경기 남았어요.${p?` 감독은 ${p.team!=null?T(p.team).short+' ':'FA '}${p.name}을(를) 눈여겨보고 있어요.`:''}`,p&&p.team!=null&&!tradeOpen()?'tradeFor':'tab',p&&p.team!=null&&!tradeOpen()?String(p.id):'trade',p&&p.team!=null&&!tradeOpen()?'트레이드 문의':'트레이드');});}
     const ws=ut.streak;if(ws<=-5)add('info',`${-ws}연패 중이에요. 라인업이나 마운드를 바꿔 볼까요?`,'tab','roster','로스터');
   }
   if(S.phase==='post')add('info',S.post.champion===null?(S.post.seeds.includes(S.user)?'포스트시즌을 치르고 있어요. 힘내세요!':'우리 팀은 가을야구에 못 나갔어요. 포스트시즌이 끝나면 오프시즌이 시작돼요.'):'포스트시즌이 끝났어요. 시즌 결산을 확인해 주세요.','tab','home','홈으로');
@@ -2441,6 +2520,7 @@ function renderHome(){
       </div>
     </div>
     ${secCard()}
+    ${seasonReqHtml()}
     ${fanHtml()}
     ${offersHtml()}
     ${briefHtml()}
@@ -2755,7 +2835,7 @@ function renderTrade(){
   if(closed)return `<div class="card"><div class="card-h"><h2>트레이드</h2></div><p class="muted">${closed}</p></div>`;
   const ut=T(S.user),others=S.teams.filter(t=>t.id!==S.user);
   if(ui.tradeTeam===null)ui.tradeTeam=others[0].id;
-  const ot=T(ui.tradeTeam),ev=tradeEval();
+  const ot=T(ui.tradeTeam),ev=tradeEval(),sqh=seasonReqHtml();
   const PO=['C','1B','2B','3B','SS','LF','CF','RF','DH','SP','RP'],tp=ui.trPos||'all';
   const posOk=p=>tp==='all'||(tp==='P'?isP(p):tp==='H'?!isP(p):p.pos===tp);
   const pickRow=(p,sel,act)=>`<div class="pick ${sel.includes(p.id)?'on':''}" data-act="${act}" data-arg="${p.id}" role="checkbox" aria-checked="${sel.includes(p.id)}" tabindex="0"><span>${sel.includes(p.id)?'■':'□'}</span><span class="nm" data-pv="${p.id}">${p.fav?'★ ':''}${esc(p.name)} ${roleTagsHtml(p,1)}${tagsOf(p)}<div class="meta">${POS_KO[p.pos]} · ${hb(p)} · ${p.age}세 · ${won(p.sal)} · ${ctLabel(p)}</div><div class="meta">${luStat(p,p.id===T(p.team).cl)}</div></span><span class="ovr">${ovr(p)}</span></div>`;
@@ -2771,6 +2851,7 @@ function renderTrade(){
   const pct=clamp(ev.ratio*100,0,130);
   const verdict=!ev.get.length||!ev.give.length?'양쪽에서 선수를 한 명 이상 고르세요.':ev.ratio>=1?'수락할 가능성이 높습니다.':ev.ratio>=0.85?'조금만 더 얹으면 받아들일 것 같습니다.':'이 조건으로는 거절할 것입니다.';
   return `<div class="grid two">
+   ${sqh}
    ${offersHtml()}
    ${tradeRecHtml(true)}
    <div class="card span2"><div class="card-h"><h2>트레이드 협상</h2>${S.phase==='season'?`<span class="muted small">마감까지 ${DEADLINE-S.day}경기</span>`:''}</div>
@@ -3254,6 +3335,7 @@ function act(a,v,el,e){
       news(`${c.name} 감독과 ${c.want}년 연봉 ${won(c.sal)}에 계약했습니다 (${MGR_STYLES[c.style].n}).`,'good');toast(`${c.name} 감독 취임`);commit();return;}
     case 'mgrRenew':{const m=T(S.user).mgr;if(!m||m.yrs>0)return;m.sal=sr(m.sal*1.1);m.yrs=Math.max(1,m.want||2);news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');commit();return;}
     case 'scoutTeam':ui.scoutTeam=+v;render();return;
+    case 'tradeFor':{const p=P(+v);if(!p||p.team==null)return;ui.tradeTeam=p.team;ui.give=[];ui.get=[p.id];ui.msg='';ui.tab='trade';ui.modal=null;render();window.scrollTo(0,0);return;}
     case 'tradeWith':ui.tradeTeam=+v;ui.give=[];ui.get=[];ui.tab='trade';render();window.scrollTo(0,0);return;
     case 'ticket':S.ticket=+v;commit();return;
     case 'rename':{

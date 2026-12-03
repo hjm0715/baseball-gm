@@ -32,6 +32,7 @@ head='''<!doctype html>
 <script src="config.js"></script>
 <script src="firebase-adapter.js"></script>
 <script src="analytics.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
 '''

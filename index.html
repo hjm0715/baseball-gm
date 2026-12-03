@@ -17,12 +17,13 @@
 <script src="config.js"></script>
 <script src="firebase-adapter.js"></script>
 <script src="analytics.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap"></noscript>
 <style>
 /* Layout: sticky front-office header + scrollable tab rail; cards on an auto-fit grid; the scoreboard tile stays dark in both themes */
 :root{
@@ -3496,6 +3497,16 @@ function boot(data){
   if(!S)ui.preview=buildLeague();
   render();
 }
+{const r0=render;render=function(){try{r0();}catch(e){console.error(e);const app=document.getElementById('app');if(!app)return;
+  app.innerHTML=`<main class="wrap stack" style="padding-top:40px"><div class="card"><div class="card-h"><h2>화면을 그리다 문제가 생겼어요</h2></div>
+   <p style="margin:0 0 12px">게임 기록은 안전하게 저장돼 있어요. 아래 버튼으로 다시 시도해 보세요.</p>
+   <div class="row"><button class="btn primary" id="rcHome">홈 화면으로</button><button class="btn" id="rcReload">새로고침</button><button class="btn" id="rcCopy">세이브 코드 복사</button></div>
+   <p class="muted small" style="margin:10px 0 0">계속 이 화면이 나오면 '세이브 코드 복사'로 기록을 백업해 두세요. 오류: ${esc(String(e&&e.message||e)).slice(0,160)}</p></div></main>`;
+  const on=(id,f)=>{const b=document.getElementById(id);if(b)b.onclick=f;};
+  on('rcHome',()=>{ui.tab='home';ui.modal=null;ui.sec=false;render();});
+  on('rcReload',()=>location.reload());
+  on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
+}};}
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 setTimeout(cloudInit,0);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloud.col&&cloud.timer){clearTimeout(cloud.timer);cloudSave();}});

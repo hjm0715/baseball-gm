@@ -45,7 +45,7 @@
   };
   window.claude = {use: async function(n){
     try{
-      var x = await init();
+      var x = await Promise.race([init(), new Promise(function(_,rej){setTimeout(function(){rej(new Error('timeout'));},12000);})]);
       if (n === 'db') return {collection: function(p){return col(x.fs, p);}};
       if (n === 'user') return {id: async function(){return x.uid;}};
     }catch(e){ console.warn('Firebase 연결 실패', e); }

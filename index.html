@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796290567"></script>
-<script src="firebase-adapter.js?v=1796290567"></script>
-<script src="analytics.js?v=1796290567"></script>
+<script src="config.js?v=1796307695"></script>
+<script src="firebase-adapter.js?v=1796307695"></script>
+<script src="analytics.js?v=1796307695"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2372,7 +2372,7 @@ function secItems(){
     }
     if(S.offStage==='draft'&&S.draft){
       if(!S.draft.done&&S.draft.order[S.draft.pick]===S.user)add('urgent','신인 드래프트에서 우리 지명 차례예요.','tab','home','지명하기');
-      if(S.draft.done&&ut.roster.length>ROSTER_MAX)add('urgent',`정식선수가 ${ut.roster.length}명이에요. ${ut.roster.length-ROSTER_MAX}명을 정리해야 새 시즌을 시작할 수 있어요.`,'tab','roster','로스터 정리');
+      if(S.draft.done&&ut.roster.length>ROSTER_MAX)add('urgent',`정식선수가 ${ut.roster.length}명이에요. ${ut.roster.length-ROSTER_MAX}명을 정리해야 새 시즌을 시작할 수 있어요. 로스터 탭에 방출 추천을 준비해 뒀어요.`,'tab','roster','방출 추천 보기');
       else if(S.draft.done)add('todo','드래프트가 끝났어요. 준비되면 새 시즌을 시작해 주세요.','tab','home','홈으로');
     }
   }
@@ -2744,6 +2744,54 @@ function playerMiniTable(list){
   return `<table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>OVR</th><th>POT</th><th>연봉</th></tr></thead><tbody>
   ${list.map(p=>`<tr><td class="l name">${nameBtn(p)}</td><td class="l">${POS_KO[p.pos]}</td><td>${p.age}</td>${ovrCell(p)}${rc(p.pot)}<td>${won(p.sal)}</td></tr>`).join('')}</tbody></table>`;
 }
+/* ---------- 방출 추천 ---------- */
+function releaseRecs(n){
+  const t=T(S.user),ros=t.roster.map(P).filter(Boolean);
+  const prot=new Set([...t.lineup.map(e=>e.id),...t.rot,t.cl].filter(x=>x!=null));
+  const grp=p=>isP(p)?p.pos:(['LF','CF','RF'].includes(p.pos)?'OF':['1B','DH'].includes(p.pos)?'1B':p.pos);
+  const keepN={SP:7,RP:10,C:3,OF:5,'1B':2,'2B':2,'3B':2,SS:2};
+  const by={};ros.forEach(p=>{(by[grp(p)]=by[grp(p)]||[]).push(p);});
+  Object.values(by).forEach(a=>a.sort((x,y)=>ovr(y)-ovr(x)));
+  const out=[];
+  for(const p of ros){
+    if(prot.has(p.id))continue;
+    const o=ovr(p),up=Math.max(0,(p.pot||o)-o);
+    if(p.age<=22&&up>=8)continue;            // 유망주
+    if(isFranchise(p)&&o>=55)continue;
+    const g=grp(p),rk=by[g].indexOf(p)+1,kn=keepN[g]||3,cost=releaseCost(p);
+    let keep=o+(p.age<=24?up*0.6:p.age<=27?up*0.3:0)-(p.age>=33?(p.age-32)*1.5:0)+(rk<=kn?8:0)-(p.inj>=30?3:0);
+    if(p.foreign||p.asia)keep+=o>=60?20:-4;
+    keep+=Math.min(12,cost*1.5);              // 비싸게 방출해야 하면 덜 추천
+    const why=[];
+    why.push(`${POS_KO[p.pos]||p.pos} ${rk}번째 (OVR ${o})`);
+    if(rk>kn)why.push('같은 포지션에 더 나은 선수가 많음');
+    if(p.age>=33)why.push(`${p.age}세 · 기량 하락 시기`);
+    else if(up<=2&&p.age>=26)why.push('더 성장하기 어려움');
+    if(p.foreign||p.asia)why.push(o<60?'외국인 자리를 차지하지만 활약이 부족':'외국인 선수');
+    if(!isP(p)&&p.st&&p.st.pa>=40&&p.st.ab&&p.st.h/p.st.ab<0.22)why.push(`올해 타율 ${(p.st.h/p.st.ab).toFixed(3).slice(1)}`);
+    if(isP(p)&&p.ps&&p.ps.outs>=45&&p.ps.er!=null&&p.ps.er*27/p.ps.outs>5.5)why.push(`올해 평균자책 ${(p.ps.er*27/p.ps.outs).toFixed(2)}`);
+    if(p.inj>=30)why.push(`장기 부상 (${p.inj}일)`);
+    out.push({p,keep,cost,why});
+  }
+  return out.sort((a,b)=>a.keep-b.keep).slice(0,n||6);
+}
+function releaseRecHtml(){
+  const t=T(S.user),over=Math.max(0,t.roster.length-ROSTER_MAX);
+  if(S.phase==='post')return '';
+  const recs=releaseRecs(Math.max(6,over));if(!recs.length)return '';
+  const open=over>0||ui.relOpen;
+  const row=r=>{const p=r.p,cf=ui.confirm==='rel'+p.id;
+    return `<li class="sec-${over?'urgent':'todo'}"><span class="sec-dot"></span><span class="t"><button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button> <span class="muted small">${esc(POS_KO[p.pos]||p.pos)} · ${p.age}세 · OVR ${ovr(p)} · 연봉 ${won(p.sal)}${p.act?' · 1군':''}</span>
+      <div class="small muted" style="margin-top:3px">${r.why.map(esc).join(' · ')}</div>
+      <div class="small" style="margin-top:2px">방출 비용 <b>${r.cost>0?won(r.cost):'없음'}</b>${r.cost>0?' (남은 연봉을 지급해요)':''}</div></span>
+      ${cf?`<span class="btn-group"><button class="btn sm danger" data-act="release" data-arg="${p.id}">방출 확정</button><button class="btn sm" data-act="cancel">취소</button></span>`:`<button class="btn sm" data-act="relAsk" data-arg="${p.id}">방출</button>`}</li>`;};
+  return `<div class="card span2" id="relRec"><div class="card-h"><h2>🧹 방출 추천</h2><span class="muted small">정식선수 ${t.roster.length}/${ROSTER_MAX}${over?` · <b style="color:var(--bad)">${over}명 정리해야 새 시즌을 시작할 수 있어요</b>`:''}</span></div>
+   ${open?`<p class="muted small" style="margin:0 0 8px">주전·선발 로테이션·마무리와 유망주는 빼고, 실력·나이·성장 가능성·같은 포지션 경쟁·방출 비용을 따져서 내보내도 아쉬움이 적은 순서로 골랐어요.</p>
+   <ul class="sec-list">${recs.map(row).join('')}</ul>
+   ${over?`<div class="row" style="margin-top:10px">${ui.confirm==='relAll'?`<button class="btn danger" data-act="relAll">추천 ${over}명 방출 확정 (비용 ${won(recs.slice(0,over).reduce((a,r)=>a+r.cost,0))})</button><button class="btn" data-act="cancel">취소</button>`:`<button class="btn primary" data-act="relAllAsk">추천 순서대로 ${over}명 한 번에 방출</button>`}</div>`:''}
+   ${over?'':'<div class="row" style="margin-top:8px"><button class="btn sm" data-act="relToggle">접기</button></div>'}`
+   :`<div class="row"><span class="muted small" style="flex:1">자리만 차지하는 선수 ${recs.length}명을 골라 두었어요. 로스터 자리가 필요하거나 연봉을 정리하고 싶을 때 참고하세요.</span><button class="btn sm" data-act="relToggle">추천 보기</button></div>`}</div>`;
+}
 function renderRoster(){
   const t=T(S.user);ensureLineup(t);
   const hs=hitters(t),ps=pitchers(t);
@@ -2754,6 +2802,7 @@ function renderRoster(){
   const offPos=t.lineup.filter(e=>e.pos!=='DH'&&P(e.id).pos!==e.pos).map(e=>P(e.id).name);
   const inj=t.lineup.filter(e=>P(e.id).inj).map(e=>P(e.id).name);
   return `<div class="grid two">
+   ${releaseRecHtml()}
    <div class="card"><div class="card-h"><h2>선발 라인업</h2><span class="btn-group"><button class="btn sm" data-act="autoAct">1군 자동 구성</button><button class="btn sm" data-act="autoLU">라인업 자동 편성</button></span></div>
     <label class="row small" style="gap:8px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" id="autoRet" data-act="autoRet" ${S.autoReturn!==false?'checked':''}> 부상에서 돌아온 주전(라인업·선발·마무리)은 원래 자리로 자동 복귀</label>
     <div class="lu">${t.lineup.map((e,i)=>{const p=P(e.id);return `<div class="lu-row"><span class="ord">${i+1}</span>
@@ -3331,6 +3380,12 @@ function act(a,v,el,e){
     case 'closeModal':ui.modal=null;ui.confirm=null;render();return;
     case 'releaseAsk':ui.confirm='release';render();return;
     case 'cancel':ui.confirm=null;render();return;
+    case 'relAsk':ui.confirm='rel'+v;render();return;
+    case 'relToggle':ui.relOpen=!ui.relOpen;render();return;
+    case 'relAllAsk':ui.confirm='relAll';render();return;
+    case 'relAll':{const t=T(S.user),over=Math.max(0,t.roster.length-ROSTER_MAX);const recs=releaseRecs(over).slice(0,over);let tot=0;
+      for(const r of recs){const p=r.p;if(isFranchise(p))fanHit(p,8,5,'을(를) 방출해');const c=releaseCost(p);tot+=c;p.tyrs=0;p.home=false;p.ct=null;p.faGrade=null;S.cash-=c;if(S.fin)S.fin.release+=c;toFA(p);p.yrs=1;}
+      news(`선수단 정리: ${recs.map(r=>r.p.name).join(', ')} 방출 (지급액 ${won(tot)})`);ui.confirm=null;ensureLineup(t);toast(`${recs.length}명을 방출했어요.`);commit();return;}
     case 'release':{const p=P(+v);if(!p||p.team!==S.user)return;const cost=releaseCost(p);if(isFranchise(p))fanHit(p,8,5,'을(를) 방출해');p.tyrs=0;p.home=false;p.ct=null;p.faGrade=null;S.cash-=cost;if(S.fin)S.fin.release+=cost;toFA(p);p.yrs=1;news(`${p.name} 방출 (잔여 연봉 ${won(cost)})`);ui.modal=null;ui.confirm=null;ensureLineup(T(S.user));toast(`${p.name} 선수를 방출했습니다.`);commit();return;}
     case 'role':{const p=P(+v);p.pos=p.pos==='SP'?'RP':'SP';if(p.pos==='SP')p.sta=Math.max(p.sta,50);ensureLineup(T(S.user));commit();return;}
     case 'offer':{

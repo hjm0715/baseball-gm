@@ -1806,8 +1806,8 @@ function startSeason(first){
   const pool=S.fa.map(P).sort((a,b)=>ovr(b)-ovr(a));
   for(const p of pool.slice(40)){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
-  const sr=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
-  {let tg=Math.max(2,sr.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}S.target=clamp(tg,1,9);}
+  const srk=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
+  {let tg=Math.max(2,srk.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}S.target=clamp(tg,1,9);}
   const bc=70;S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0};
@@ -2705,6 +2705,7 @@ function homeOff(){
 }
 function homeDraft(){
   const d=S.draft,ut=T(S.user);
+  if(!d)return `<div class="card"><p>오프시즌 진행 상태를 불러오지 못했어요.</p><button class="btn primary" data-act="newSeason">새 시즌 시작하기</button></div>`;
   if(d.done){
     const mine=d.log.filter(x=>x.t===S.user).map(x=>P(x.id)).filter(Boolean);
     return `<div class="grid"><div class="card span2"><div class="card-h"><h2>드래프트 완료</h2><span class="muted small">우리 팀 ${ut.roster.length}/${ROSTER_MAX}명</span></div>
@@ -3494,6 +3495,7 @@ function boot(data){
   if(S){if(S.faDay==null)S.faDay=0;if(!S.faLog)S.faLog=[];if(S.phase==='off'&&S.offStage==='fa'){try{sanitizeBids();}catch(e){}}
     if(!S.v2){for(const p of Object.values(S.players)){if(p.ct==null){p.ct=p.foreign||p.asia?'for':'res';p.svc=p.svc??clamp(p.age-22,0,12);p.hs=p.hs??true;p.svcDays=0;}}
       S.teams.forEach(t=>{autoActive(t,false);fixTeam(t);});S.v2=true;}}
+  if(S&&S.teams&&S.phase==='off'&&!S.offStage&&!S.draft){try{S.cash-=70;startSeason(true);news('새 시즌을 시작하다 멈췄던 게임을 복구했습니다.','good');save();}catch(e){console.warn(e);}}
   if(!S)ui.preview=buildLeague();
   render();
 }

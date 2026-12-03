@@ -2490,6 +2490,12 @@ function renderStart(){
     <div class="row" style="margin-top:14px"><button class="btn primary" data-act="startGo" ${sel===null?'disabled':''}>단장 취임하기</button>
       <button class="btn" data-act="reroll">리그 새로 생성</button><span class="muted small">다음 단계에서 구단주와 단장 계약을 맺습니다.</span><span class="muted small">${sel===null?'먼저 구단을 선택하세요.':''}</span></div>
     </div>
+    <details class="card"><summary style="cursor:pointer;font-weight:600">📋 저장 코드로 이어하기 <span class="muted small" style="font-weight:400">— 다른 곳(Claude 등)에서 하던 게임 옮겨 오기</span></summary>
+      <p class="muted small" style="margin:10px 0 8px">하던 게임의 <b>구단 운영 → 저장 관리 → 저장 코드 복사</b>를 누른 뒤, 여기에 붙여넣고 불러오기를 누르세요.</p>
+      <textarea id="saveCode" class="inp" rows="3" placeholder="저장 코드를 붙여넣으세요" style="font-family:var(--f-mono);font-size:11px"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn primary" data-act="import">불러오기</button></div>
+      ${ui.msg?`<p class="small" style="margin:8px 0 0">${esc(ui.msg)}</p>`:''}
+    </details>
   </main>`;
 }
 function renderHeader(){
@@ -3450,7 +3456,7 @@ function act(a,v,el,e){
       const fallback=()=>{ta.value=code;ta.select();ui.msg='';toast('코드를 선택해 두었습니다. 직접 복사하세요.');};
       try{navigator.clipboard.writeText(code).then(()=>toast('저장 코드를 복사했습니다.'),fallback);}catch(err){fallback();}
       return;}
-    case 'import':{try{const o=importCode(document.getElementById('saveCode').value);S=o;ui.tab='home';ui.modal=null;toast('불러왔습니다.');commit();}catch(err){ui.msg='저장 코드를 읽을 수 없습니다. 코드 전체를 정확히 붙여넣었는지 확인하세요.';render();}return;}
+    case 'import':{try{const o=importCode(document.getElementById('saveCode').value);ui.tab='home';ui.modal=null;ui.startStep=null;ui.msg='';boot({S:o});save();toast(`${tname(T(S.user))} 게임을 불러왔습니다.`);}catch(err){ui.msg='저장 코드를 읽을 수 없습니다. 코드 전체를 정확히 붙여넣었는지 확인하세요.';render();}return;}
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
     case 'siteLogin':if(window.gmSiteLogin)window.gmSiteLogin();return;

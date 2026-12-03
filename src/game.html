@@ -1127,7 +1127,9 @@ function computeAwards(){
     ['다승',(p=>p?lab(p)+' '+p.ps.w+'승':'-')(best(all.filter(isP),p=>p.ps.w))],
     ['세이브',(p=>p?lab(p)+' '+p.ps.sv:'-')(best(all.filter(isP),p=>p.ps.sv))]];
 }
+const gmTrack=(n,p)=>{try{if(window.gmTrack)window.gmTrack(n,p||{});}catch(e){}};
 function enterReview(){
+  gmTrack('season_complete',{season_no:(S.history||[]).length+1});
   const ur=S.finalRank.indexOf(S.user)+1,po=S.post;
   const ut=T(S.user),pr=capPayroll(ut),over=Math.max(0,pr-CAP);
   if(over>0)S.capViol=(S.capViol||0)+1;else S.capViol=0;
@@ -3219,11 +3221,12 @@ function act(a,v,el,e){
       const t=T(S.user);if(ui.cityIn!=null)t.city=ui.cityIn;if(ui.nameIn)t.name=ui.nameIn;
       const tm=gmTerms(ui.gmPick||'std',ui.gmRaise);
       S.gmc={type:tm.type,years:tm.years,start:S.year,sal:tm.sal,mod:tm.mod,modYears:tm.modYears,winBonus:tm.winBonus};S.gmEarn=0;
+      gmTrack('game_start',{team:t.short});
       startSeason(true);S.owner=tm.trust;if(tm.cash){S.cash+=tm.cash;}
       ui.startStep=null;ui.tab='home';S.secIntro=true;ui.sec=true;
       news(`${S.gm} 단장이 ${tname(t)}와 ${tm.years}년 ${tm.n} 계약 (연봉 ${won(tm.sal)})을 맺고 취임했습니다.${tm.cash?` 모기업이 운영 자금 ${won(tm.cash)}을 추가로 투자합니다.`:''}`,'good');commit();return;}
     case 'tab':ui.tab=v;ui.modal=null;ui.confirm=null;render();window.scrollTo(0,0);return;
-    case 'sim':doSim(+v);commit();return;
+    case 'sim':if(!ui._played){ui._played=1;gmTrack('play_session');}doSim(+v);commit();return;
     case 'post1':simPostGame();commit();return;
     case 'postSeries':{const r=S.post.round;let k=0;while(S.post.champion===null&&S.post.round===r&&k++<10)simPostGame();commit();return;}
     case 'postAll':{let k=0;while(S.post.champion===null&&k++<40)simPostGame();commit();return;}

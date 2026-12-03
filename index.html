@@ -1180,8 +1180,65 @@ function enterReview(){
   S.history.unshift({y:S.year,rank:ur,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
   {const na=achCheckNew();S.review.newAch=na;na.forEach(a=>news(`업적 달성: ${a.ic} ${a.n} (+${a.pt}점)`,'good'));}
   S.phase='off';S.offStage='review';
+  try{genPosting();}catch(e){console.warn(e);}
   if(fired||(gmEnd&&!gmEnd.renew))S.fired=true;
   if(S.autoBoard!==false)setTimeout(()=>boardPost(true),300);
+}
+/* ---------- 포스팅 (KBO-MLB 포스팅 협정) ---------- */
+const USD=14; // 100만 달러 = 14억 원 (환율 1,400원)
+const MLB_CITY=['LA','뉴욕','샌디에이고','샌프란시스코','시애틀','보스턴','시카고','텍사스','토론토','애틀랜타','디트로이트','밀워키','휴스턴','필라델피아','애리조나'];
+function postFee(m){return m<=25?m*0.2:m<=50?5+(m-25)*0.175:9.375+(m-50)*0.15;} // 보장 계약 총액(백만 달러) → 이적료(백만 달러)
+function postSvc(p){return (p.svc||0)+(((p.svcDays||0)>=SVC_DAYS&&S.phase==='off'&&S.offStage==='review'&&S.postDone!==S.year)?1:0);}
+function postEligible(p){return p&&p.team!=null&&!p.foreign&&!p.asia&&p.ct==='res'&&postSvc(p)>=7&&p.age<=32&&ovr(p)>=62;}
+function mlbValue(p){const o=ovr(p),a=p.age+1;return Math.max(1,1.5+Math.pow(Math.max(0,o-61),1.9)*0.55)*(a<=26?1.3:a<=28?1.12:a<=30?0.9:0.7);}
+function mlbChance(p){let c=clamp((ovr(p)-58)*0.09,0.12,0.95);if(p.age>=30)c*=0.8;return c;}
+function usdTxt(m){const w=Math.round(m*100);return w>=10000?`${Math.floor(w/10000)}억${w%10000?' '+(w%10000).toLocaleString()+'만':''} 달러`:`${w.toLocaleString()}만 달러`;}
+function genPosting(){
+  const ut=T(S.user);
+  const c=ut.roster.map(P).filter(postEligible).filter(p=>ovr(p)>=66||rand()<0.55).sort((a,b)=>ovr(b)-ovr(a)).slice(0,2);
+  S.posting={y:S.year,list:c.map(p=>({id:p.id,name:p.name,st:'req',again:(p.postDenied||0)>0}))};
+  c.forEach(p=>news(`${p.name}(OVR ${ovr(p)})이(가) 메이저리그 도전을 위해 구단에 포스팅을 요청했습니다.${p.postDenied?' 작년에 이어 두 번째 요청입니다.':''}`,'good'));
+}
+function postingCard(){
+  const q=S.posting;if(!q||q.y!==S.year||!q.list.length||S.offStage!=='review')return '';
+  const row=r=>{const p=P(r.id);if(!p)return '';const v=mlbValue(p),lo=v*0.75,hi=v*1.3;
+    return `<li class="sec-${r.st==='ok'?'info':r.st==='no'?'urgent':'todo'}"><span class="sec-dot"></span><span class="t"><button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button> <span class="muted small">${esc(p.pos)} · ${p.age}세 · OVR ${ovr(p)}${isFranchise(p)?' · 프랜차이즈 스타':''}</span>
+      <div class="small" style="margin-top:3px">"${r.again?'작년에도 말씀드렸지만, 꼭 한 번 큰 무대에서 뛰어 보고 싶습니다.':'더 큰 무대에서 제 실력을 시험해 보고 싶습니다. 보내 주십시오.'}"</div>
+      <div class="small muted" style="margin-top:3px">예상 계약 ${usdTxt(lo)}~${usdTxt(hi)} → 예상 이적료 <b>${won(postFee(lo)*USD)}~${won(postFee(hi)*USD)}</b> · 계약 성사 가능성 ${Math.round(mlbChance(p)*100)}%</div></span>
+      ${r.st==='req'?`<span class="btn-group"><button class="btn sm primary" data-act="postOk" data-arg="${p.id}">포스팅 허락</button><button class="btn sm" data-act="postNo" data-arg="${p.id}">거절</button></span>`:`<span class="tag ${r.st==='ok'?'f':'inj'}">${r.st==='ok'?'허락함':'거절함'}</span>`}</li>`;};
+  return `<div class="card span2"><div class="card-h"><h2>⚾ 메이저리그 포스팅 요청</h2><span class="muted small">KBO-MLB 포스팅 협정 · 1군 7시즌 이상 보류 선수</span></div>
+   <ul class="sec-list">${q.list.map(row).join('')}</ul>
+   <details class="small muted" style="margin-top:8px"><summary>이적료는 어떻게 정해지나요?</summary><p style="margin:6px 0 0">MLB 구단과 맺은 <b>보장 계약 총액</b>에 따라 원소속 구단이 이적료를 받습니다 (KBO 규정).<br>· 2,500만 달러 이하: 총액의 20%<br>· 2,500만~5,000만 달러: 500만 달러 + 2,500만 달러 초과분의 17.5%<br>· 5,000만 달러 초과: 937만 5천 달러 + 5,000만 달러 초과분의 15%<br>계약하지 못하면 선수는 팀에 그대로 남습니다. 거절하면 팬과 선수가 실망합니다. 결정하지 않고 오프시즌을 시작하면 거절한 것으로 처리돼요. (환율 1달러 = 1,400원)</p></details></div>`;
+}
+function runPosting(){
+  if(S.postDone===S.year)return;S.postDone=S.year;
+  const res=[];
+  const q=S.posting&&S.posting.y===S.year?S.posting:{list:[]};
+  for(const r of q.list){const p=P(r.id);if(!p||p.team!==S.user)continue;
+    if(r.st!=='ok'){r.st='no';p.postDenied=(p.postDenied||0)+1;S.fans=clamp(S.fans-(isFranchise(p)?3:1.5),0,100);
+      fanEv(`${p.name} 포스팅 거절이라니… 선수 꿈은 생각 안 하나`,'bad');news(`구단이 ${p.name}의 포스팅 요청을 거절했습니다. 선수는 아쉬움을 감추지 못했습니다.`,'bad');continue;}
+    res.push(postOne(p,true));}
+  // 다른 구단 선수들
+  for(const t of S.teams){if(t.id===S.user)continue;
+    t.roster.map(P).filter(p=>postEligible(p)&&ovr(p)>=66&&rand()<0.5).slice(0,1).forEach(p=>{const r=postOne(p,false);if(r.ok)news(`${tname(t)} ${p.name}, 포스팅으로 ${r.city} 구단과 ${r.yrs}년 ${usdTxt(r.m)} 계약. ${t.short}에는 이적료 ${won(r.fee)}이 들어갑니다.`);});}
+  S.postRes={y:S.year,list:res};
+}
+function postOne(p,mine){
+  const t=T(p.team);
+  if(rand()>mlbChance(p)){if(mine)news(`${p.name}, 포스팅 협상 기간(30일) 동안 MLB 구단과 계약하지 못해 팀에 남습니다.`,'');return {name:p.name,ok:false};}
+  const m=Math.round(mlbValue(p)*(0.75+rand()*0.55)*10)/10,yrs=clamp(Math.round(m/9)+1,1,6),fee=Math.round(postFee(m)*USD*100)/100,city=pick(MLB_CITY);
+  S.cash+=mine?fee:0;
+  const rec={name:p.name,pos:p.pos,ovr:ovr(p),y:S.year,city,m,yrs,fee,team:t.id};
+  (t.mlb=t.mlb||[]).push(rec);
+  if(mine){S.owner=clamp(S.owner+2,0,100);S.fans=clamp(S.fans+(isFranchise(p)?1:2),0,100);
+    fanEv(`${p.name} 메이저리그 진출 축하해! 가서 잘해라`,'good');
+    news(`${p.name}, ${city} 구단과 ${yrs}년 ${usdTxt(m)}에 계약하며 메이저리그에 진출합니다! 이적료 ${won(fee)}이 구단에 들어왔습니다 (구단주 신뢰 +2).`,'good');}
+  removeFromTeam(p);S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];
+  return {...rec,ok:true};
+}
+function postResHtml(){
+  const r=S.postRes;if(!r||r.y!==S.year||!r.list.length)return '';
+  return `<div class="note" style="margin-top:8px"><b>포스팅 결과</b> · ${r.list.map(x=>x.ok?`${esc(x.name)}: ${esc(x.city)} 구단과 ${x.yrs}년 ${usdTxt(x.m)} 계약 → 이적료 <b>${won(x.fee)}</b> 입금`:`${esc(x.name)}: 계약 불발, 팀에 잔류`).join(' · ')}</div>`;
 }
 function develop(p){
   const o=ovr(p);let g;
@@ -1197,6 +1254,7 @@ function faAsk(p){if(p.foreign&&isNewImport(p))return Math.min(askSalary(p),newC
 function faWant(p){return S.phase==='season'?1:wantYears(p);}
 function toFA(p){const prev=p.team;removeFromTeam(p);p.prev=prev;if(!S.fa.includes(p.id))S.fa.push(p.id);}
 function doOffseason(){
+  try{runPosting();}catch(e){console.warn(e);}
   {const u=T(S.user);S.teamArch=S.teamArch||{};
    S.teamArch[S.year]={rec:`${u.w}승 ${u.l}패 ${u.d}무`,rank:S.finalRank?S.finalRank.indexOf(S.user)+1:null,post:(S.history[0]&&S.history[0].y===S.year)?S.history[0].post:'',
      bat:u.roster.map(P).filter(p=>!isP(p)&&p.st.g).map(p=>({id:p.id,name:p.name,pos:p.pos,age:p.age,s:{...p.st}})),
@@ -2301,6 +2359,7 @@ function secItems(){
   if(S.phase==='post')add('info',S.post.champion===null?(S.post.seeds.includes(S.user)?'포스트시즌을 치르고 있어요. 힘내세요!':'우리 팀은 가을야구에 못 나갔어요. 포스트시즌이 끝나면 오프시즌이 시작돼요.'):'포스트시즌이 끝났어요. 시즌 결산을 확인해 주세요.','tab','home','홈으로');
   if(S.phase==='off'){
     if(S.offStage==='review')add('todo','시즌 결산을 확인하고 오프시즌을 시작해 주세요.','tab','home','결산 보기');
+    if(S.offStage==='review'&&S.posting&&S.posting.y===S.year)S.posting.list.filter(r=>r.st==='req').forEach(r=>add('urgent',`${r.name} 선수가 메이저리그 포스팅을 요청했어요. 허락하면 계약 규모에 따라 이적료를 받아요.`,'tab','home','결정하기'));
     if(S.offStage==='fa'){
       ((S.fieldReqs||{}).list||[]).filter(r=>r.st==='open').forEach(r=>add('urgent',`현장 요청: ${r.text}`,r.type==='keep'?'player':r.type==='pos'?'reqGo':'tab',r.type==='keep'?String(r.id):r.type==='pos'?(AREA_FAPOS[r.k]||'all'):'intl',r.type==='keep'?'재계약 제안':'보러 가기'));
       S.fa.map(P).filter(p=>(p.bids||[]).some(b=>b.t===S.user)).forEach(p=>{const r=rankedBids(p).findIndex(x=>x.b.t===S.user)+1;if(r>1)add('urgent',`${p.name} 영입전에서 우리 제안이 ${r}순위예요. 금액을 올릴지 정해 주세요.`,'player',p.id,'협상하기');});
@@ -2610,7 +2669,7 @@ function homeOff(){
        :rv.fired?`<div class="warn-box" style="font-size:14px">${rv.gmEnd&&!rv.gmEnd.renew?`단장 계약 ${S.gmc.years}년이 끝났지만 구단주 신뢰가 ${Math.round(rv.owner)}로 낮아 재계약을 제안받지 못했습니다. 새 구단에서 다시 도전하세요.`:`구단주가 당신을 해임했습니다${rv.fireWhy?` (${esc(rv.fireWhy)})`:''}. 새 구단에서 다시 도전하세요.`}</div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="newgameGo">새 게임 시작</button></div>`
         :`<div class="row" style="margin-top:14px"><button class="btn primary" data-act="doOff">오프시즌 시작</button><span class="muted small">선수 나이와 능력치가 바뀌고, 계약이 끝난 선수는 FA가 됩니다.</span></div>`}
      </div>
-     ${fanHtml()}${ownerCard()}</div>`;
+     ${postingCard()}${fanHtml()}${ownerCard()}</div>`;
   }
   if(S.offStage==='fa'){
     const ut=T(S.user),top=S.fa.map(P).filter(p=>!p.foreign&&!p.asia).sort((a,b)=>ovr(b)-ovr(a)).slice(0,8);
@@ -2620,6 +2679,7 @@ function homeOff(){
      <div class="card span2"><div class="card-h"><h2>FA 시장 · ${day}/${FA_DAYS}일차</h2><span class="muted small">우리 팀 ${ut.roster.length}/${ROSTER_MAX}명 · 외국인 ${foreignCount(ut)}/${FOREIGN_MAX} · 아시아쿼터 ${asiaCount(ut)}/${ASIA_MAX} · 연봉 ${won(payroll(ut))}</span></div>
       <div class="meter"><i style="width:${day/FA_DAYS*100}%"></i></div>
       <p class="muted small" style="margin:8px 0 10px">구단마다 조건을 내고, 선수는 연봉과 계약 기간, 구단 전력, 원소속팀 여부를 따져 고릅니다. 하루가 지날 때마다 경쟁 구단이 금액을 올리거나 새로 뛰어들고, 마음을 정한 선수부터 계약합니다.</p>
+      ${postResHtml()}
       ${(S.lastAbroad||[]).length?`<div class="warn-box" style="margin-bottom:8px">해외 리그로 떠난 우리 외국인 선수: ${esc(S.lastAbroad.join(', '))}</div>`:''}
       ${S.lastExpired.length?`<div class="note">계약이 끝나 FA가 된 우리 선수: <b>${esc(S.lastExpired.join(', '))}</b>. 원소속 구단은 10% 낮은 금액으로도 붙잡을 수 있습니다.</div>`:''}
       ${mine.length?`<div class="note" style="margin-top:8px">진행 중인 우리 제안 ${mine.length}건: ${mine.map(p=>{const r=rankedBids(p).findIndex(x=>x.b.t===S.user)+1;return `<button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button> (${r===1?'1순위':r+'순위'})`;}).join(', ')}</div>`:''}
@@ -3252,6 +3312,7 @@ function act(a,v,el,e){
     case 'postAll':{let k=0;while(S.post.champion===null&&k++<40)simPostGame();commit();return;}
     case 'toReview':enterReview();commit();return;
     case 'doOff':doOffseason();commit();return;
+    case 'postOk':case 'postNo':{const r=S.posting&&S.posting.list.find(x=>x.id===+v);if(!r)return;r.st=a==='postOk'?'ok':'no';toast(a==='postOk'?`${r.name}의 포스팅을 허락했어요. 오프시즌을 시작하면 MLB 구단과 협상해요.`:`${r.name}의 포스팅 요청을 거절했어요.`);commit();return;}
     case 'closeFA':closeFA();advanceDraft(false);ui.tab='home';commit();return;
     case 'dpick':if(S.draft.order[S.draft.pick]===S.user){draftPick(S.user,+v);advanceDraft(false);}commit();return;
     case 'dnext':advanceDraft(false);commit();return;

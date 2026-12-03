@@ -24,6 +24,7 @@ head='''<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:title" content="야구 단장실 - 내가 만드는 프로야구 구단">
 <meta property="og:description" content="FA, 트레이드, 드래프트, 감독 계약까지. 구단주에게 잘리지 않고 왕조를 세워 보세요.">
+<meta name="google-site-verification" content="9ZmrHLt9TmBhDECnWChvobTRk0gwQt_MeZTBHHliSsw" />
 <link rel="canonical" href="https://hjm0715.github.io/baseball-gm/">
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">

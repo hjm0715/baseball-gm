@@ -1,5 +1,5 @@
 # src/game.html(원본, claude.ai 버전)로 index.html(사이트 버전)을 만듭니다. 게임 수정은 src/game.html에서 하고 이 스크립트를 실행하세요.
-import os
+import os,hashlib,time
 d=os.path.dirname(os.path.abspath(__file__))
 s=open(os.path.join(d,'src','game.html'),encoding='utf-8').read()
 rep=[
@@ -13,6 +13,7 @@ rep=[
 for a,b in rep:
     assert a in s,a[:40]
     s=s.replace(a,b)
+VER=str(int(time.time()))
 head='''<!doctype html>
 <html lang="ko">
 <head>
@@ -29,9 +30,9 @@ head='''<!doctype html>
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js"></script>
-<script src="firebase-adapter.js"></script>
-<script src="analytics.js"></script>
+<script src="config.js?v='''+VER+'''"></script>
+<script src="firebase-adapter.js?v='''+VER+'''"></script>
+<script src="analytics.js?v='''+VER+'''"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>

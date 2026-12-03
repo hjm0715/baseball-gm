@@ -41,7 +41,14 @@
         else throw e;
       }
       location.reload();
-    }catch(e){ alert('구글 로그인에 실패했어요: ' + (e && e.message || e)); }
+    }catch(e){
+      var c = e && e.code || '';
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return;
+      if (c === 'auth/popup-blocked') { alert('브라우저가 로그인 창을 막았어요. 주소창 오른쪽의 팝업 차단 아이콘을 눌러 이 사이트의 팝업을 허용한 뒤 다시 눌러 주세요.'); return; }
+      if (c === 'auth/network-request-failed') { alert('인터넷 연결이 불안정해서 로그인하지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
+      if (c === 'auth/unauthorized-domain') { alert('이 주소에서는 로그인이 허용되지 않았어요. 사이트 관리자에게 알려 주세요.'); return; }
+      alert('구글 로그인에 실패했어요. (' + (c || (e && e.message) || e) + ')');
+    }
   };
   window.gmSiteLogout = async function(){
     await init();

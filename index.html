@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796392123"></script>
-<script src="firebase-adapter.js?v=1796392123"></script>
-<script src="analytics.js?v=1796392123"></script>
+<script src="config.js?v=1796394420"></script>
+<script src="firebase-adapter.js?v=1796394420"></script>
+<script src="analytics.js?v=1796394420"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -573,13 +573,32 @@ function tradeSince(x){
   const a=p.ps,b=x.ph==='season'?x.base.ps:{outs:0,er:0,w:0,sv:0,so:0},d={outs:a.outs-b.outs,er:a.er-b.er,w:a.w-b.w,sv:a.sv-b.sv};
   return {p,n:d.outs,enough:d.outs>=60,good:d.outs&&eraV(d)<=2.8,bad:d.outs&&eraV(d)>=6,line:`ERA ${era(d)} · ${ip(d.outs)}이닝 · ${d.w}승${d.sv?' '+d.sv+'세':''}`};
 }
+function isPros(p){return !!p&&p.age<=24&&(p.pot||0)-ovr(p)>=8;}
+function keepTr(x){return x.y>=S.year||(x.pros&&!x.lt&&x.y>=S.year-3);}
+function prosEval(){
+  for(const x of (S.trades||[])){
+    if(!x.pros||x.lt)continue;const p=P(x.id);if(!p){x.lt='gone';continue;}
+    const yrs=S.year-x.y+1,o=ovr(p),g=o-(x.o0||o),ours=p.team===S.user,K=x.kind&&x.kind!=='trade'?MV_TXT[x.kind][1]:'트레이드로 데려온';
+    if(yrs<1)continue;
+    if(g>=6||o>=66){x.lt='good';if(!ours)continue;
+      S.achCnt=S.achCnt||{};if(!x.kind||x.kind==='trade')S.achCnt.tradeHit=(S.achCnt.tradeHit||0)+1;
+      S.fans=clamp(S.fans+3,0,100);S.owner=clamp(S.owner+2,0,100);
+      news(`🌱 ${K} 유망주 ${p.name}이(가) ${yrs}년 만에 OVR ${x.o0}에서 ${o}까지 성장했습니다! 미래를 본 거래였다는 평가입니다 (구단주 신뢰 +2).`,'good');
+      fanEv(`${p.name} 데려올 때 욕했던 거 반성합니다… 이 정도로 클 줄이야`,'good');}
+    else if(yrs>=3&&g<=2){x.lt='bad';if(!ours)continue;S.fans=clamp(S.fans-2,0,100);S.owner=clamp(S.owner-1,0,100);
+      news(`${K} 유망주 ${p.name}이(가) 3년째 제자리걸음입니다 (OVR ${x.o0} → ${o}). 결국 실패한 거래였다는 평가입니다 (구단주 신뢰 -1).`,'bad');
+      fanEv(`${p.name} 유망주라더니 3년째 그대로… 그때 그 트레이드 누가 했냐`,'bad');}
+  }
+}
 const MV_TXT={trade:['트레이드로 보낸','트레이드로 데려온'],fa:['FA로 놓친','FA로 영입한'],comp:['보상선수로 내준','보상선수로 데려온']};
-function ledgerAdd(p,dir,kind,team){if(!p||ovr(p)<48)return;S.trades=(S.trades||[]).filter(x=>x.y>=S.year);
-  S.trades.push({id:p.id,name:p.name,dir,team,kind,y:S.phase==='season'?S.year:S.year+1,d:S.day,ph:S.phase,base:{st:{...p.st},ps:{...p.ps}},flag:null});}
+function ledgerAdd(p,dir,kind,team){if(!p||ovr(p)<48)return;S.trades=(S.trades||[]).filter(keepTr);
+  S.trades.push({id:p.id,name:p.name,dir,team,kind,y:S.phase==='season'?S.year:S.year+1,d:S.day,ph:S.phase,base:{st:{...p.st},ps:{...p.ps}},flag:null,o0:ovr(p),pros:dir==='in'&&isPros(p)});}
 function evalTrades(){
   for(const x of (S.trades||[])){
     if(x.y!==S.year||x.flag)continue;const r=tradeSince(x);if(!r||!r.enough)continue;
     const tn=T(r.p.team)?T(r.p.team).name:'';
+    if(x.pros&&!r.good)continue;
+    if(x.reb&&x.dir==='out'&&r.good){x.flag='hot';const ps=(S.trades||[]).filter(y=>y.pros&&y.team===x.team&&y.y===x.y).map(y=>y.name);fanEv(`${x.name} ${tn} 가서 잘하네… 그래도 ${ps.join('·')||'유망주'} 크는 거 보고 판단하자`,'');S.fans=clamp(S.fans-1,0,100);news(`트레이드로 보낸 ${x.name}이(가) ${tn}에서 잘하고 있습니다 (${r.line}). 다만 받아 온 유망주${ps.length?` ${ps.join(', ')}`:''}의 성장을 지켜봐야 해서, 트레이드 평가는 몇 년 뒤로 미뤄집니다.`);continue;}
     if(x.kind&&x.kind!=='trade'){const K=MV_TXT[x.kind];
       if(x.dir==='out'&&r.good){x.flag='hot';fanEv(`${x.name} ${x.kind==='fa'?'왜 못 잡았냐':'왜 보호 안 했냐'}… ${tn} 가서 ${r.line}`,'bad');S.fans=clamp(S.fans-3,0,100);S.owner=clamp(S.owner-2,0,100);news(`${K[0]} ${x.name}이(가) ${tn}에서 맹활약 중입니다 (${r.line}). 팬들이 단장을 비판합니다 (구단주 신뢰 -2).`,'bad');}
       else if(x.dir==='out'&&r.bad){x.flag='cold';fanEv(`${x.name} 안 잡은 건 잘한 판단이었네 (${r.line})`,'good');S.fans=clamp(S.fans+1.5,0,100);S.owner=clamp(S.owner+1,0,100);news(`${K[0]} ${x.name}이(가) ${tn}에서 부진합니다 (${r.line}). 팬들이 단장의 판단을 인정합니다 (구단주 신뢰 +1).`,'good');}
@@ -593,9 +612,9 @@ function evalTrades(){
   }
 }
 function tradeLedgerHtml(){
-  const xs=(S.trades||[]).filter(x=>x.y===S.year&&P(x.id));if(!xs.length)return '';
+  const xs=(S.trades||[]).filter(x=>(x.y===S.year||(x.pros&&!x.lt))&&P(x.id));if(!xs.length)return '';
   return `<div class="eyebrow" style="margin-top:12px">올해 선수 이동 손익 (트레이드·FA·보상선수, 이동 이후 성적)</div><ul class="fan-cm">${xs.slice(-6).reverse().map(x=>{const r=tradeSince(x),t=T(r.p.team);
-    const v=!r.enough?'<span class="tag cl">지켜보는 중</span>':x.dir==='out'?(r.good?'<span class="tag inj">아까운 선수</span>':r.bad?'<span class="tag f">잘 보냈다</span>':'<span class="tag cl">무난</span>'):(r.good?'<span class="tag f">대박</span>':r.bad?'<span class="tag inj">실패</span>':'<span class="tag cl">무난</span>');
+    const v=x.pros&&!r.good?`<span class="tag cl">🌱 유망주 · 장기 평가 (OVR ${x.o0}→${ovr(r.p)})${x.lt==='bad'?' 실패':''}</span>`:x.reb&&x.dir==='out'&&r.good?'<span class="tag cl">리빌딩 거래 · 평가 보류</span>':!r.enough?'<span class="tag cl">지켜보는 중</span>':x.dir==='out'?(r.good?'<span class="tag inj">아까운 선수</span>':r.bad?'<span class="tag f">잘 보냈다</span>':'<span class="tag cl">무난</span>'):(r.good?'<span class="tag f">대박</span>':r.bad?'<span class="tag inj">실패</span>':'<span class="tag cl">무난</span>');
     return `<li class="${x.flag==='hot'?(x.dir==='out'?'bad':'good'):x.flag==='cold'?(x.dir==='out'?'good':'bad'):''}"><span class="nick">${x.kind&&x.kind!=='trade'?MV_TXT[x.kind][x.dir==='out'?0:1]:x.dir==='out'?'보낸 선수':'데려온 선수'}</span><span>${t?chip(t)+' ':''}<button class="link" data-act="player" data-arg="${x.id}">${esc(x.name)}</button> ${v}<br><span class="small muted">${r.n?r.line:'아직 출전 기록 없음'}</span></span></li>`;}).join('')}</ul>`;
 }
 function fanHit(p,fans,owner,why){fanEv(pick([`${p.name} 보낸 건 정말 이해가 안 된다`,`${p.name} 유니폼 들고 사옥 앞에 모이자`,`${p.name} 없는 우리 팀은 상상도 못 했다 ㅠㅠ`]),'bad');if(fans>=8)news(`💐 야구장 앞에 ${p.name}을(를) 그리워하는 근조화환과 현수막이 등장했습니다.`,'bad');S.fans=clamp(S.fans-fans,0,100);S.owner=clamp(S.owner-owner,0,100);news(`프랜차이즈 스타 ${p.name} ${why} 팬들이 크게 실망했습니다 (팬 열기 -${fans}, 구단주 신뢰 -${owner}).`,'bad');}
@@ -1577,7 +1596,7 @@ function enterReview(){
   }
   if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}else if(S.cash>60){delta+=2;lines.push('흑자 운영 +2');}
   if(delta>18){lines.push(`한 시즌 신뢰 상승 한도 +18 (원래 +${delta})`);delta=18;}
-  {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot').length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
+  {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot'&&!x.reb).length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
     const md=ig*2+oc-og*3-ib*2;if(mv.length&&md){delta+=md;lines.push(`선수 이동 평가 (영입 성공 ${ig} · 잘 보냄 ${oc} · 놓친 선수 활약 ${og} · 영입 실패 ${ib}) ${md>0?'+':''}${md}`);}}
   if(tax>0){delta-=3;lines.push(`샐러리캡 ${S.capViol}회 연속 초과: 제재금 ${won(tax)} (초과분의 ${rate*100}%)${S.pickPenalty?', 다음 드래프트 1라운드 9단계 하락':''} -3`);}
   S.owner=clamp(S.owner+delta,0,100);
@@ -1776,6 +1795,7 @@ function doOffseason(){
   S.fa=S.fa.filter(id=>S.players[id]&&ovr(P(id))>=42);
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   try{mlbYear();}catch(e){console.warn(e);}
+  try{prosEval();}catch(e){console.warn(e);}
   addImports(18,8);
   {const fr=S.finalRank||[];for(const t of S.teams){const m=t.mgr;if(!m)continue;m.seasons=(m.seasons||0)+1;m.age++;m.yrs=(m.yrs||1)-1;
       if(t.id===S.user){if(m.yrs<=0)news(`${m.name} 감독의 계약이 끝났습니다. 감독 탭에서 재계약하거나 새 감독을 데려오세요. 그대로 두면 1년 재계약합니다.`);continue;}
@@ -2568,7 +2588,7 @@ function aiDeadlineDeals(){
 function executeTrade(otId,giveIds,getIds){
   try{getIds.map(P).forEach(p=>reqOnSign(p,T(S.user),true));}catch(e){}
   const ot=T(otId),ut=T(S.user),give=giveIds.map(P),get=getIds.map(P);
-  S.trades=(S.trades||[]).filter(x=>x.y>=S.year);for(const [arr,dir] of [[give,'out'],[get,'in']])for(const p of arr)S.trades.push({id:p.id,name:p.name,dir,team:ot.id,y:S.phase==='season'?S.year:S.year+1,d:S.day,ph:S.phase,base:{st:{...p.st},ps:{...p.ps}},flag:null});
+  S.trades=(S.trades||[]).filter(keepTr);const reb=get.some(isPros)&&give.some(p=>!isPros(p));for(const [arr,dir] of [[give,'out'],[get,'in']])for(const p of arr)S.trades.push({id:p.id,name:p.name,dir,team:ot.id,y:S.phase==='season'?S.year:S.year+1,d:S.day,ph:S.phase,base:{st:{...p.st},ps:{...p.ps}},flag:null,o0:ovr(p),pros:dir==='in'&&isPros(p),reb:dir==='out'&&reb});
   for(const p of give){if(isFranchise(p))fanHit(p,8,5,'을(를) 트레이드해');removeFromTeam(p);addTo(ot,p);p.tyrs=0;p.home=false;}
   for(const p of get){removeFromTeam(p);addTo(ut,p);p.tyrs=0;p.home=false;}
   ensureLineup(ut);autoLineup(ot);

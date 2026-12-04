@@ -898,6 +898,15 @@ function aiFarmPlan(){
 }
 function farmPay(){const f=farmOf(T(S.user)),c=farmYearCost(f);if(c>0){S.cash-=c;S.fin.farm=(S.fin.farm||0)+c;}return c;}
 function eduOk(p){return p&&p.team===S.user&&p.age<=25&&!p.foreign&&!p.asia;}
+function eduLogHtml(){
+  const L=S.eduLog||[];if(!L.length)return '';
+  const rows=L.map(e=>{const p=P(e.id),now=p?ovr(p):null,tot=now!=null?now-e.o0:null,t=p&&p.team!=null?T(p.team):null;
+    const st=!p?'<span class="muted">은퇴·이적</span>':t&&t.id!==S.user?`${chip(t)} 이적`:p.act?'1군':'2군';
+    return `<tr><td>${e.y}</td><td>${p?`<button class="link" data-act="player" data-arg="${p.id}">${esc(e.name)}</button>`:esc(e.name)}${e.boom?' 🌟':''} <span class="muted small">${POS_KO[e.pos]} · 당시 ${e.age}세</span></td><td class="num">${e.o0}</td><td class="num">${e.o1} <span class="small txt-good">+${e.o1-e.o0}</span></td><td class="num">${now??'-'}</td><td class="num ${tot>0?'txt-good':tot<0?'txt-bad':''}">${tot==null?'-':(tot>0?'+':'')+tot}</td><td class="small">${st}</td></tr>`;}).join('');
+  const alive=L.filter(e=>P(e.id)),avg=alive.length?alive.reduce((a,e)=>a+ovr(P(e.id))-e.o0,0)/alive.length:0;
+  return `<div class="eyebrow" style="margin-top:12px">📒 교육리그 파견 기록 <span class="muted small">· ${L.length}명 · 평균 누적 성장 ${avg>=0?'+':''}${avg.toFixed(1)} · 🌟 기량이 확 핀 선수 ${L.filter(e=>e.boom).length}명</span></div>
+   <div class="tw" style="margin-top:6px"><table class="tbl"><thead><tr><th>연도</th><th>선수</th><th>파견 전</th><th>복귀 직후</th><th>현재</th><th>누적 성장</th><th>상태</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 function farmHtml(){
   const f=farmOf(T(S.user)),cost=farmYearCost(f),sum=farmSum(T(S.user));
   const row=k=>{const d=FARM[k],lv=f[k],nx=lv+1;
@@ -912,6 +921,7 @@ function farmHtml(){
   return `<div class="card span2"><div class="card-h"><h2>🌱 2군 육성 투자</h2><span class="muted small">총 ${sum}단계 · 연간 유지비 ${won(cost)} (시즌 시작 때 지급)</span></div>
    <div class="stack" style="gap:8px">${['c','f','s'].map(row).join('')}</div>
    ${eduPart}
+   ${eduLogHtml()}
    <div class="note" style="margin-top:10px">${sum>=4?'📋 <b>리빌딩 계획 인정</b>: 육성 투자가 4단계 이상이면 구단주가 리빌딩 중으로 보고, 하위권(6위 이하) 성적에 대한 신뢰 하락을 30% 덜어줍니다(최대 5).':'육성 투자를 합계 4단계 이상으로 올리면 구단주가 <b>리빌딩 계획</b>을 인정해, 하위권 성적에 대한 신뢰 하락을 덜어줍니다.'}</div>
    <div class="small muted" style="margin-top:8px">다른 구단 육성 투자: ${ai.map(x=>`${chip(x.t)}${x.n}`).join(' ')} <span class="muted">(리빌딩 구단은 코칭·시설, 우승 경쟁 구단은 스포츠 과학에 주로 투자)</span></div></div>`;
 }
@@ -4247,6 +4257,7 @@ function renderModal(){
     ${awardBadges(p)}
     ${legendCand(p)?`<div style="margin:-2px 0 8px">${legendTag(p)}</div>`:''}
     ${isNewImport(p)?`<div class="note" style="margin:0 0 8px"><b>🔭 ${esc(scout().name)} 스카우트:</b> ${esc(scoutView(p).full)}</div>`:''}
+    ${(S.eduLog||[]).filter(e=>e.id===p.id).map(e=>`<div class="note" style="margin:0 0 8px">🌏 ${e.y} 해외 교육리그 파견: OVR ${e.o0} → ${e.o1}${e.boom?' 🌟 기량 폭발':''} · 지금 ${ovr(p)} (파견 후 누적 ${ovr(p)-e.o0>=0?'+':''}${ovr(p)-e.o0})</div>`).join('')}
     ${p.bigInj&&p.inj?`<div class="warn-box" style="margin:0 0 8px">🚑 ${esc(p.bigInj.n)} — 복귀까지 약 ${p.inj}경기</div>`:''}
     ${(roleMap()[p.id]||[]).length?`<div style="margin:-4px 0 8px">${roleTagsHtml(p,5)}</div>`:''}
     ${(()=>{const rec=`<div class="eyebrow" style="margin-top:14px">시즌별 기록</div><div class="tw" style="margin-top:4px">${recTable(p)}</div>`,rat=`<div class="stack" style="gap:6px;margin-top:14px">${ratings}</div>`;return ui.modalView==='rec'?rec+rat:rat+rec;})()}
@@ -4483,6 +4494,7 @@ function act(a,v,el,e){
     case 'eduSend':{const p=P(+v);if(!eduOk(p)||S.phase!=='off')return;S.edu=S.edu&&S.edu.y===S.year?S.edu:{y:S.year,ids:[]};if(S.edu.ids.length>=3||S.edu.ids.includes(p.id))return;if(S.cash<0.8){toast('운영 자금이 부족합니다.');return;}
       S.cash-=0.8;if(S.fin)S.fin.farm=(S.fin.farm||0)+0.8;S.edu.ids.push(p.id);const o0=ovr(p),boom=rand()<0.1+0.03*farmOf(T(S.user)).c,keys=isP(p)?['stf','ctl','sta']:['con','pow','eye','spd','def'];
       for(const k of keys)p[k]=clamp(p[k]+ri(0,2)+(boom&&k!=='sta'&&k!=='spd'?ri(2,5):0),20,97);if(boom)p.pot=clamp(p.pot+ri(1,4),20,97);if(ovr(p)>p.pot)p.pot=ovr(p);
+      (S.eduLog=S.eduLog||[]).unshift({y:S.year,id:p.id,name:p.name,pos:p.pos,age:p.age,o0,o1:ovr(p),boom});if(S.eduLog.length>40)S.eduLog.length=40;
       news(`🌏 ${p.name} 해외 교육리그 파견: OVR ${o0} → ${ovr(p)}${boom?' · 기량이 확 피었습니다!':''}`,boom?'good':'');toast(`${p.name} OVR ${o0} → ${ovr(p)}${boom?' 🌟 대박!':''}`);commit();return;}
     case 'ticket':S.ticket=+v;commit();return;
     case 'rename':{

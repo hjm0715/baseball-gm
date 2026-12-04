@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796367157"></script>
-<script src="firebase-adapter.js?v=1796367157"></script>
-<script src="analytics.js?v=1796367157"></script>
+<script src="config.js?v=1796367885"></script>
+<script src="firebase-adapter.js?v=1796367885"></script>
+<script src="analytics.js?v=1796367885"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1618,14 +1618,34 @@ function getSR(){if(!_sr){_sr={};[...S.teams].sort((a,b)=>strength(b)-strength(a
 const faCompeting=()=>S.phase==='off'&&S.offStage==='fa';
 let _fitc=null;
 function roleBonus(t,p){_fitc=_fitc||{};const key=t.id+'_'+p.id;if(_fitc[key]==null){const f=fitFor(p,t);_fitc[key]=!f?0:f.ace?0.07:f.k==='start'?(/주전급 \(다른/.test(f.label)?0.03:0.05):f.k==='bench'?-0.01:-0.05;}return _fitc[key];}
+/* ---------- FA 성향 ---------- */
+const FA_PREF={aav:{ic:'💵',n:'연평균 중시',d:'1년에 받는 돈(연평균)을 가장 중요하게 봅니다. 기간이 길다고 크게 반기지 않아요.'},
+  total:{ic:'💰',n:'총액·장기 계약 선호',d:'안정적인 장기 계약과 큰 총액을 원합니다. 연평균이 조금 낮아도 기간이 길고 총액이 크면 마음이 움직여요.'},
+  win:{ic:'🏆',n:'우승 도전',d:'우승할 수 있는 강팀에서 뛰고 싶어 합니다. 전력이 강한 구단 제안을 더 높게 쳐요.'},
+  home:{ic:'🏠',n:'의리파',d:'원소속팀에 대한 애정이 큽니다. 원래 팀이 비슷한 조건을 내면 남으려고 해요.'}};
+function faPref(p){
+  if(p.foreign||p.asia)return null;
+  if(!p.faPref){let h=0;for(const c of String(p.id)+p.name)h=(h*31+c.charCodeAt(0))>>>0;const r=(h%1000)/1000;
+    const tot=p.age>=30?0.42:p.age>=27?0.3:0.18;
+    p.faPref=r<tot?'total':r<tot+0.15?'win':r<tot+0.15+(p.prev!=null&&(p.tyrs||0)>=5?0.18:0.06)?'home':'aav';}
+  return p.faPref;
+}
+function prefTag(p){const k=faPref(p);if(!k)return '';const x=FA_PREF[k];return `<span class="tag ${k==='total'?'f':k==='win'?'inj':'cl'}" title="${esc(x.d)}">${x.ic} ${x.n}</span>`;}
 function bidScore(p,b){
   const ask=askSalary(p)*(b.t===p.prev?0.9:1),want=wantYears(p);
   let sc=b.sal/ask;
   if(!p.foreign&&!p.asia)sc+=((b.br??0.3)-0.3)*0.25;
   else{sc+=(0.15-(b.opt??0.15))*0.4;sc+=roleBonus(T(b.t),p);}
-  if(b.yrs>want)sc+=0.04*(b.yrs-want)*(p.age>=31?1.5:0.5);else if(b.yrs<want)sc-=0.08*(want-b.yrs);
-  if(b.t===p.prev)sc+=isFranchise(p)?0.08:0.02;
-  const r=getSR()[b.t];if(r<3)sc+=0.03;else if(r>=7)sc-=0.02;
+  const pf=faPref(p);
+  if(pf==='total'){
+    sc=0.5*sc+0.5*(b.sal*b.yrs)/(ask*want)+(!p.foreign&&!p.asia?((b.br??0.3)-0.3)*0.25:0);
+    if(b.yrs>want)sc+=0.07*(b.yrs-want);else if(b.yrs<want)sc-=0.13*(want-b.yrs);
+  }else if(pf==='aav'){
+    sc+=(b.sal/ask-1)*0.15;
+    if(b.yrs>want)sc+=0.01*(b.yrs-want);else if(b.yrs<want)sc-=0.05*(want-b.yrs);
+  }else{if(b.yrs>want)sc+=0.04*(b.yrs-want)*(p.age>=31?1.5:0.5);else if(b.yrs<want)sc-=0.08*(want-b.yrs);}
+  if(b.t===p.prev)sc+=(isFranchise(p)?0.08:0.02)+(pf==='home'?0.09:0);
+  const r=getSR()[b.t];if(pf==='win'){if(r<2)sc+=0.11;else if(r<4)sc+=0.06;else if(r>=7)sc-=0.08;else if(r>=5)sc-=0.03;}else{if(r<3)sc+=0.03;else if(r>=7)sc-=0.02;}
   return sc;
 }
 function rankedBids(p){return (p.bids||[]).map(b=>({b,sc:bidScore(p,b)})).sort((x,y)=>y.sc-x.sc);}
@@ -1653,7 +1673,7 @@ function aiBids(){
       const sal=sr(Math.min(askSalary(p)*(0.97+rand()*0.18),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal>CAP*1.02)continue;
-      (p.bids=p.bids||[]).push({t:t.id,sal,yrs:wantYears(p),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
+      (p.bids=p.bids||[]).push({t:t.id,sal,yrs:Math.min(5,wantYears(p)+(faPref(p)==='total'&&rand()<0.4?1:0)),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
       committed+=sal;if(isF(p))slotsF--;else slotsD--;pend.push(p);
     }
   }
@@ -2857,7 +2877,7 @@ function homeDraft(){
 }
 function playerMiniTable(list){
   return `<table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>OVR</th><th>POT</th><th>연봉</th></tr></thead><tbody>
-  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)}</td><td class="l">${POS_KO[p.pos]}</td><td>${p.age}</td>${ovrCell(p)}${rc(p.pot)}<td>${won(p.sal)}</td></tr>`).join('')}</tbody></table>`;
+  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)} ${prefTag(p)}</td><td class="l">${POS_KO[p.pos]}</td><td>${p.age}</td>${ovrCell(p)}${rc(p.pot)}<td>${won(p.sal)}</td></tr>`).join('')}</tbody></table>`;
 }
 /* ---------- 방출 추천 ---------- */
 function releaseRecs(n){
@@ -3187,7 +3207,7 @@ function faTable(list,compact){
   list=[...list].sort((a,b)=>(b.fav?1:0)-(a.fav?1:0));
   const comp=faCompeting();
   return `<table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>OVR</th><th class="l">우리 팀에서</th><th class="l">지난 시즌</th><th>요구 조건</th>${compact?'':'<th class="l">전 소속</th>'}${comp?'<th class="l">영입 경쟁</th>':''}<th></th></tr></thead><tbody>
-  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)}</td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td class="l">${fitTag(p)}</td><td class="l small">${histBrief(p)}</td><td>${faWant(p)}년 ${won(faAsk(p)*faWant(p))}</td>${compact?'':`<td class="l">${p.prev!=null&&T(p.prev)?chip(T(p.prev)):'-'}</td>`}${comp?`<td class="l">${faStatus(p)}</td>`:''}<td><span class="btn-group" style="flex-wrap:nowrap"><button class="btn sm" data-act="rec" data-arg="${p.id}">기록</button><button class="btn sm" data-act="player" data-arg="${p.id}">협상</button></span></td></tr>`).join('')||'<tr><td class="l muted" colspan="9">해당하는 FA가 없습니다.</td></tr>'}</tbody></table>`;
+  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)} ${prefTag(p)}</td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td class="l">${fitTag(p)}</td><td class="l small">${histBrief(p)}</td><td>${faWant(p)}년 ${won(faAsk(p)*faWant(p))}</td>${compact?'':`<td class="l">${p.prev!=null&&T(p.prev)?chip(T(p.prev)):'-'}</td>`}${comp?`<td class="l">${faStatus(p)}</td>`:''}<td><span class="btn-group" style="flex-wrap:nowrap"><button class="btn sm" data-act="rec" data-arg="${p.id}">기록</button><button class="btn sm" data-act="player" data-arg="${p.id}">협상</button></span></td></tr>`).join('')||'<tr><td class="l muted" colspan="9">해당하는 FA가 없습니다.</td></tr>'}</tbody></table>`;
 }
 function salLogHtml(){
   const l=(S.salLog||[]).slice().sort((a,b)=>(b.s-b.o)-(a.s-a.o));if(!l.length)return '';
@@ -3419,7 +3439,7 @@ function renderModal(){
         compHtml=`<div class="eyebrow">영입 경쟁 현황 · ${S.faDay||0}/${FA_DAYS}일차</div>${rb.length?`<div class="tw"><table class="tbl" style="margin:4px 0 10px"><thead><tr><th class="l">선호</th><th class="l">구단</th><th>총액</th><th>기간</th><th>연평균</th>${p.foreign||p.asia?'<th>옵션</th><th class="l">출전 기회</th>':'<th>계약금</th>'}<th class="l">어제 대비</th></tr></thead><tbody>${rb.map((x,i)=>{const pr=x.b.prevRank,mv=pr==null?'':!pr?'<span class="tag f">새로 참전</span>':pr>i+1?`<span class="txt-good">▲${pr-i-1}</span>`:pr<i+1?`<span class="txt-bad">▼${i+1-pr}</span>`:'-';const up=x.b.prevSal!=null&&x.b.sal>x.b.prevSal+1e-9?` <span class="small">+${won(x.b.sal-x.b.prevSal)}</span>`:'';return `<tr class="${x.b.t===S.user?'me':''}"><td class="l">${i+1}위</td><td class="l">${chip(T(x.b.t))} ${esc(T(x.b.t).name)}${x.b.t===p.prev?' <span class="tag cl">원소속</span>':''}</td><td>${p.foreign||p.asia?usdS(x.b.sal):won(x.b.sal*x.b.yrs)}</td><td>${x.b.yrs}년</td><td>${won(x.b.sal)}</td>${p.foreign||p.asia?`<td>${Math.round((x.b.opt??0.15)*100)}%</td><td class="l small">${(fitFor(p,T(x.b.t))||{}).label||'-'}</td>`:`<td>${Math.round((x.b.br??0.3)*100)}%</td>`}<td class="l">${mv}${up}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:4px 0 10px">아직 제안한 구단이 없습니다.</p>'}`;
       }
       const gN=p.faGrade&&p.prev!=null&&p.prev!==S.user?`<div class="note" style="margin-bottom:8px">FA <b>${p.faGrade}등급</b> · 영입하면 원소속 구단에 보상: ${p.faGrade==='A'?'직전 연봉 200% + 보호선수 20인 외 1명 (또는 300%)':p.faGrade==='B'?'직전 연봉 100% + 보호선수 25인 외 1명 (또는 200%)':'직전 연봉 150%'} · 직전 연봉 ${won(p.faPrevSal||p.sal)} · 다른 구단 FA는 오프시즌에 2명까지 영입할 수 있습니다 (우리 팀 ${(S.faExt||{})[S.user]||0}/2)</div>`:'';
-      actions=`${compHtml}${gN}<div class="note" style="margin-bottom:8px">우리 팀에서: ${fitTag(p,true)}</div><div class="note">요구 조건: <b>${want}년 총액 ${p.foreign||p.asia?usdS(ask*want)+' (약 '+won(ask*want)+')':won(ask*want)}</b> · 연평균 ${won(ask)}${comp?' · 선호 순위는 '+(p.foreign||p.asia?'연평균 금액, 보장 금액(옵션이 적을수록 좋아함), 그 팀에서의 출전 기회, 구단 전력':'연평균 금액, 계약금 비중, 계약 기간, 구단 전력, 원소속팀 여부')+'로 정해집니다. 다른 구단은 하루마다 조건을 올리거나 철수합니다.':''}</div>
+      actions=`${compHtml}${gN}<div class="note" style="margin-bottom:8px">우리 팀에서: ${fitTag(p,true)}</div>${faPref(p)?`<div class="note" style="margin-bottom:8px"><b>협상 성향: ${FA_PREF[faPref(p)].ic} ${FA_PREF[faPref(p)].n}</b> — ${FA_PREF[faPref(p)].d}</div>`:''}<div class="note">요구 조건: <b>${want}년 총액 ${p.foreign||p.asia?usdS(ask*want)+' (약 '+won(ask*want)+')':won(ask*want)}</b> · 연평균 ${won(ask)}${comp?' · 선호 순위는 '+(p.foreign||p.asia?'연평균 금액, 보장 금액(옵션이 적을수록 좋아함), 그 팀에서의 출전 기회, 구단 전력':(faPref(p)==='total'?'총액과 계약 기간(길수록 좋아함), 연평균 금액, 계약금 비중, 구단 전력, 원소속팀 여부':faPref(p)==='win'?'구단 전력(강팀일수록 좋아함), 연평균 금액, 계약 기간, 계약금 비중':faPref(p)==='home'?'원소속팀 여부, 연평균 금액, 계약 기간, 구단 전력':'연평균 금액, 계약금 비중, 계약 기간, 구단 전력, 원소속팀 여부'))+'로 정해집니다. 다른 구단은 하루마다 조건을 올리거나 철수합니다.':''}</div>
       ${(()=>{const yrOpts=(p.foreign||p.asia)?[1]:[1,2,3,4,5],showOpt=!!(p.foreign||p.asia),optDef=mine?(mine.opt??0.15):0.15,showBr=!(p.foreign||p.asia)&&S.phase==='off',brDef=mine?(mine.br??0.3):showBr?0.35:0,yDef=mine?mine.yrs:want,totDef=sr(mine?mine.sal*mine.yrs:ask*want);
        return `<div class="row" style="margin-top:10px;align-items:flex-end"><div class="field" style="flex:1;min-width:120px"><label for="offerTot">계약 총액 (억)</label><input id="offerTot" class="inp" type="number" step="0.1" min="0.3" value="${totDef}"></div>
        <div class="field" style="width:90px"><label for="offerYrs">기간</label><select id="offerYrs" class="sel">${yrOpts.map(y=>`<option value="${y}" ${y===yDef?'selected':''}>${y}년</option>`).join('')}</select></div>

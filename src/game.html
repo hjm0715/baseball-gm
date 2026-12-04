@@ -1127,6 +1127,42 @@ function computeAwards(){
     ['다승',(p=>p?lab(p)+' '+p.ps.w+'승':'-')(best(all.filter(isP),p=>p.ps.w))],
     ['세이브',(p=>p?lab(p)+' '+p.ps.sv:'-')(best(all.filter(isP),p=>p.ps.sv))]];
 }
+/* ---------- 골든글러브 · 신인왕 ---------- */
+function awBat(p){const s=p.st;return (opsV(s)-.7)*s.pa/8+s.hr*.4+(s.sb||0)*.1;}
+function awPit(p){const q=p.ps;return (4.8-eraV(q))*q.outs/40+q.w*.6+q.sv*.35+q.so*.02;}
+function isRookie(p){
+  if(p.foreign||p.asia)return false;
+  if(p.rookieYear!=null&&p.rookieYear<S.year-4)return false;
+  if(p.rookieYear==null&&(p.svc||0)>4)return false;
+  const prev=(p.hist||[]).filter(h=>h.y<S.year);
+  const pa=prev.reduce((a,h)=>a+((h.st&&h.st.pa)||0),0),outs=prev.reduce((a,h)=>a+((h.ps&&h.ps.outs)||0),0);
+  return pa<=60&&outs<=90;
+}
+function computeRookie(){
+  const all=Object.values(S.players).filter(p=>p.team!==null&&isRookie(p));
+  const c=[...all.filter(p=>!isP(p)&&p.st.pa>=150).map(p=>({p,s:awBat(p)+p.st.pa/60})),...all.filter(p=>isP(p)&&p.ps.outs>=120).map(p=>({p,s:awPit(p)+p.ps.outs/90}))].sort((a,b)=>b.s-a.s);
+  return c[0]?c[0].p:null;
+}
+const GG_POS=[['투수',p=>isP(p),1],['포수',p=>p.pos==='C',1],['1루수',p=>p.pos==='1B',1],['2루수',p=>p.pos==='2B',1],['3루수',p=>p.pos==='3B',1],['유격수',p=>p.pos==='SS',1],['외야수',p=>['LF','CF','RF'].includes(p.pos),3],['지명타자',p=>p.pos==='DH',1]];
+function computeGG(){
+  const all=Object.values(S.players).filter(p=>p.team!==null),used=new Set(),res=[];
+  for(const [n,f,k] of GG_POS){
+    let c;
+    if(n==='투수')c=all.filter(p=>isP(p)&&(p.ps.outs>=432||p.ps.w>=10||p.ps.sv>=30)).map(p=>({p,s:awPit(p)}));
+    else{c=all.filter(p=>!isP(p)&&f(p)&&p.st.pa>=(n==='지명타자'?297:350)).map(p=>({p,s:awBat(p)+(n==='지명타자'?0:(p.def-50)*(['포수','유격수','2루수'].includes(n)||p.pos==='CF'?0.25:0.15))}));}
+    c.sort((a,b)=>b.s-a.s).filter(x=>!used.has(x.p.id)).slice(0,k).forEach(x=>{used.add(x.p.id);res.push({pos:n,id:x.p.id,name:x.p.name,team:x.p.team,line:isP(x.p)?`${x.p.ps.w}승 ${x.p.ps.sv?x.p.ps.sv+'세이브 ':''}ERA ${era(x.p.ps)}`:`타율 ${avg(x.p.st)} ${x.p.st.hr}홈런 ${x.p.st.rbi}타점`});});
+  }
+  return res;
+}
+function giveAward(p,n){if(!p)return;(p.awards=p.awards||[]).push({y:S.year,n});}
+function awardBadges(p){const a=p.awards||[];if(!a.length)return '';const c={};a.forEach(x=>c[x.n]=(c[x.n]||0)+1);
+  return `<div style="margin:-2px 0 8px;display:flex;gap:6px;flex-wrap:wrap">${Object.entries(c).map(([n,k])=>`<span class="tag f" title="${a.filter(x=>x.n===n).map(x=>x.y).join(', ')}">🏆 ${esc(n)}${k>1?' ×'+k:''}</span>`).join('')}</div>`;}
+function ggHtml(rv){
+  if(!rv.gg||!rv.gg.length)return '';
+  return `<div class="card span2"><div class="card-h"><h2>🧤 ${rv.year} 골든글러브</h2><span class="muted small">포지션별 최고 선수 10명${rv.rookie?` · 신인왕 ${esc(rv.rookie.name)} (${esc(T(rv.rookie.team).short)})`:''}</span></div>
+   <div class="tw"><table class="tbl"><thead><tr><th>포지션</th><th>선수</th><th>구단</th><th>성적</th></tr></thead><tbody>${rv.gg.map(g=>`<tr${g.team===S.user?' style="background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:600"':''}><td>${g.pos}</td><td><button class="link" data-act="player" data-arg="${g.id}">${esc(g.name)}</button></td><td>${esc(T(g.team).short)}</td><td class="small">${esc(g.line)}</td></tr>`).join('')}</tbody></table></div>
+   ${rv.ggMine?`<p class="small" style="margin:8px 0 0">우리 팀 수상자 <b>${rv.ggMine}명</b>! 팬 여론이 올랐어요.</p>`:''}</div>`;
+}
 const gmTrack=(n,p)=>{try{if(window.gmTrack)window.gmTrack(n,p||{});}catch(e){}};
 function enterReview(){
   gmTrack('season_complete',{season_no:(S.history||[]).length+1});
@@ -1158,6 +1194,14 @@ function enterReview(){
     if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=50;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
   S.review={gmEnd,earn,year:S.year,rank:ur,champ:po.champion,results:po.results,awards:computeAwards(),delta,lines,owner:S.owner,fired,fireWhy,record:`${ut.w}승 ${ut.l}패 ${ut.d}무`,fin:{...S.fin},cash:S.cash};
   S.history.unshift({y:S.year,rank:ur,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
+  try{const gg=computeGG(),rk=computeRookie(),aw=S.review.awards,mv=Object.values(S.players).find(p=>p.team!=null&&aw[0]&&aw[0][1]===`${p.name} (${T(p.team).short})`);
+    gg.forEach(g=>giveAward(P(g.id),'골든글러브'));if(rk)giveAward(rk,'신인왕');if(mv)giveAward(mv,'MVP');
+    S.review.gg=gg;S.review.rookie=rk?{id:rk.id,name:rk.name,team:rk.team}:null;
+    aw.splice(1,0,['신인왕',rk?`${rk.name} (${T(rk.team).short})`:'-']);
+    const mine=gg.filter(g=>g.team===S.user);S.review.ggMine=mine.length;
+    if(mine.length){S.fans=clamp(S.fans+Math.min(4,mine.length),0,100);news(`골든글러브 시상식: 우리 팀에서 ${mine.map(g=>`${g.name}(${g.pos})`).join(', ')} 수상!`,'good');}
+    if(rk&&rk.team===S.user){S.fans=clamp(S.fans+2,0,100);news(`${rk.name}, 올해의 신인왕 수상!`,'good');fanEv(`${rk.name} 신인왕 축하! 우리 팀 미래가 밝다`,'good');}
+  }catch(e){console.warn(e);}
   {const na=achCheckNew();S.review.newAch=na;na.forEach(a=>news(`업적 달성: ${a.ic} ${a.n} (+${a.pt}점)`,'good'));}
   S.phase='off';S.offStage='review';
   try{genPosting();}catch(e){console.warn(e);}
@@ -2655,7 +2699,7 @@ function homeOff(){
        :rv.fired?`<div class="warn-box" style="font-size:14px">${rv.gmEnd&&!rv.gmEnd.renew?`단장 계약 ${S.gmc.years}년이 끝났지만 구단주 신뢰가 ${Math.round(rv.owner)}로 낮아 재계약을 제안받지 못했습니다. 새 구단에서 다시 도전하세요.`:`구단주가 당신을 해임했습니다${rv.fireWhy?` (${esc(rv.fireWhy)})`:''}. 새 구단에서 다시 도전하세요.`}</div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="newgameGo">새 게임 시작</button></div>`
         :`<div class="row" style="margin-top:14px"><button class="btn primary" data-act="doOff">오프시즌 시작</button><span class="muted small">선수 나이와 능력치가 바뀌고, 계약이 끝난 선수는 FA가 됩니다.</span></div>`}
      </div>
-     ${postingCard()}${fanHtml()}${ownerCard()}</div>`;
+     ${ggHtml(rv)}${postingCard()}${fanHtml()}${ownerCard()}</div>`;
   }
   if(S.offStage==='fa'){
     const ut=T(S.user),top=S.fa.map(P).filter(p=>!p.foreign&&!p.asia).sort((a,b)=>ovr(b)-ovr(a)).slice(0,8);
@@ -3296,6 +3340,7 @@ function renderModal(){
     <div class="modal-h"><div><div class="eyebrow">${t?esc(tname(t)):'자유계약'} · ${POS_KO[p.pos]}${p.foreign?' · 외국인':''}${p.asia?' · 아시아쿼터'+(p.nat?' ('+p.nat+')':''):''}</div><h2>${esc(p.name)}</h2>
       <div class="muted small">${hb(p)} · ${p.age}세 · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
       <span class="btn-group" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm ${(ui.cmp||[]).includes(p.id)?'primary':''}" data-act="cmpAdd" data-arg="${p.id}">${(ui.cmp||[]).includes(p.id)?'비교 목록에서 빼기':'비교하기'}</button><button class="btn sm ${p.fav?'primary':''}" data-act="fav" data-arg="${p.id}" aria-pressed="${!!p.fav}">${p.fav?'★ 관심 선수':'☆ 관심 선수'}</button><button class="btn sm" data-act="closeModal" aria-label="닫기">닫기</button></span></div>
+    ${awardBadges(p)}
     ${(roleMap()[p.id]||[]).length?`<div style="margin:-4px 0 8px">${roleTagsHtml(p,5)}</div>`:''}
     ${(()=>{const rec=`<div class="eyebrow" style="margin-top:14px">시즌별 기록</div><div class="tw" style="margin-top:4px">${recTable(p)}</div>`,rat=`<div class="stack" style="gap:6px;margin-top:14px">${ratings}</div>`;return ui.modalView==='rec'?rec+rat:rat+rec;})()}
     ${p.team!==null?contractBox(p,own):''}

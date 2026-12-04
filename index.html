@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796394420"></script>
-<script src="firebase-adapter.js?v=1796394420"></script>
-<script src="analytics.js?v=1796394420"></script>
+<script src="config.js?v=1796394652"></script>
+<script src="firebase-adapter.js?v=1796394652"></script>
+<script src="analytics.js?v=1796394652"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1346,6 +1346,7 @@ function simDay(){
   S.fanAcc=S.fanAcc||{y:S.year,sum:0,n:0};if(S.fanAcc.y!==S.year)S.fanAcc={y:S.year,sum:0,n:0};S.fanAcc.sum+=S.fans;S.fanAcc.n++;
   if(S.day%10===9){const f=S.fans,d=f<20?-2:f<30?-1:f>=80?1:f>=70?0.5:0;
     if(d){S.owner=clamp(S.owner+d,0,100);news(d<0?`팬 여론이 '${fanMood(f)[1]}' 상태라 구단주가 우려하고 있습니다 (구단주 신뢰 ${d}).`:`팬 여론이 '${fanMood(f)[1]}' 상태라 구단주가 흡족해합니다 (구단주 신뢰 +${d}).`,d<0?'bad':'good');}}
+  if(S.day%5===0){try{const r=standings().indexOf(T(S.user))+1;S.rkHist=(S.rkHist&&S.rkHist.y===S.year)?S.rkHist:{y:S.year,a:[]};S.rkHist.a.push({d:S.day,r});if(S.rkHist.a.length>12)S.rkHist.a.shift();}catch(e){}}
   if(S.day%10===9)hotSeatCheck();
   if(S.day===14||S.day===59){try{genSeasonReqs();}catch(e){console.warn(e);}}
   try{sreqTick();}catch(e){}
@@ -3431,8 +3432,19 @@ function hotSeat(){
   if(bad>=1){sc+=bad*4;rs.push(`실패한 트레이드 ${bad}건`);}
   for(const x of perfThreats()){sc+=x.sc;rs.push(x.t);}
   sc+=(S.strikes||0)*5;
+  const gs=[];let cut=0;
+  if(S.phase==='season'&&S.day>=20){
+    const rk=standings().indexOf(ut)+1,gap=rk-S.target;if(gap<0){const v=Math.min(12,-gap*3);cut+=v;gs.push(`목표보다 ${-gap}계단 위`);}
+    const h=(S.rkHist&&S.rkHist.y===S.year)?S.rkHist.a:[],old=h.find(x=>x.d>=S.day-20&&x.d<=S.day-10);
+    if(old&&old.r-rk>=2){const v=Math.min(10,(old.r-rk)*2.5);cut+=v;gs.push(`최근 상승세 (${old.r}위 → ${rk}위)`);}
+    const l10=(ut.last||[]).slice(-10).filter(x=>x==='W').length;if(l10>=7){cut+=4;gs.push(`최근 10경기 ${l10}승`);}
+    if((ut.streak||0)>=4){cut+=3;gs.push(`${ut.streak}연승`);}
+  }
+  if(S.fans>=70){cut+=4;gs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
+  const good=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='in')===(x.flag==='hot'))&&!x.reb).length;if(good){cut+=Math.min(6,good*3);gs.push(`성공한 선수 이동 ${good}건`);}
+  sc=Math.max(0,sc-cut);
   const lv=sc<10?0:sc<22?1:sc<36?2:3;
-  return {sc:Math.round(sc),lv,rs,name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
+  return {sc:Math.round(sc),lv,rs,gs,cut:Math.round(cut),name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
 }
 function hotSeatCheck(){
   if(S.phase!=='season'||S.firedMid||S.day<20)return;
@@ -3450,7 +3462,8 @@ function hotSeatCheck(){
     else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
     else if(S.day>=40&&((h.lv===3&&S.owner<35)||S.owner<18)&&!(gmYear()===1&&S.owner>=22))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
-  }else if(h.lv===0&&S.strikes>0){S.strikes--;news('성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.','good');}
+  }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
+  else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
   try{fanTick();}catch(e){}
   if(S.owner<12&&S.fans<30&&S.day>=30)return fireMid(h);
 }
@@ -3476,7 +3489,7 @@ function hotSeatHtml(){
   const h=hotSeat(),pct=clamp(h.sc/50*100,3,100);
   return `<div style="margin-top:12px"><div class="row" style="justify-content:space-between"><span class="small"><b>경질 위험도</b></span><span class="small ${h.lv>=2?'neg':''}" style="${h.lv>=2?'color:var(--bad);font-weight:700':''}">${h.name}${S.strikes?` · 경고 ${S.strikes}회`:''}</span></div>
    <div class="meter ${h.cls}" style="margin-top:4px"><i style="width:${pct}%"></i></div>
-   ${h.rs.length?`<p class="muted small" style="margin:6px 0 0">${esc(h.rs.join(' · '))}</p>`:''}</div>`;
+   ${h.rs.length?`<p class="muted small" style="margin:6px 0 0">▲ ${esc(h.rs.join(' · '))}</p>`:''}${h.gs&&h.gs.length?`<p class="small txt-good" style="margin:4px 0 0">▼ 위험도 낮추는 요인 (-${h.cut}): ${esc(h.gs.join(' · '))}</p>`:''}</div>`;
 }
 function ownerCard(){return ownerCard0()+hofMini();}
 function ownerCard0(){

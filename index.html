@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796367063"></script>
-<script src="firebase-adapter.js?v=1796367063"></script>
-<script src="analytics.js?v=1796367063"></script>
+<script src="config.js?v=1796367157"></script>
+<script src="firebase-adapter.js?v=1796367157"></script>
+<script src="analytics.js?v=1796367157"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3106,15 +3106,19 @@ function renderTrade(){
   const PO=['C','1B','2B','3B','SS','LF','CF','RF','DH','SP','RP'],tp=ui.trPos||'all';
   const posOk=p=>tp==='all'||(tp==='P'?isP(p):tp==='H'?!isP(p):p.pos===tp);
   const pickRow=(p,sel,act)=>`<div class="pick ${sel.includes(p.id)?'on':''}" data-act="${act}" data-arg="${p.id}" role="checkbox" aria-checked="${sel.includes(p.id)}" tabindex="0"><span>${sel.includes(p.id)?'■':'□'}</span><span class="nm" data-pv="${p.id}">${p.fav?'★ ':''}${esc(p.name)} ${roleTagsHtml(p,1)}${tagsOf(p)}<div class="meta">${POS_KO[p.pos]} · ${hb(p)} · ${p.age}세 · ${won(p.sal)} · ${ctLabel(p)}</div><div class="meta">${luStat(p,p.id===T(p.team).cl)}</div></span><span class="ovr">${ovr(p)}</span></div>`;
-  const list=(t,sel,act)=>{const ps=t.roster.map(P).filter(p=>posOk(p)||sel.includes(p.id)).sort((a,b)=>PO.indexOf(a.pos)-PO.indexOf(b.pos)||((b.fav?1:0)-(a.fav?1:0))||ovr(b)-ovr(a));
+  const so=ui.trSort||'pos',SORTF={pos:(a,b)=>PO.indexOf(a.pos)-PO.indexOf(b.pos)||((b.fav?1:0)-(a.fav?1:0))||ovr(b)-ovr(a),salD:(a,b)=>b.sal-a.sal||ovr(b)-ovr(a),salA:(a,b)=>a.sal-b.sal||ovr(b)-ovr(a),ovr:(a,b)=>ovr(b)-ovr(a),age:(a,b)=>a.age-b.age||ovr(b)-ovr(a)};
+  const list=(t,sel,act)=>{const ps=t.roster.map(P).filter(p=>posOk(p)||sel.includes(p.id)).sort(SORTF[so]||SORTF.pos);
     if(!ps.length)return '<div class="pick-list"><div class="pick-grp">이 포지션 선수가 없습니다.</div></div>';
-    let out='',cur=null;for(const p of ps){if(p.pos!==cur){cur=p.pos;out+=`<div class="pick-grp">${POS_KO[cur]} ${ps.filter(x=>x.pos===cur).length}명</div>`;}out+=pickRow(p,sel,act);}
+    let out='',cur=null;
+    if(so!=='pos'){const tot=ps.reduce((a,p)=>a+p.sal,0);out+=`<div class="pick-grp">${{salD:'연봉 높은 순',salA:'연봉 낮은 순',ovr:'OVR 높은 순',age:'나이 어린 순'}[so]} · ${ps.length}명 · 연봉 합계 ${won(tot)}</div>`;for(const p of ps)out+=pickRow(p,sel,act);}
+    else for(const p of ps){if(p.pos!==cur){cur=p.pos;out+=`<div class="pick-grp">${POS_KO[cur]} ${ps.filter(x=>x.pos===cur).length}명</div>`;}out+=pickRow(p,sel,act);}
     return `<div class="pick-list">${out}</div>`;};
   const cnt=(t,f)=>t.roster.map(P).filter(f).length;
   const chipBtn=(k,l,f)=>`<button class="btn sm ${tp===k?'primary':''}" data-act="trPos" data-arg="${k}" aria-pressed="${tp===k}">${l} <span class="muted small">${cnt(ut,f)}·${cnt(ot,f)}</span></button>`;
-  const posBar=`<div class="card span2"><div class="card-h"><h2>포지션으로 고르기</h2><span class="muted small">숫자는 우리 팀·상대 팀 선수 수</span></div>
+  const posBar=`<div class="card span2"><div class="card-h"><h2>포지션·정렬로 고르기</h2><span class="muted small">숫자는 우리 팀·상대 팀 선수 수</span></div>
    <div class="btn-group">${chipBtn('all','전체',()=>true)}${chipBtn('H','야수',p=>!isP(p))}${chipBtn('P','투수',isP)}</div>
-   <div class="btn-group" style="margin-top:8px">${PO.map(k=>chipBtn(k,POS_KO[k],p=>p.pos===k)).join('')}</div></div>`;
+   <div class="btn-group" style="margin-top:8px">${PO.map(k=>chipBtn(k,POS_KO[k],p=>p.pos===k)).join('')}</div>
+   <div class="row" style="margin-top:10px;gap:6px;align-items:center"><span class="small muted">정렬</span>${[['pos','포지션순'],['salD','연봉 높은 순'],['salA','연봉 낮은 순'],['ovr','OVR순'],['age','나이순']].map(([k,l])=>`<button class="btn sm ${so===k?'primary':''}" data-act="trSort" data-arg="${k}" aria-pressed="${so===k}">${k==='salD'?'💰 ':''}${l}</button>`).join('')}</div></div>`;
   const pct=clamp(ev.ratio*100,0,130);
   const verdict=!ev.get.length||!ev.give.length?'양쪽에서 선수를 한 명 이상 고르세요.':ev.ratio>=1?'수락할 가능성이 높습니다.':ev.ratio>=0.85?'조금만 더 얹으면 받아들일 것 같습니다.':'이 조건으로는 거절할 것입니다.';
   return `<div class="grid two">
@@ -3599,6 +3603,7 @@ function act(a,v,el,e){
       if(!document.querySelector('.share-pre')){ui.tab='rank';render();window.scrollTo(0,0);}
       try{navigator.clipboard.writeText(txt).then(()=>toast('내 성적을 복사했어요. 카톡이나 커뮤니티에 붙여넣으세요.'),fb);}catch(e){fb();}return;}
     case 'trPos':ui.trPos=v;render();return;
+    case 'trSort':ui.trSort=v;render();return;
     case 'trSel':ui.tradeTeam=+v;ui.get=[];ui.msg='';render();window.scrollTo(0,0);return;
     case 'tradeRec':{const r=getTradeRecs(false)[+v];if(!r)return;ui.tradeTeam=r.team;ui.give=[...r.give];ui.get=[...r.get];ui.tab='trade';ui.modal=null;render();ui.msg='운영팀장이 추천한 조합을 불러왔어요. 확인하고 제안하세요.';render();window.scrollTo(0,0);return;}
     case 'tradeRecRefresh':getTradeRecs(true);render();toast('운영팀장이 다른 조합을 찾아봤어요.');return;

@@ -628,6 +628,115 @@ function frEx(t){const el=frExElig(t);if(!el.length)return null;
   if(t.id===S.user&&S.frEx!=null){const p=el.find(x=>x.id===S.frEx);if(p)return p;}
   return el.sort((a,b)=>b.sal-a.sal)[0];}
 function capPayroll(t,ex){const fx=frEx(t);return t.roster.map(P).filter(p=>p!==ex&&!p.foreign&&!p.asia&&p.rookieYear!==S.year&&!(S.phase==='off'&&p.rookieYear===S.year+1)).map(p=>p===fx?p.sal*0.5:p.sal).sort((a,b)=>b-a).slice(0,40).reduce((a,x)=>a+x,0);}
+const MERCH={
+ cheer:{n:'응원 타월·모자',i:'🧢',cost:0.8,days:20,base:2.0,ph:'season',d:'가장 무난한 기본 굿즈. 팬 열기와 팀 성적만큼 팔립니다.'},
+ star:{n:'스타 선수 유니폼',i:'👕',cost:1.5,days:30,base:1.7,ph:'season',d:'고른 선수의 인기(실력·프랜차이즈·수상)에 따라 매출이 크게 달라집니다. 판매 중에 트레이드되거나 다치면 재고가 쌓입니다. 시즌 2명까지.'},
+ collab:{n:'한정판 콜라보 굿즈',i:'✨',cost:3,days:15,base:5.2,ph:'season',d:'대박 아니면 쪽박. 팬 열기가 뜨겁고 팀이 이기고 있으면 완판, 아니면 재고 떨이에 팬들 조롱까지.'},
+ retro:{n:'레트로 기념 유니폼',i:'🎽',cost:1.5,days:25,base:3.6,ph:'season',d:'영구결번 후보가 팀에 있을 때만. 올드팬들의 지갑이 열립니다.'},
+ fest:{n:'팬 페스티벌 굿즈',i:'🎪',cost:1,days:0,base:1.9,ph:'off',d:'오프시즌 팬 페스티벌에서 바로 팝니다.'},
+ fall:{n:'가을야구 기념 굿즈',i:'🍂',cost:1.2,days:0,base:3.4,ph:'off',d:'올해 가을야구에 나갔을 때만. 오프시즌에 바로 팝니다.'},
+ champ:{n:'우승 기념 굿즈',i:'🏆',cost:2.5,days:0,base:11,ph:'off',d:'올해 우승했을 때만. 오프시즌에 바로 팝니다.'}
+};
+function popOf(p){if(!p)return 0;return clamp((ovr(p)-50)/8,0,4)+(isFranchise(p)?1.2:0)+(legendCand(p)?0.8:0)+Math.min(2,(p.awards||[]).length*0.4)+(p.home?0.3:0)-(p.foreign?0.3:0);}
+function merchDem(){const t=T(S.user),pct=t.w+t.l?t.w/(t.w+t.l):.5;return clamp((0.5+S.fans/100)*(0.8+(pct-0.5)*1.4),0.3,1.8);}
+function mz(){const m=S.merch=S.merch||{y:S.year,run:[],done:[],used:{}};if(m.y!==S.year){S.merch={y:S.year,run:m.run||[],done:[],used:{}};}return S.merch;}
+function myRank(){return S.finalRank?S.finalRank.indexOf(S.user)+1:null;}
+function wonChamp(){return !!(S.champs&&S.champs[0]&&S.champs[0].y===S.year&&S.champs[0].t===S.user);}
+function merchWhyNot(k,pid){
+  const d=MERCH[k],m=mz();
+  if(S.phase==='post')return '포스트시즌이 끝나면 발매할 수 있습니다';
+  if(d.ph==='season'&&S.phase!=='season')return '시즌 중에만 판매';
+  if(d.ph==='off'&&S.phase!=='off')return '오프시즌에만 판매';
+  if(S.cash<d.cost)return '운영 자금 부족';
+  if(k==='star'){if((m.used.star||[]).length>=2)return '올해 2명 모두 발매';if(pid!=null&&(m.used.star||[]).includes(pid))return '이미 발매한 선수';}
+  else if(m.used[k])return '올해 이미 발매';
+  if(d.days&&m.run.length>=2)return '동시에 2종까지 판매';
+  if(k==='retro'&&!T(S.user).roster.some(id=>legendCand(P(id))))return '영구결번 후보 없음';
+  if(k==='fall'&&!(myRank()&&myRank()<=5))return '올해 가을야구 진출 실패';
+  if(k==='champ'&&!wonChamp())return '올해 우승 못 함';
+  if(S.phase==='season'&&S.day>=136&&d.days)return '시즌이 얼마 안 남음';
+  return '';
+}
+function merchEst(k,pid){const d=MERCH[k],dm=d.ph==='off'?clamp(0.5+S.fans/100,0.4,1.5):merchDem();let g=d.base*dm;if(k==='star')g*=0.5+popOf(P(pid))*0.45;const m=mz();return g*Math.max(0.6,1-0.1*(m.done.length+m.run.length));}
+function merchLaunch(k,pid){
+  const d=MERCH[k],m=mz();const wn=merchWhyNot(k,pid);if(wn)return wn;
+  S.cash-=d.cost;S.fin.merchCost=(S.fin.merchCost||0)+d.cost;
+  if(k==='star')(m.used.star=m.used.star||[]).push(pid);else m.used[k]=1;
+  const nth=m.done.length+m.run.length,sat=Math.max(0.6,1-0.1*nth);
+  const nm=k==='star'?`${P(pid).name} 유니폼`:d.n;
+  S.fans=clamp(S.fans+0.5,0,100);
+  if(nth>=3&&merchDem()<0.8){S.fans=clamp(S.fans-2,0,100);fanEv('성적은 바닥인데 굿즈 장사만 하냐','bad');}
+  if(!d.days){
+    const g=sr(merchEst(k)*(0.85+rand()*0.3));S.cash+=g;S.fin.merch=(S.fin.merch||0)+g;
+    m.done.unshift({k,n:nm,cost:d.cost,gross:g});
+    news(`${d.i} ${nm} 판매 완료: 매출 ${won(g)} (제작비 ${won(d.cost)})`,g>d.cost?'good':'bad');
+    if(k==='champ')fanEv('우승 기념 굿즈 오픈런 성공… 손이 떨린다','good');
+    return '';}
+  let hype=1;
+  if(k==='collab'){const t=T(S.user),pct=t.w+t.l?t.w/(t.w+t.l):.5;hype=(S.fans>=70&&pct>=.55?1.35:S.fans>=55?0.95:0.45)*(0.85+rand()*0.3);}
+  m.run.push({k,n:nm,pid:pid??null,cost:d.cost,left:d.days,days:d.days,gross:0,mult:sat*hype*(k==='star'?0.5+popOf(P(pid))*0.45:1)});
+  news(`${d.i} ${nm} 발매! ${d.days}일 동안 판매합니다.`,'good');
+  return '';
+}
+function merchTick(rate){
+  const m=mz();if(!m.run.length)return;
+  for(const r of [...m.run]){
+    const d=MERCH[r.k];let dm=merchDem();
+    if(r.k==='star'){const p=P(r.pid);if(!p||p.team!==S.user)dm*=0.15;else if(p.inj)dm*=0.5;}
+    const n=rate?r.left:1;
+    const g=d.base*r.mult*dm*(0.8+rand()*0.4)/r.days*n*(rate||1);
+    r.gross+=g;S.cash+=g;S.fin.merch=(S.fin.merch||0)+g;r.left-=n;
+    if(r.left<=0){m.run=m.run.filter(x=>x!==r);m.done.unshift({k:r.k,n:r.n,cost:r.cost,gross:r.gross});
+      const net=r.gross-r.cost;
+      news(`${d.i} ${r.n} 판매 종료: 매출 ${won(r.gross)} · 제작비 ${won(r.cost)} → ${net>=0?'순이익':'손실'} ${won(Math.abs(net))}`,net>=0?'good':'bad');
+      if(r.k==='collab'){if(r.gross>r.cost*1.6)fanEv(`콜라보 굿즈 5분 만에 품절… 리셀가 미쳤다`,'good');else if(net<0)fanEv('콜라보 굿즈 재고 산더미… 디자인 누가 했냐','bad');}
+      if(r.k==='star'){const p=P(r.pid);if(p&&p.team!==S.user)fanEv(`${p.name} 유니폼 샀는데 트레이드 실화냐… 환불해줘`,'bad');}}
+  }
+}
+const SP_NAMES=['한빛통신','대륙제약','모두페이','푸른생명','강산건설','별빛유업','새길자동차','하늘항공','바른식품','누리게임즈'];
+function spBase(){const r=myRank();return 3+S.fans*0.05+(r&&r<=5?1:0)+(r===1?0.6:0);}
+function spOffers(){
+  const F=spBase(),nm=[...SP_NAMES].sort(()=>rand()-.5);
+  return [
+   {k:'fix',name:nm[0],base:sr(F*(0.95+rand()*0.1)),d:'고정 금액. 성적과 상관없이 안정적입니다.'},
+   {k:'perf',name:nm[1],base:sr(F*0.45),F:sr(F),d:`기본 ${won(sr(F*0.45))} + 가을야구 ${won(sr(F*0.5))} · 정규시즌 1~2위 ${won(sr(F*0.4))} · 우승 ${won(sr(F*0.6))} 추가`},
+   {k:'fan',name:nm[2],base:sr(F*0.5),F:sr(F),d:`기본 ${won(sr(F*0.5))} + 평균 관중 9천 명 초과분 1천 명당 ${won(sr(F*0.12))} · 시즌 말 팬 여론 70 이상이면 ${won(sr(F*0.2))} 추가`}];
+}
+function spBonus(sp){
+  if(!sp||!sp.F)return 0;const r=myRank(),F=sp.F;let b=0;
+  if(sp.k==='perf'){if(r&&r<=5)b+=F*0.5;if(r&&r<=2)b+=F*0.4;if(wonChamp())b+=F*0.6;}
+  if(sp.k==='fan'){const f=S.fin||{},avg=f.homeG?f.att/f.homeG:0;b+=Math.max(0,avg-9000)/1000*F*0.12;if(S.fans>=70)b+=F*0.2;}
+  return sr(b);
+}
+function spSettle(){
+  const sp=S.sponsor;if(!sp||sp.y!==S.year||sp.paid)return;sp.paid=1;
+  const b=spBonus(sp);if(b>0){S.cash+=b;S.fin.spon=(S.fin.spon||0)+b;news(`💼 메인 스폰서 ${sp.name} 성과 보너스 ${won(b)} 지급`,'good');}
+  else if(sp.k!=='fix')news(`💼 메인 스폰서 ${sp.name}: 조건을 채우지 못해 성과 보너스가 없습니다.`,'bad');
+}
+function spStart(){
+  if(S.sponsor&&S.sponsor.y===S.year)return;
+  let sp=S.spPick;
+  if(!sp){const F=spBase();sp={k:'fix',name:(S.spOffer&&S.spOffer[0].name)||pick(SP_NAMES),base:sr(F*(S.spOffer?0.85:1)),d:'고정 금액'};if(S.spOffer)news(`💼 스폰서를 고르지 않아 ${sp.name}와(과) 낮은 금액(${won(sp.base)})에 급히 계약했습니다.`,'bad');}
+  S.sponsor={...sp,y:S.year};S.spPick=null;S.spOffer=null;
+  S.cash+=sp.base;S.fin.spon=(S.fin.spon||0)+sp.base;
+}
+function bizHtml(){
+  const m=mz(),ut=T(S.user),sp=S.sponsor;
+  const spPart=S.phase==='off'&&S.spOffer?`<div class="eyebrow">내년 메인 스폰서 제안 — 하나를 고르세요</div><div class="stack" style="gap:6px;margin-top:6px">${S.spOffer.map((o,i)=>`<div class="offer"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>${esc(o.name)}</b> <span class="tag">${{fix:'안정형',perf:'성적형',fan:'관중형'}[o.k]}</span> <span class="num">${o.k==='fix'?won(o.base):'기본 '+won(o.base)}</span></span><button class="btn sm ${S.spPick&&S.spPick.name===o.name?'primary':''}" data-act="spPick" data-arg="${i}">${S.spPick&&S.spPick.name===o.name?'선택됨':'이 조건으로 계약'}</button></div><div class="muted small">${o.d}</div></div>`).join('')}</div><p class="muted small" style="margin:6px 0 12px">기본금은 시즌 시작 때, 보너스는 시즌이 끝나면 받습니다. 고르지 않으면 낮은 고정 금액으로 자동 계약됩니다.</p>`
+    :sp&&sp.y===S.year?`<div class="eyebrow">메인 스폰서</div><p style="margin:4px 0 12px"><b>${esc(sp.name)}</b> <span class="tag">${{fix:'안정형',perf:'성적형',fan:'관중형'}[sp.k]}</span> 기본 ${won(sp.base)} ${sp.k!=='fix'?`<span class="muted small">· ${esc(sp.d)} · 현재 예상 보너스 ${won(spBonus(sp))}</span>`:''}</p>`:'';
+  const btn=(k,pid,label)=>{const w=merchWhyNot(k,pid),d=MERCH[k];return `<button class="btn sm ${w?'':'primary'}" data-act="merch" data-arg="${k}${pid!=null?':'+pid:''}" ${w?'disabled':''} title="${w}">${label||'발매'} · 제작비 ${won(d.cost)}</button>${w?` <span class="muted small">${w}</span>`:` <span class="muted small">예상 매출 ${won(merchEst(k,pid)*0.8)}~${won(merchEst(k,pid)*1.2)}</span>`}`;};
+  const stars=ut.roster.map(P).sort((a,b)=>popOf(b)-popOf(a)).slice(0,5);
+  const items=Object.entries(MERCH).filter(([k,d])=>d.ph===(S.phase==='off'?'off':'season')).map(([k,d])=>`<div class="offer"><div><b>${d.i} ${d.n}</b> <span class="muted small">${d.days?d.days+'일 판매':'즉시 판매'}</span></div><div class="muted small" style="margin:2px 0 6px">${d.d}</div>${k==='star'?`<div class="stack" style="gap:4px">${stars.map(p=>`<div class="row" style="gap:6px;flex-wrap:wrap"><span style="min-width:120px">${esc(p.name)} <span class="muted small">인기 ${'★'.repeat(clamp(Math.round(popOf(p)),1,5))}</span></span>${btn('star',p.id,'유니폼')}</div>`).join('')}</div>`:btn(k)}</div>`).join('');
+  const run=m.run.map(r=>`<div class="row small" style="gap:8px"><b>${MERCH[r.k].i} ${esc(r.n)}</b><span class="muted">남은 ${r.left}일 · 지금까지 매출 ${won(r.gross)}</span></div>`).join('');
+  const tot=m.done.reduce((a,x)=>a+x.gross-x.cost,0)+m.run.reduce((a,x)=>a+x.gross-x.cost,0);
+  return `<div class="card span2"><div class="card-h"><h2>🛍️ 구단 사업</h2><span class="muted small">올해 굿즈 순이익 ${tot>=0?'':'-'}${won(Math.abs(tot))}</span></div>
+   ${spPart}
+   ${run?`<div class="eyebrow">판매 중</div><div class="stack" style="gap:4px;margin:4px 0 10px">${run}</div>`:''}
+   <div class="eyebrow">굿즈 발매 <span class="muted small">· 팬 열기 ${Math.round(S.fans)} · 수요 지수 ${Math.round((S.phase==='off'?clamp(0.5+S.fans/100,0.4,1.5):merchDem())*100)}</span></div>
+   <div class="stack" style="gap:8px;margin-top:6px">${S.phase==='post'?'<p class="muted small">포스트시즌이 끝나면 다시 발매할 수 있습니다.</p>':items}</div>
+   ${m.done.length?`<div class="eyebrow" style="margin-top:10px">올해 판매 결과</div><div class="small">${m.done.map(x=>`${MERCH[x.k].i} ${esc(x.n)} <span class="${x.gross>=x.cost?'txt-good':'txt-bad'} num">${x.gross>=x.cost?'+':'-'}${won(Math.abs(x.gross-x.cost))}</span>`).join(' · ')}</div>`:''}
+   <p class="muted small" style="margin:8px 0 0">팬 열기와 팀 승률이 높을수록 잘 팔립니다. 한 해에 굿즈를 많이 낼수록 효과가 줄고, 성적이 나쁜데 계속 내면 팬들이 "장사만 한다"며 등을 돌립니다.</p></div>`;
+}
 function frExHtml(){
   const ut=T(S.user),el=frExElig(ut).sort((a,b)=>b.sal-a.sal),cur=frEx(ut);
   return `<div class="card"><div class="card-h"><h2>🏅 프랜차이즈 예외 선수</h2><span class="muted small">KBO 경쟁균형세 예외 · 일명 한국판 래리 버드 룰</span></div>
@@ -1147,6 +1256,7 @@ function simDay(){
   else{if(S.day>3&&rand()<0.05&&tryOffer())S._offer=true;try{blockTick(0.13);}catch(e){console.warn(e);}}
   const pay=cashPay(T(S.user))/144;
   S.cash-=pay+0.36;S.fin.pay+=pay;S.fin.ops+=0.36;
+  try{merchTick();}catch(e){console.warn(e);}
   if(S.day===45||S.day===100){try{parentEvent();}catch(e){}}
   try{evalTrades();}catch(e){}
   S.fanAcc=S.fanAcc||{y:S.year,sum:0,n:0};if(S.fanAcc.y!==S.year)S.fanAcc={y:S.year,sum:0,n:0};S.fanAcc.sum+=S.fans;S.fanAcc.n++;
@@ -1502,6 +1612,7 @@ function faWant(p){return S.phase==='season'?1:wantYears(p);}
 function toFA(p){const prev=p.team;removeFromTeam(p);p.prev=prev;if(!S.fa.includes(p.id))S.fa.push(p.id);}
 function doOffseason(){
   try{runPosting();}catch(e){console.warn(e);}
+  try{const m=mz();if(m.run.length){for(const r of m.run)r.mult*=0.4;merchTick(1);}spSettle();S.spOffer=spOffers();S.spPick=null;news('💼 내년 메인 스폰서 제안이 3건 들어왔습니다. 사무실 탭에서 고르세요.');}catch(e){console.warn(e);}
   {const u=T(S.user);S.teamArch=S.teamArch||{};
    S.teamArch[S.year]={rec:`${u.w}승 ${u.l}패 ${u.d}무`,rank:S.finalRank?S.finalRank.indexOf(S.user)+1:null,post:(S.history[0]&&S.history[0].y===S.year)?S.history[0].post:'',
      bat:u.roster.map(P).filter(p=>!isP(p)&&p.st.g).map(p=>({id:p.id,name:p.name,pos:p.pos,age:p.age,s:{...p.st}})),
@@ -2242,6 +2353,7 @@ function startSeason(first){
   S.prevAtt=S.fin&&S.fin.homeG?S.fin.att/S.fin.homeG:null;
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
+  try{spStart();}catch(e){console.warn(e);}
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
   S.lastStrike=-99;
   {const um=T(S.user).mgr;if(!first&&S.mgrAsk&&um&&um.id===S.mgrAsk){S.owner=clamp(S.owner-3,0,100);S.fans=clamp(S.fans-3,0,100);S.mgrDemand=2;news(`팬들이 원했던 감독 교체 없이 시즌을 맞았습니다. 단장에 대한 실망이 커집니다 (팬 -3, 구단주 신뢰 -3).`,'bad');}S.mgrAsk=null;}
@@ -3820,16 +3932,17 @@ function capLeagueHtml(){
 }
 function renderOffice(){
   const ut=T(S.user),f=S.fin||{ticket:0,bc:0,pay:0,ops:0,tax:0,release:0,att:0,homeG:0},pr=capPayroll(ut);
-  const rev=f.ticket+f.bc+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0);
+  const rev=f.ticket+f.bc+(f.merch||0)+(f.spon||0)+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0)+(f.merchCost||0);
   const g=S.gmc;
   return `<div class="grid">
    ${g?`<div class="card"><div class="card-h"><h2>단장 계약</h2><span class="muted small">${esc(S.gm||'')} 단장</span></div>
     <dl class="kv"><dt>계약 형태</dt><dd style="font-family:var(--f-body)">${g.type==='renew'?'재계약':(GM_TYPES[g.type]||GM_TYPES.std).n}</dd><dt>계약 기간</dt><dd>${g.start}~${g.start+g.years-1} (${g.years}년)</dd><dt>올해</dt><dd>${Math.min(gmYear(),g.years)}년차</dd><dt>연봉</dt><dd>${won(g.sal)}</dd><dt>우승 보너스</dt><dd>${won(g.winBonus||3)}</dd><dt>누적 단장 수입</dt><dd>${won(S.gmEarn||0)}</dd></dl>
     <p class="muted small" style="margin:10px 0 0">계약 마지막 시즌이 끝났을 때 구단주 신뢰가 50 이상이면 재계약을 제안받습니다.</p></div>`:''}
    <div class="card"><div class="card-h"><h2>재정 (${S.year})</h2><span class="muted small">운영 자금 ${won(S.cash)}</span></div>
-    <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·스폰서·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}${f.parent>0?`<dt>모기업 특별 지원</dt><dd>${won(f.parent)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
-     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
+    <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.spon?`<dt>메인 스폰서</dt><dd>${won(f.spon)}</dd>`:''}${f.merch?`<dt>굿즈 매출</dt><dd>${won(f.merch)}</dd>`:''}${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}${f.parent>0?`<dt>모기업 특별 지원</dt><dd>${won(f.parent)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
+     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}${f.merchCost?`<dt>굿즈 제작비</dt><dd>-${won(f.merchCost)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
      <dt>평균 관중</dt><dd>${f.homeG?Math.round(f.att/f.homeG).toLocaleString('ko-KR'):'-'}명</dd></dl></div>
+   ${bizHtml()}
    ${capLeagueHtml()}
    ${frExHtml()}
    <div class="card"><div class="card-h"><h2>샐러리캡</h2><span class="muted small">${won(pr)} / ${CAP}억</span></div>
@@ -4151,6 +4264,8 @@ function act(a,v,el,e){
     case 'scoutTeam':ui.scoutTeam=+v;render();return;
     case 'tradeFor':{const p=P(+v);if(!p||p.team==null)return;ui.tradeTeam=p.team;ui.give=[];ui.get=[p.id];ui.msg='';ui.tab='trade';ui.modal=null;render();window.scrollTo(0,0);return;}
     case 'tradeWith':ui.tradeTeam=+v;ui.give=[];ui.get=[];ui.tab='trade';render();window.scrollTo(0,0);return;
+    case 'merch':{const [k,pid]=String(v).split(':');const r=merchLaunch(k,pid!=null?+pid:null);if(r)toast(r);commit();return;}
+    case 'spPick':{const o=(S.spOffer||[])[+v];if(!o)return;S.spPick=o;toast(`${o.name}와(과) 내년 스폰서 계약을 맺기로 했습니다.`);commit();return;}
     case 'ticket':S.ticket=+v;commit();return;
     case 'rename':{
       const vals=S.teams.map(t=>({t,c:document.getElementById('rn-c-'+t.id).value.trim(),n:document.getElementById('rn-n-'+t.id).value.trim(),sh:document.getElementById('rn-s-'+t.id).value.trim().toUpperCase().slice(0,3),k:document.getElementById('rn-k-'+t.id).value}));

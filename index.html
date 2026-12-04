@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796381063"></script>
-<script src="firebase-adapter.js?v=1796381063"></script>
-<script src="analytics.js?v=1796381063"></script>
+<script src="config.js?v=1796386025"></script>
+<script src="firebase-adapter.js?v=1796386025"></script>
+<script src="analytics.js?v=1796386025"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -643,7 +643,20 @@ function contractBox(p,own){
   return `<div class="eyebrow" style="margin-top:16px">계약</div><dl class="kv" style="margin-top:6px">${rows.map(([a,b])=>`<dt>${a}</dt><dd style="font-family:var(--f-body)">${b}</dd>`).join('')}</dl>`;
 }
 function ctLabel(p){if(p.ct==='fa')return `FA ${p.k?p.k.yrs:p.yrs}년 ${won(p.k?p.k.total:p.sal*p.yrs)} (${p.yrs}년 남음)`;if(p.ct==='for')return p.asia?'아시아쿼터 1년':'외국인 1년';const left=Math.max(0,(p.hs?8:7)-(p.svc||0));return left?`연봉 · FA까지 ${left}년`:'연봉 · FA 자격';}
-function capPayroll(t,ex){return t.roster.map(P).filter(p=>p!==ex&&!p.foreign&&!p.asia&&p.rookieYear!==S.year&&!(S.phase==='off'&&p.rookieYear===S.year+1)).map(p=>p.sal).sort((a,b)=>b-a).slice(0,40).reduce((a,x)=>a+x,0);}
+/* KBO 프랜차이즈 선수 예외 (일명 한국판 래리 버드 룰): 7시즌 이상 소속 선수 1명, 연봉 50% 캡 제외 */
+function frExElig(t){return t.roster.map(P).filter(p=>p&&!p.foreign&&!p.asia&&(p.tyrs||0)>=7);}
+function frEx(t){const el=frExElig(t);if(!el.length)return null;
+  if(t.id===S.user&&S.frEx!=null){const p=el.find(x=>x.id===S.frEx);if(p)return p;}
+  return el.sort((a,b)=>b.sal-a.sal)[0];}
+function capPayroll(t,ex){const fx=frEx(t);return t.roster.map(P).filter(p=>p!==ex&&!p.foreign&&!p.asia&&p.rookieYear!==S.year&&!(S.phase==='off'&&p.rookieYear===S.year+1)).map(p=>p===fx?p.sal*0.5:p.sal).sort((a,b)=>b-a).slice(0,40).reduce((a,x)=>a+x,0);}
+function frExHtml(){
+  const ut=T(S.user),el=frExElig(ut).sort((a,b)=>b.sal-a.sal),cur=frEx(ut);
+  return `<div class="card"><div class="card-h"><h2>🏅 프랜차이즈 예외 선수</h2><span class="muted small">KBO 경쟁균형세 예외 · 일명 한국판 래리 버드 룰</span></div>
+   <p class="small" style="margin:0 0 8px">우리 팀에서 <b>7시즌 이상</b> 뛴 국내 선수 1명을 지정하면, 그 선수 연봉의 <b>50%</b>만 샐러리캡에 계산돼요. 오래 함께한 스타를 캡 걱정 없이 붙잡을 수 있어요. 다른 구단도 똑같이 적용받아요.</p>
+   ${el.length?`<div class="row" style="gap:6px;flex-wrap:wrap">${el.slice(0,8).map(p=>`<button class="btn sm ${cur&&cur.id===p.id?'primary':''}" data-act="frEx" data-arg="${p.id}">${cur&&cur.id===p.id?'✓ ':''}${esc(p.name)} <span class="muted small">${p.tyrs}년차 · ${won(p.sal)}</span></button>`).join('')}<button class="btn sm" data-act="frEx" data-arg="auto">🤖 자동 (연봉 가장 높은 선수)</button></div>
+    ${cur?`<p class="small" style="margin:8px 0 0">지정: <b>${esc(cur.name)}</b> · 캡 절감 ${won(cur.sal*0.5)}${S.frEx==null?' <span class="muted">(자동 지정)</span>':''}</p>`:''}`
+   :'<p class="small muted" style="margin:0">아직 7시즌 이상 뛴 국내 선수가 없어요.</p>'}</div>`;
+}
 function renegotiate(p){
   const old=p.sal;let perf=0;
   if(isP(p)){const q=p.ps;if(q.outs>=60)perf=clamp((4.6-eraV(q))*0.12,-0.3,0.4)*Math.min(1,q.outs/360)+(q.sv>=20?0.15:0)+(q.w>=12?0.1:0);}
@@ -1909,7 +1922,7 @@ function aiBids(){
       if(rand()>(keep?0.9:isF(p)?0.5:clamp(0.38+(ovr(p)-55)*0.05,0.25,0.9)))continue;
       const sal=sr(Math.min(askSalary(p)*(1+rand()*0.22),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
-      if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal>Math.min(CAP*1.02,aiBudget(t)))continue;
+      if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
       (p.bids=p.bids||[]).push({t:t.id,sal,yrs:Math.min(5,wantYears(p)+(faPref(p)==='total'&&rand()<0.4?1:0)),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
       committed+=sal;if(isF(p))slotsF--;else slotsD--;pend.push(p);
     }
@@ -3775,7 +3788,7 @@ function capLeagueHtml(){
   return `<div class="card span2"><div class="card-h"><h2>구단별 샐러리캡 현황</h2><span class="muted small">상한 ${CAP}억 · 10개 구단 모두 같은 규정 적용</span></div>
    <div class="tw"><table class="tbl"><thead><tr><th class="l">구단</th><th class="l" style="min-width:160px">캡 대상 연봉</th><th>합계</th><th>여유 / 초과</th><th class="l">모기업 · 예산</th><th class="l">최근 제재</th></tr></thead><tbody>
    ${rows.map(({t,cp})=>{const me=t.id===S.user,cv=me?(S.capViol||0):(t.capViol||0),tx=me?((S.fin&&S.fin.tax)||0):(t.capTax||0);
-     return `<tr class="${me?'me':''}"><td class="l name">${chip(t)} ${esc(t.name)}</td><td class="l"><div class="meter ${cp>CAP?'bad':cp>CAP*.9?'warn':''}" style="margin:0"><i style="width:${clamp(cp/CAP*100,0,100)}%"></i></div></td><td>${won(cp)}</td><td class="${cp>CAP?'txt-bad':''}">${cp>CAP?'초과 '+won(cp-CAP):'여유 '+won(CAP-cp)}</td><td class="l small">${me?`${PARENT[par().lv].ic} ${PARENT[par().lv].n} · 운영자금 ${won(S.cash)}`:`${PARENT[t.plv??2].ic} ${PARENT[t.plv??2].n} · 연봉 예산 ${won(aiBudget(t))}`}</td><td class="l small">${cv?`${cv}회 연속 초과${tx?' · 제재금 '+won(tx):''}`:'<span class="muted">없음</span>'}</td></tr>`;}).join('')}
+     return `<tr class="${me?'me':''}"><td class="l name">${chip(t)} ${esc(t.name)}</td><td class="l"><div class="meter ${cp>CAP?'bad':cp>CAP*.9?'warn':''}" style="margin:0"><i style="width:${clamp(cp/CAP*100,0,100)}%"></i></div></td><td>${won(cp)}</td><td class="${cp>CAP?'txt-bad':''}">${cp>CAP?'초과 '+won(cp-CAP):'여유 '+won(CAP-cp)}</td><td class="l small">${me?`${PARENT[par().lv].ic} ${PARENT[par().lv].n} · 운영자금 ${won(S.cash)}`:`${PARENT[t.plv??2].ic} ${PARENT[t.plv??2].n} · 연봉 예산 ${won(aiBudget(t))}`}${frEx(t)?`<br>🏅 예외: ${esc(frEx(t).name)}`:''}</td><td class="l small">${cv?`${cv}회 연속 초과${tx?' · 제재금 '+won(tx):''}`:'<span class="muted">없음</span>'}</td></tr>`;}).join('')}
    </tbody></table></div>
    <p class="muted small" style="margin:8px 0 0">AI 구단도 모기업 사정에 따라 매년 연봉 예산이 정해지고, 예산과 샐러리캡 중 낮은 금액을 넘겨서 FA 입찰을 하지 않습니다. 또 시즌이 끝났을 때 넘으면 같은 제재금과 드래프트 불이익을 받습니다. 캡을 넘은 AI 구단은 개막 전에 고액 연봉 선수를 정리합니다.</p></div>`;
 }
@@ -3792,6 +3805,7 @@ function renderOffice(){
      ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
      <dt>평균 관중</dt><dd>${f.homeG?Math.round(f.att/f.homeG).toLocaleString('ko-KR'):'-'}명</dd></dl></div>
    ${capLeagueHtml()}
+   ${frExHtml()}
    <div class="card"><div class="card-h"><h2>샐러리캡</h2><span class="muted small">${won(pr)} / ${CAP}억</span></div>
     <div class="meter ${pr>CAP?'bad':pr>CAP*.9?'warn':''}"><i style="width:${clamp(pr/CAP*100,0,100)}%"></i></div>
     <p class="muted small" style="margin:10px 0 0">연봉 상위 40명의 합계로 계산합니다 (외국인·아시아쿼터·신인 제외). 시즌이 끝났을 때 넘으면 1회는 초과분의 50%, 2회 연속은 100%와 다음 드래프트 1라운드 9단계 하락, 3회 연속부터는 150%를 제재금으로 냅니다. 현재 연속 위반 ${S.capViol||0}회.</p>
@@ -3825,7 +3839,7 @@ function renderOffice(){
      <div><div class="eyebrow">정규시즌·포스트시즌</div><ul class="rule-list"><li>144경기, 상대 팀마다 16경기</li><li>연장 11회까지, 그래도 같으면 무승부 (승률 계산에서 빠짐)</li><li>1위·5위 승률이 같으면 단판 순위 결정전</li><li>와일드카드 (4위 1승 어드밴티지) → 준플레이오프 5전3선승 → 플레이오프 5전3선승 → 한국시리즈 7전4선승. 연장 15회, 무승부는 승패에 들어가지 않음</li><li>트레이드 마감 7월 31일 (100경기)</li></ul></div>
      <div><div class="eyebrow">선수 등록</div><ul class="rule-list"><li>정식선수 65명, 1군 엔트리 28명</li><li>말소 후 10일 동안 재등록 불가</li><li>부상 선수는 부상자 명단에 올라 엔트리에서 빠짐</li><li>방출해도 남은 연봉은 모두 지급</li><li>신인 드래프트 11라운드, 직전 시즌 순위 역순</li><li>최저 연봉 3,000만 원</li></ul></div>
      <div><div class="eyebrow">연봉·FA</div><ul class="rule-list"><li>FA 자격: 1군 등록일수를 채운 시즌 (게임에서는 ${SVC_DAYS}일)이 고졸 8시즌, 대졸 7시즌</li><li>FA 몸값: 최근 3년 성적(WAR, 최근 시즌 가중치 3·2·1)을 60%, 능력치를 40% 반영 · 나이가 많으면 할인</li><li>보류 선수 연봉: 지난 시즌 WAR와 연차로 인상, 감액은 최대 25~40%</li><li>비FA 다년계약: 연차 3년 이상 국내 선수와 FA 전에 2~5년 장기 계약 가능 (선수가 거절할 수도 있음)</li><li>FA 계약 후 4년이 지나면 다시 FA 자격</li><li>FA가 아닌 선수는 매년 성적에 따라 연봉 재계약. 삭감 한도: 2억 이상 40%, 1억 이상 30%, 1억 미만 25%</li><li>FA 등급: A (연봉 상위 30위 안), B (31~60위), C (그 밖, 35세 이상)</li><li>보상: A 200% + 보호선수 20인 외 1명 (또는 300%), B 100% + 25인 외 1명 (또는 200%), C 150%</li><li>다른 구단 FA는 오프시즌에 2명까지</li><li>FA 계약은 총액(계약금 + 연봉 + 옵션)으로 맺습니다. 계약금은 계약할 때 한 번에, 연봉은 시즌 동안, 옵션은 조건(타자 100경기, 투수 120이닝·45경기·15세이브)을 채우면 시즌 뒤에 지급합니다. 샐러리캡에는 연평균 금액이 들어갑니다</li><li>프랜차이즈 스타: 한 팀에서 데뷔해 6년 이상 뛴 OVR 63 이상 국내 선수. 홈 관중이 늘고, FA 때 원소속팀을 더 선호합니다. 트레이드·방출하거나 FA로 놓치면 팬과 구단주가 크게 실망하고, 은퇴하면 영구결번됩니다</li><li>신인은 연봉 3,000만원에 계약금을 따로 받습니다 (1라운드 약 2억 5,000만원부터 라운드가 내려갈수록 적어짐)</li></ul></div>
-     <div><div class="eyebrow">샐러리캡·외국인</div><ul class="rule-list"><li>샐러리캡 ${CAP}억 (연봉 상위 40명, 외국인·아시아쿼터·신인 제외)</li><li>위반: 1회 50%, 2회 연속 100% + 1라운드 9단계 하락, 3회 연속 150%</li><li>외국인 3명 (같은 포지션 2명까지), 연봉 총액 400만 달러, 신규 선수 100만 달러</li><li>아시아쿼터 1명, 20만 달러</li><li>외국인 교체는 시즌 중 2회, 8월 15일까지</li></ul></div>
+     <div><div class="eyebrow">샐러리캡·외국인</div><ul class="rule-list"><li>샐러리캡 ${CAP}억 (연봉 상위 40명, 외국인·아시아쿼터·신인 제외)</li><li>프랜차이즈 예외: 7시즌 이상 소속 국내 선수 1명의 연봉 50%를 캡 계산에서 제외</li><li>위반: 1회 50%, 2회 연속 100% + 1라운드 9단계 하락, 3회 연속 150%</li><li>외국인 3명 (같은 포지션 2명까지), 연봉 총액 400만 달러, 신규 선수 100만 달러</li><li>아시아쿼터 1명, 20만 달러</li><li>외국인 교체는 시즌 중 2회, 8월 15일까지</li></ul></div>
     </div>
     <p class="muted small" style="margin:10px 0 0">게임 진행을 위해 일부 수치는 단순하게 바꿨습니다. 등록일수 기준 (실제 145일)이 다르고, 군 복무, 2차 드래프트, 육성선수 제도는 아직 없습니다.</p></div>
    <div class="card span2"><div class="card-h"><h2>저장 관리</h2><span class="muted small">온라인 계정 + 이 브라우저에 자동 저장</span></div>
@@ -3868,7 +3882,8 @@ function renderModal(){
       }
       const gN=p.faGrade&&p.prev!=null&&p.prev!==S.user?`<div class="note" style="margin-bottom:8px">FA <b>${p.faGrade}등급</b> · 영입하면 원소속 구단에 보상: ${p.faGrade==='A'?'직전 연봉 200% + 보호선수 20인 외 1명 (또는 300%)':p.faGrade==='B'?'직전 연봉 100% + 보호선수 25인 외 1명 (또는 200%)':'직전 연봉 150%'} · 직전 연봉 ${won(p.faPrevSal||p.sal)} · 다른 구단 FA는 오프시즌에 2명까지 영입할 수 있습니다 (우리 팀 ${(S.faExt||{})[S.user]||0}/2)</div>`:'';
       const mk=faMarket(p),mkN=mk&&p.faGrade?`<div class="note" style="margin-bottom:8px"><b>📊 성적 기반 시장가</b> — 최근 3년 가중 WAR <b>${mk.war.toFixed(1)}</b> (${mk.list.map(x=>`${x.y} ${x.w.toFixed(1)}`).join(' · ')}) → 성적 평가 연 ${won(mk.val)}, 능력치 평가 반영해 요구 연평균 <b>${won(ask)}</b>. KBO처럼 최근 시즌 성적을 가장 크게 봐요.</div>`:'';
-      actions=`${compHtml}${gN}${mkN}<div class="note" style="margin-bottom:8px">우리 팀에서: ${fitTag(p,true)}</div>${faPref(p)?`<div class="note" style="margin-bottom:8px"><b>협상 성향: ${FA_PREF[faPref(p)].ic} ${FA_PREF[faPref(p)].n}</b> — ${FA_PREF[faPref(p)].d}</div>`:''}<div class="note">요구 조건: <b>${want}년 총액 ${p.foreign||p.asia?usdS(ask*want)+' (약 '+won(ask*want)+')':won(ask*want)}</b> · 연평균 ${won(ask)}${comp?' · 선호 순위는 '+(p.foreign||p.asia?'연평균 금액, 보장 금액(옵션이 적을수록 좋아함), 그 팀에서의 출전 기회, 구단 전력':(faPref(p)==='total'?'총액과 계약 기간(길수록 좋아함), 연평균 금액, 계약금 비중, 구단 전력, 원소속팀 여부':faPref(p)==='win'?'구단 전력(강팀일수록 좋아함), 연평균 금액, 계약 기간, 계약금 비중':faPref(p)==='home'?'원소속팀 여부, 연평균 금액, 계약 기간, 구단 전력':'연평균 금액, 계약금 비중, 계약 기간, 구단 전력, 원소속팀 여부'))+'로 정해집니다. 다른 구단은 하루마다 조건을 올리거나 철수합니다.':''}</div>
+      const frN=p.prev===S.user&&!p.foreign&&!p.asia&&(p.tyrs||0)>=7?`<div class="note" style="margin-bottom:8px">🏅 우리 팀에서 ${p.tyrs}시즌 뛴 선수예요. 재계약 후 <b>프랜차이즈 예외 선수</b>로 지정하면 연봉의 50%만 샐러리캡에 계산돼요 (구단 운영 탭).</div>`:'';
+      actions=`${compHtml}${gN}${mkN}${frN}<div class="note" style="margin-bottom:8px">우리 팀에서: ${fitTag(p,true)}</div>${faPref(p)?`<div class="note" style="margin-bottom:8px"><b>협상 성향: ${FA_PREF[faPref(p)].ic} ${FA_PREF[faPref(p)].n}</b> — ${FA_PREF[faPref(p)].d}</div>`:''}<div class="note">요구 조건: <b>${want}년 총액 ${p.foreign||p.asia?usdS(ask*want)+' (약 '+won(ask*want)+')':won(ask*want)}</b> · 연평균 ${won(ask)}${comp?' · 선호 순위는 '+(p.foreign||p.asia?'연평균 금액, 보장 금액(옵션이 적을수록 좋아함), 그 팀에서의 출전 기회, 구단 전력':(faPref(p)==='total'?'총액과 계약 기간(길수록 좋아함), 연평균 금액, 계약금 비중, 구단 전력, 원소속팀 여부':faPref(p)==='win'?'구단 전력(강팀일수록 좋아함), 연평균 금액, 계약 기간, 계약금 비중':faPref(p)==='home'?'원소속팀 여부, 연평균 금액, 계약 기간, 구단 전력':'연평균 금액, 계약금 비중, 계약 기간, 구단 전력, 원소속팀 여부'))+'로 정해집니다. 다른 구단은 하루마다 조건을 올리거나 철수합니다.':''}</div>
       ${(()=>{const yrOpts=(p.foreign||p.asia)?[1]:[1,2,3,4,5],showOpt=!!(p.foreign||p.asia),optDef=mine?(mine.opt??0.15):0.15,showBr=!(p.foreign||p.asia)&&S.phase==='off',brDef=mine?(mine.br??0.3):showBr?0.35:0,yDef=mine?mine.yrs:want,totDef=sr(mine?mine.sal*mine.yrs:ask*want);
        return `<div class="row" style="margin-top:10px;align-items:flex-end"><div class="field" style="flex:1;min-width:120px"><label for="offerTot">계약 총액 (억)</label><input id="offerTot" class="inp" type="number" step="0.1" min="0.3" value="${totDef}"></div>
        <div class="field" style="width:90px"><label for="offerYrs">기간</label><select id="offerYrs" class="sel">${yrOpts.map(y=>`<option value="${y}" ${y===yDef?'selected':''}>${y}년</option>`).join('')}</select></div>
@@ -4043,6 +4058,7 @@ function act(a,v,el,e){
     case 'tsort':{const [w,k]=v.split(':');const o=w==='bat'?(ui.tsBat=ui.tsBat||{k:'pa',d:-1}):(ui.tsPit=ui.tsPit||{k:'outs',d:-1});
       if(o.k===k)o.d*=-1;else{o.k=k;o.d=['era','whip','name','pos'].includes(k)?1:-1;}render();return;}
     case 'intlPos':ui.intlPos=v;render();return;
+    case 'frEx':{if(v==='auto')S.frEx=null;else S.frEx=+v;const p=frEx(T(S.user));toast(p?`${p.name}을(를) 프랜차이즈 예외 선수로 지정했어요 (캡 ${won(p.sal*0.5)} 절감)`:'지정할 선수가 없어요');commit();return;}
     case 'protAuto':S.protect=autoProtect(T(S.user),+v);toast(`가치 높은 순으로 ${v}명을 보호명단에 넣었어요.`);commit();return;
     case 'protClear':S.protect=[];commit();return;
     case 'protOpen':ui.protOpen=!ui.protOpen;render();return;

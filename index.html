@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796378188"></script>
-<script src="firebase-adapter.js?v=1796378188"></script>
-<script src="analytics.js?v=1796378188"></script>
+<script src="config.js?v=1796379183"></script>
+<script src="firebase-adapter.js?v=1796379183"></script>
+<script src="analytics.js?v=1796379183"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1396,6 +1396,7 @@ function enterReview(){
     if(mine.length){S.fans=clamp(S.fans+Math.min(4,mine.length),0,100);news(`골든글러브 시상식: 우리 팀에서 ${mine.map(g=>`${g.name}(${g.pos})`).join(', ')} 수상!`,'good');}
     if(rk&&rk.team===S.user){S.fans=clamp(S.fans+2,0,100);news(`${rk.name}, 올해의 신인왕 수상!`,'good');fanEv(`${rk.name} 신인왕 축하! 우리 팀 미래가 밝다`,'good');}
   }catch(e){console.warn(e);}
+  try{const mh=mgrHeat();const um=T(S.user).mgr;if(mh&&um&&mh.lv>=2){S.mgrAsk=um.id;news(`구단주: "팬들이 ${um.name} 감독 교체를 원합니다. 새 시즌 전까지 결단하세요."`,'bad');}else S.mgrAsk=null;}catch(e){}
   S.ceremony={step:0};
   {const na=achCheckNew();S.review.newAch=na;na.forEach(a=>news(`업적 달성: ${a.ic} ${a.n} (+${a.pt}점)`,'good'));}
   S.phase='off';S.offStage='review';
@@ -2181,6 +2182,7 @@ function startSeason(first){
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
   S.lastStrike=-99;
+  {const um=T(S.user).mgr;if(!first&&S.mgrAsk&&um&&um.id===S.mgrAsk){S.owner=clamp(S.owner-3,0,100);S.fans=clamp(S.fans-3,0,100);S.mgrDemand=2;news(`팬들이 원했던 감독 교체 없이 시즌을 맞았습니다. 단장에 대한 실망이 커집니다 (팬 -3, 구단주 신뢰 -3).`,'bad');}S.mgrAsk=null;}
   S.phase='season';
   news(`${S.year} 시즌 개막! 구단주 목표는 정규시즌 ${S.target}위 이내입니다.`,'good');
 }
@@ -2787,6 +2789,7 @@ function secItems(){
     if(S.phase==='off')S.fa.map(P).filter(p=>p&&p.prev===S.user&&p.faGrade&&legendCand(p)).forEach(p=>add('urgent',`영구결번 후보 ${p.name} 선수가 FA로 나왔어요. 꼭 잡아야 해요! 다른 팀에 뺏기면 팬 -10, 구단주 신뢰 -8이에요.`,'player',p.id,'협상하기'));
     if(S.phase==='season')T(S.user).roster.map(P).filter(p=>legendCand(p)&&((p.ct==='fa'&&!p.ext&&p.yrs<=1&&S.year-(p.faYear||0)>=3)||(p.ct==='res'&&!p.faYear&&(p.svc||0)>=(p.hs?8:7)-1))).forEach(p=>add('todo',`영구결번 후보 ${p.name} 선수가 올겨울 FA가 될 수 있어요. 다년계약이나 FA 재계약을 준비해 두세요.`,'player',p.id,'선수 보기'));
   }
+  {const mh=S.teams&&mgrHeat();if(mh&&mh.lv>=2)add(mh.lv===3?'urgent':'todo',`감독 여론이 '${mh.name}'이에요. 감독을 바꾸거나 성적을 끌어올리지 않으면 단장도 비판받아요.`,'tab','mgr','감독 보기');}
   if(S.teams&&par().lv<=1)add(par().lv===0?'urgent':'todo',`모기업이 '${PARENT[par().lv].n}' 상태예요. 지원금이 줄었으니 연봉 지출을 조심하세요.`,'tab','office','모기업 사정');
   if(S.owner<30)add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. 15 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
   const o={urgent:0,todo:1,info:2};return it.sort((a,b)=>o[a.lv]-o[b.lv]);
@@ -2961,6 +2964,33 @@ function perfThreats(){
   if(trk().blow>=5)out.push({k:'blow',sc:3,od:-0.5,t:`10점 차 이상 대패 ${trk().blow}회`});
   return out;
 }
+/* ---------- 감독 여론 ---------- */
+function mgrHeat(){
+  const t=T(S.user),m=t&&t.mgr;if(!m)return null;let sc=20;const rs=[],g=t.w+t.l;
+  if(S.phase==='season'&&g>=15){
+    const gap=standings().indexOf(t)+1-S.target;if(gap>0){sc+=gap*9;rs.push(`목표보다 ${gap}계단 아래`);}else sc+=gap*5;
+    if(t.streak<=-4){sc+=(-t.streak)*3;rs.push(`${-t.streak}연패`);}else if(t.streak>=4)sc-=8;
+    const l10=(t.last||[]).filter(x=>x==='W').length;if((t.last||[]).length>=10&&l10<=3){sc+=10;rs.push(`최근 10경기 ${l10}승`);}else if(l10>=7)sc-=6;
+    const rd=(t.rs-t.ra)/Math.max(1,g);if(g>=30&&rd<=-1){sc+=8;rs.push('득실차 크게 열세');}
+  }else if(S.phase!=='season'&&S.history&&S.history[0]){const h=S.history[0],gap=h.rank-(S.review?S.target:S.target);if(gap>0){sc+=gap*8;rs.push(`지난 시즌 ${h.rank}위`);}else sc+=gap*4;}
+  if(m.hiredY!=null&&m.hiredY>=S.year&&(m.w||0)+(m.l||0)<20){sc-=12;rs.push('부임 초반 (허니문)');}
+  if(S.fans<45){sc+=(45-S.fans)*0.4;rs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
+  sc=clamp(Math.round(sc),0,100);const lv=sc<25?0:sc<50?1:sc<75?2:3;
+  return {sc,lv,rs,name:['신뢰','의문','경질론','경질 여론 폭발'][lv],cls:['','warn','bad','bad'][lv]};
+}
+function mgrHeatHtml(){const h=mgrHeat();if(!h)return '';const m=T(S.user).mgr;
+  return `<div class="card"><div class="card-h"><h2>📣 감독 여론</h2><span class="tag ${h.lv>=2?'inj':h.lv===1?'cl':'f'}">${h.name}</span></div>
+   <div class="meter ${h.cls}"><i style="width:${h.sc}%"></i></div>
+   <p class="small" style="margin:8px 0 0">${h.lv>=2?`팬들이 ${esc(m.name)} 감독 교체를 요구하고 있어요.`:h.lv===1?`${esc(m.name)} 감독에 대한 의문이 나오고 있어요.`:`팬들은 ${esc(m.name)} 감독을 믿고 있어요.`}${h.rs.length?` <span class="muted">(${h.rs.map(esc).join(', ')})</span>`:''}</p>
+   <p class="muted small" style="margin:6px 0 0">경질론이 큰데 감독을 계속 감싸면 단장도 비판받아요. 반대로 잘하는 감독을 자르면 역풍이 불어요.${(S.mgrDemand||0)>=3?` <b>경질 요구가 ${S.mgrDemand}번 연속 나왔어요.</b>`:''}</p></div>`;}
+function mgrHeatTick(){
+  const h=mgrHeat();if(!h)return;const m=T(S.user).mgr;
+  if(h.lv>=2){S.mgrDemand=(S.mgrDemand||0)+1;
+    fanEv(pick(h.lv===3?[`${m.name} 감독 당장 나가라!`,`이 성적에 감독 안 바꾸면 단장도 같이 나가라`,`${m.name} 감독 작전 보면 화가 난다`]:[`${m.name} 감독 작전이 이해가 안 된다`,`감독 교체 검토해야 하는 거 아니냐`,`이대로면 가을야구 못 간다. 감독 바꿔라`]),'bad');
+    if(S.mgrDemand===1||S.mgrDemand%3===0)news(`팬들 사이에서 ${m.name} 감독 경질론이 ${h.lv===3?'폭발했습니다':'커지고 있습니다'} (${h.rs.slice(0,2).join(', ')}).`,'bad');
+    if(S.mgrDemand>=3){S.owner=clamp(S.owner-1.5,0,100);S.fans=clamp(S.fans-1,0,100);if(S.mgrDemand===3)news(`단장이 감독을 감싼다는 비판이 나옵니다. 구단주도 "언제까지 지켜보기만 할 거냐"고 묻습니다 (구단주 신뢰 -1.5).`,'bad');}
+  }else{if(h.lv===0&&(S.mgrDemand||0)===0&&rand()<0.3)fanEv(pick([`${m.name} 감독 재계약 해줘라`,`요즘 감독 작전 물 올랐다`,`이 감독이면 믿고 본다`]),'good');S.mgrDemand=Math.max(0,(S.mgrDemand||0)-1);}
+}
 function hotSeat(){
   const ut=T(S.user),rs=[];let sc=0;
   if(S.owner<55){const v=(55-S.owner)*1.2;sc+=v;rs.push(`구단주 신뢰 ${Math.round(S.owner)}`);}
@@ -2983,6 +3013,7 @@ function hotSeatCheck(){
   {const th=perfThreats();if(th.length){const od=th.reduce((a,x)=>a+x.od,0);S.owner=clamp(S.owner+od,0,100);
     news(`구단주가 팀 경기력을 문제 삼았습니다: ${th.map(x=>x.t).join(', ')} (구단주 신뢰 ${od.toFixed(1)}).`,'bad');
     if(th.some(x=>x.k==='streak'))fanEv(`${-T(S.user).streak}연패… 단장은 대체 뭐 하는 거냐`,'bad');}}
+  try{mgrHeatTick();}catch(e){}
   const h=hotSeat();S.strikes=S.strikes||0;
   if(h.lv>=2&&S.day-(S.lastStrike??-99)>=30){
     S.strikes++;S.lastStrike=S.day;
@@ -3660,6 +3691,7 @@ function renderMgr(){
     <div class="grid">${mgrCard(m,{cur:true,btn:m.yrs<=0&&S.phase==='off'?`<button class="btn sm primary" data-act="mgrRenew">${Math.max(1,m.want||2)}년 재계약 (연봉 ${won(sr(m.sal*1.1))})</button>`:''})}
      <div class="note small">감독을 바꾸면 남은 계약 기간의 연봉을 모두 줘야 합니다${m.yrs>0?` (지금 바꾸면 <b>${won(owed)}</b>)`:''}. 새 감독의 첫해 연봉은 계약하는 즉시 나갑니다. 포스트시즌 중에는 바꿀 수 없습니다.</div></div>
    </div>
+   ${mgrHeatHtml()}
    <div class="card"><div class="card-h"><h2>감독 후보</h2><span class="muted small">${S.phase==='off'?'오프시즌마다 새 후보가 나옵니다':'시즌 중에도 교체할 수 있습니다'}</span></div>
     <div class="mgr-grid">${S.mgrPool.map(c=>mgrCard(c,{btn:locked?'':ui.confirm==='mgr:'+c.id?`<div class="btn-group"><button class="btn sm danger" data-act="mgrHire" data-arg="${c.id}">${c.want}년 계약 확정</button><button class="btn sm" data-act="cancel">취소</button></div>`:`<button class="btn sm primary" data-act="mgrAsk" data-arg="${c.id}">이 감독과 계약</button>`})).join('')}</div>
    </div>
@@ -3985,9 +4017,12 @@ function act(a,v,el,e){
     case 'cerSkip':S.ceremony=null;commit();return;
     case 'autoRet':S.autoReturn=!!el.checked;toast(S.autoReturn?'부상 복귀 선수를 원래 자리로 자동 복귀시킵니다.':'부상 복귀 선수를 자동으로 복귀시키지 않습니다.');commit();return;
     case 'mgrAsk':ui.confirm='mgr:'+v;render();return;
-    case 'mgrHire':{if(S.phase==='post')return;const t=T(S.user),i=S.mgrPool.findIndex(c=>c.id===v);if(i<0)return;const c=S.mgrPool.splice(i,1)[0],old=t.mgr;
+    case 'mgrHire':{if(S.phase==='post')return;const t=T(S.user),i=S.mgrPool.findIndex(c=>c.id===v);if(i<0)return;const hh=mgrHeat(),c=S.mgrPool.splice(i,1)[0],old=t.mgr;
+      if(old&&hh){if(hh.lv>=2){S.fans=clamp(S.fans+4,0,100);S.owner=clamp(S.owner+2,0,100);news(`팬들이 ${old.name} 감독 교체를 환영합니다. "이제야 결단했다" (팬 +4, 구단주 신뢰 +2).`,'good');fanEv(`감독 교체 잘했다! 분위기 바꿔 보자`,'good');}
+        else if(hh.lv===0&&(old.w||0)+(old.l||0)>=20){S.fans=clamp(S.fans-5,0,100);S.owner=clamp(S.owner-3,0,100);news(`잘하던 ${old.name} 감독을 왜 바꾸냐는 비판이 쏟아집니다 (팬 -5, 구단주 신뢰 -3).`,'bad');fanEv(`${old.name} 감독 경질? 납득이 안 된다`,'bad');}}
+      S.mgrDemand=0;S.mgrAsk=null;
       if(old&&old.yrs>0){const owed=sr(old.sal*(S.phase==='season'?(Math.max(0,(144-S.day)/144)+old.yrs-1):old.yrs));S.cash-=owed;if(S.fin)S.fin.release=(S.fin.release||0)+owed;old.yrs=0;S.mgrPool.push(old);news(`${old.name} 감독과 결별했습니다 (잔여 연봉 ${won(owed)} 지급).`);}
-      c.yrs=c.want;c.w=0;c.l=0;t.mgr=c;S.cash-=c.sal;if(S.fin)S.fin.mgr=(S.fin.mgr||0)+c.sal;ui.confirm=null;
+      c.yrs=c.want;c.w=0;c.l=0;c.hiredY=S.phase==='season'?S.year:S.year+1;t.mgr=c;S.cash-=c.sal;if(S.fin)S.fin.mgr=(S.fin.mgr||0)+c.sal;ui.confirm=null;
       news(`${c.name} 감독과 ${c.want}년 연봉 ${won(c.sal)}에 계약했습니다 (${MGR_STYLES[c.style].n}).`,'good');toast(`${c.name} 감독 취임`);commit();return;}
     case 'mgrRenew':{const m=T(S.user).mgr;if(!m||m.yrs>0)return;m.sal=sr(m.sal*1.1);m.yrs=Math.max(1,m.want||2);news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');commit();return;}
     case 'scoutTeam':ui.scoutTeam=+v;render();return;

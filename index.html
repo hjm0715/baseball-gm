@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796380944"></script>
-<script src="firebase-adapter.js?v=1796380944"></script>
-<script src="analytics.js?v=1796380944"></script>
+<script src="config.js?v=1796381063"></script>
+<script src="firebase-adapter.js?v=1796381063"></script>
+<script src="analytics.js?v=1796381063"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -457,7 +457,7 @@ function faMarket(p){
   const am=p.age<=29?1.05:p.age<=31?1:p.age<=33?0.85:0.85;
   return {war:r.w,list:r.list,val:Math.max(0.3,r1(warPay(r.w)*am))};
 }
-function mktDisc(p){return Math.min(0.4,(p.noBid||0)*0.07);}
+function mktDisc(p){return Math.min(S.phase==='season'?0.6:0.4,(p.noBid||0)*0.07);}
 function discTag(p){const d=mktDisc(p);return p.team==null&&d>0?`<span class="tag cl" title="원하는 구단이 없어 스스로 몸값을 낮췄습니다">💸 몸값 -${Math.round(d*100)}%</span>`:'';}
 function askSalary(p){
   const o=ovr(p)-(p.pos==='RP'?4:0);
@@ -1167,6 +1167,8 @@ function simDay(){
   S.day++;
   if(S.day<F_SWAP_DAY&&S.day%15===7)seasonImports();
   if(S.day>20&&S.day<F_SWAP_DAY&&S.day%10===5)aiForeignSwaps();
+  if(S.day%5===0){const cut=[];for(const p of S.fa.map(P)){if(!p||mktDisc(p)>=0.6)continue;p.noBid=(p.noBid||0)+1;if(p.noBid%3===0&&ovr(p)>=55&&!isNewImport(p))cut.push(p);}
+    if(cut.length)news(`💸 팀을 찾지 못한 FA ${cut.slice(0,3).map(p=>`${p.name}(${p.foreign?'외':p.asia?'아':POS_KO[p.pos]}, 요구 ${p.foreign||p.asia?usdS(faAsk(p)):won(faAsk(p))})`).join(', ')}${cut.length>3?` 외 ${cut.length-3}명`:''}이(가) 몸값을 더 낮췄습니다. 영입 기회일 수 있어요.`);}
   if(S.day===DEADLINE)news('트레이드 마감일이 지났습니다. 시즌 종료 후 다시 트레이드할 수 있습니다.');
   if(S.day>=S.schedule.length)startPost();
 }
@@ -1572,6 +1574,7 @@ function doOffseason(){
   try{S.devReport=buildDevReport(devBefore);}catch(e){console.warn(e);}
   {const lg=S.fa.map(P).filter(p=>p&&p.prev===S.user&&p.faGrade&&legendCand(p));S.legendAsk=lg.map(p=>p.id);
     if(lg.length)news(`🏛️ 구단주: "${lg.map(p=>p.name).join(', ')}은(는) 우리 구단의 상징입니다. 영구결번 후보이니 FA로 놓치면 안 됩니다. 꼭 잡아주세요."`,'bad');}
+  for(const p of S.fa.map(P))if(p)p.noBid=0;
   S.lastExpired=expired;S.lastAbroad=abroad;S.salLog=salLog;S.compLog=[];S.faExt={};
   if(retired.length)news(`은퇴: ${retired.join(', ')}`);
   if(expired.length)news(`FA를 신청한 우리 선수: ${expired.join(', ')}`);
@@ -3636,7 +3639,7 @@ function renderFA(){
   if(ui.faPos==='P')list=list.filter(isP);else if(ui.faPos==='H')list=list.filter(p=>!isP(p));else if(ui.faPos&&ui.faPos!=='all')list=list.filter(p=>p.pos===ui.faPos);
   list.sort((a,b)=>ovr(b)-ovr(a));
   const seg=(k,val,label,cur)=>`<button class="btn sm ${cur===val?'primary':''}" data-act="${k}" data-arg="${val}" aria-pressed="${cur===val}">${label}</button>`;
-  const note=S.phase==='season'?'시즌 중 방출된 선수는 경쟁 없이 바로 계약할 수 있습니다. 요구 연봉이 낮고 1년 계약을 원합니다.'
+  const note=S.phase==='season'?'시즌 중 방출된 선수는 경쟁 없이 바로 계약할 수 있습니다. 요구 연봉이 낮고 1년 계약을 원합니다. 팀을 찾지 못한 선수는 시즌이 진행될수록 5경기마다 몸값을 7%씩 스스로 낮춥니다 (최대 60%).'
     :S.offStage==='review'?'오프시즌을 시작하면 계약이 끝난 선수들이 시장에 나오고 영입 경쟁이 시작됩니다.'
     :comp?'제안은 바로 성사되지 않습니다. 선수는 협상 기간 동안 여러 구단의 조건을 비교한 뒤 마음을 정합니다.'
     :'FA 시장이 마감되었습니다. 남은 선수는 경쟁 없이 바로 계약할 수 있습니다.';

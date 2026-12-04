@@ -1002,7 +1002,7 @@ function simDay(){
       const p=P(id);
       if(p.act||p.il)p.svcDays=(p.svcDays||0)+1;
       if(p.inj>0){p.inj--;if(p.inj===0){p.il=false;if(t.id===S.user)returnFromIL(t,p);}}
-      else if(p.act&&rand()<0.0013){if(t.id===S.user)p.injSlot=slotOf(t,p);p.inj=ri(5,30);p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
+      else if(p.act&&rand()<0.0013){if(rand()<0.065){bigInjury(t,p);continue;}if(t.id===S.user)p.injSlot=slotOf(t,p);p.inj=ri(5,30);p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
     }
     if(t.id!==S.user)autoLineup(t);
   }
@@ -1012,7 +1012,8 @@ function simDay(){
   if(S.day>=DEADLINE-1)S.offers=[];
   else if(S.day>3&&rand()<0.05&&tryOffer())S._offer=true;
   const pay=cashPay(T(S.user))/144;
-  S.cash-=pay+0.25;S.fin.pay+=pay;S.fin.ops+=0.25;
+  S.cash-=pay+0.3;S.fin.pay+=pay;S.fin.ops+=0.3;
+  if(S.day===45||S.day===100){try{parentEvent();}catch(e){}}
   try{evalTrades();}catch(e){}
   S.fanAcc=S.fanAcc||{y:S.year,sum:0,n:0};if(S.fanAcc.y!==S.year)S.fanAcc={y:S.year,sum:0,n:0};S.fanAcc.sum+=S.fans;S.fanAcc.n++;
   if(S.day%10===9){const f=S.fans,d=f<20?-2:f<30?-1:f>=80?1:f>=70?0.5:0;
@@ -1365,7 +1366,8 @@ function doOffseason(){
   for(const p of Object.values(S.players)){
     if(p.team!==null)p.tyrs=(p.tyrs||0)+1;
     const wasStar=isFranchise(p);
-    p.age++;develop(p);p.inj=0;
+    p.age++;develop(p);
+    if(p.bigInj&&p.inj>60){p.inj-=60;p.act=false;p.il=true;}else{if(p.bigInj&&p.bigInj.y<S.year)p.bigInj=null;if(p.inj){p.inj=0;p.il=false;}}
     const o=ovr(p);
     if(p.age>=40||(p.age>=36&&rand()<0.35)||(p.age>=33&&o<45&&rand()<0.5)){
       if(p.team===S.user)retired.push(p.name);
@@ -1888,6 +1890,54 @@ function leagueFill(t,isUser){
   while(pitchers(t).length<(isUser?11:13)){const p=newPlayer(rand()<0.4?'SP':'RP',44,{age:ri(23,29),yrs:1});p.sal=0.3;refreshK(p);addTo(t,p);added.push(p.name);}
   return added;
 }
+/* ---------- 모기업 사정 ---------- */
+const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 나빠졌습니다. 지원금이 대폭 줄었고, 시즌 중 추가 삭감 요청이 올 수 있어요.'},
+  {n:'실적 부진',ic:'📉',bc:-12,d:'모기업 실적이 좋지 않아 지원금이 줄었습니다. 씀씀이를 조심하세요.'},
+  {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
+  {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
+const BC_BASE=56;
+function par(){if(!S.parent)S.parent={lv:2};return S.parent;}
+function parentShift(){
+  const pp=par(),old=pp.lv,r=rand();
+  if(pp.lv===0)pp.lv=r<0.45?1:0;
+  else if(pp.lv===3)pp.lv=r<0.35?2:3;
+  else pp.lv=clamp(pp.lv+(r<0.24?-1:r>0.8?1:0),0,3);
+  const x=PARENT[pp.lv];
+  if(pp.lv<old)news(`${x.ic} 모기업 사정 악화 — '${x.n}' 단계. 올해 모기업 지원금이 ${won(BC_BASE+x.bc)}로 줄었습니다.`,'bad');
+  else if(pp.lv>old)news(`${x.ic} 모기업 사정 개선 — '${x.n}' 단계. 올해 모기업 지원금 ${won(BC_BASE+x.bc)}.`,'good');
+  return BC_BASE+x.bc;
+}
+function parentEvent(){
+  const pp=par(),r=rand();let amt=0,msg='';
+  if(pp.lv===0&&r<0.45){amt=-ri(8,15);msg='모기업 구조조정으로 긴급 예산 회수 요청';}
+  else if(pp.lv===1&&r<0.25){amt=-ri(5,10);msg='모기업 비용 절감 지침으로 운영비 일부 반납';}
+  else if(pp.lv===2&&r<0.1){amt=-ri(4,8);msg='모기업 실적 악화 우려로 예산 일부 동결';}
+  else if(pp.lv>=2&&r>(pp.lv===3?0.75:0.93)){amt=ri(5,10);msg='모기업 특별 격려금 지원';}
+  if(!amt)return;
+  S.cash+=amt;if(S.fin)S.fin.parent=(S.fin.parent||0)+amt;
+  news(`${amt<0?'💸':'🎁'} ${msg}: 운영 자금 ${amt<0?'-':'+'}${won(Math.abs(amt))}`,amt<0?'bad':'good');
+  if(amt<0)fanEv('모기업이 야구단 돈줄을 죈다던데… 투자 좀 해라','bad');
+}
+function parentCard(){
+  const x=PARENT[par().lv],f=S.fin||{};
+  return `<div class="card"><div class="card-h"><h2>모기업 사정</h2><span class="tag ${par().lv<=1?'inj':par().lv===3?'f':'cl'}">${x.ic} ${x.n}</span></div>
+   <p class="small" style="margin:0 0 8px">${x.d}</p>
+   <dl class="kv"><dt>올해 지원금 (중계권·스폰서 포함)</dt><dd>${won(f.bc||BC_BASE+x.bc)}</dd><dt>평소 대비</dt><dd>${x.bc?(x.bc>0?'+':'-')+won(Math.abs(x.bc)):'변동 없음'}</dd>${f.parent?`<dt>시즌 중 추가 조정</dt><dd>${f.parent>0?'+':''}${won(f.parent)}</dd>`:''}</dl>
+   <p class="muted small" style="margin:8px 0 0">모기업 사정은 매 시즌 개막 때 바뀝니다. 시즌 중에도 예산 회수나 특별 지원이 생길 수 있어요.</p></div>`;
+}
+/* ---------- 장기 부상 ---------- */
+const BIG_INJ={P:[['팔꿈치 인대 파열 (토미 존 수술)',200,320,'stf'],['어깨 회전근개 파열',90,170,'stf'],['팔꿈치 뼛조각 제거 수술',55,90,'ctl']],
+  H:[['전방십자인대 파열',150,260,'spd'],['햄스트링 완전 파열',60,100,'spd'],['손목 골절',55,95,'con'],['어깨 관절와순 손상',80,140,'pow']]};
+function bigInjury(t,p){
+  const L=BIG_INJ[isP(p)?'P':'H'],x=L[ri(0,L.length-1)],d=ri(x[1],x[2]),loss=ri(1,3);
+  if(t.id===S.user)p.injSlot=slotOf(t,p);
+  p.inj=d;p.act=false;p.il=true;p.bigInj={n:x[0],y:S.year,d};
+  if(p[x[3]]!=null)p[x[3]]=Math.max(20,p[x[3]]-loss);
+  const out=d>=144-S.day;
+  if(t.id===S.user){news(`🚑 ${p.name}, ${x[0]} — 약 ${d}경기 이탈${out?' (시즌 아웃'+(d-(144-S.day)>0?', 다음 시즌 초반까지':'')+')':''}`,'bad');
+    if(ovr(p)>=60){fanEv(`${p.name} 장기 부상이라니… 올 시즌 어떡하냐`,'bad');S.fans=clamp(S.fans-1,0,100);}}
+  else if(ovr(p)>=64)news(`[타 구단] ${T(p.team).short} ${p.name}, ${x[0]}으로 장기 이탈`);
+}
 function startSeason(first){
   if(!first)S.year++;
   for(const p of Object.values(S.players)){p.svcDays=0;p.downUntil=0;}
@@ -1920,9 +1970,9 @@ function startSeason(first){
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   const srk=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
   {let tg=Math.max(2,srk.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}S.target=clamp(tg,1,9);}
-  const bc=70;S.cash+=bc;
+  const bc=first?BC_BASE:parentShift();S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
-  S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0};
+  S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
   S.phase='season';
   news(`${S.year} 시즌 개막! 구단주 목표는 정규시즌 ${S.target}위 이내입니다.`,'good');
@@ -2518,6 +2568,7 @@ function secItems(){
   if(cp>CAP)add('urgent',`샐러리캡을 ${won(cp-CAP)} 넘었어요. 시즌이 끝날 때도 넘으면 제재금을 내요.`,'tab','office','재정 보기');
   else if(cp>CAP*0.95)add('info',`샐러리캡까지 ${won(CAP-cp)} 남았어요.`,'tab','office','재정 보기');
   if(S.cash<0)add('urgent',`운영 자금이 ${won(S.cash)}로 적자예요.`,'tab','office','재정 보기');
+  if(S.teams&&par().lv<=1)add(par().lv===0?'urgent':'todo',`모기업이 '${PARENT[par().lv].n}' 상태예요. 지원금이 줄었으니 연봉 지출을 조심하세요.`,'tab','office','모기업 사정');
   if(S.owner<30)add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. 15 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
   const o={urgent:0,todo:1,info:2};return it.sort((a,b)=>o[a.lv]-o[b.lv]);
 }
@@ -3370,15 +3421,15 @@ function renderMgr(){
 }
 function renderOffice(){
   const ut=T(S.user),f=S.fin||{ticket:0,bc:0,pay:0,ops:0,tax:0,release:0,att:0,homeG:0},pr=capPayroll(ut);
-  const rev=f.ticket+f.bc+(f.compIn||0)+(f.prize||0),exp=(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0);
+  const rev=f.ticket+f.bc+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0);
   const g=S.gmc;
   return `<div class="grid">
    ${g?`<div class="card"><div class="card-h"><h2>단장 계약</h2><span class="muted small">${esc(S.gm||'')} 단장</span></div>
     <dl class="kv"><dt>계약 형태</dt><dd style="font-family:var(--f-body)">${g.type==='renew'?'재계약':(GM_TYPES[g.type]||GM_TYPES.std).n}</dd><dt>계약 기간</dt><dd>${g.start}~${g.start+g.years-1} (${g.years}년)</dd><dt>올해</dt><dd>${Math.min(gmYear(),g.years)}년차</dd><dt>연봉</dt><dd>${won(g.sal)}</dd><dt>우승 보너스</dt><dd>${won(g.winBonus||3)}</dd><dt>누적 단장 수입</dt><dd>${won(S.gmEarn||0)}</dd></dl>
     <p class="muted small" style="margin:10px 0 0">계약 마지막 시즌이 끝났을 때 구단주 신뢰가 50 이상이면 재계약을 제안받습니다.</p></div>`:''}
    <div class="card"><div class="card-h"><h2>재정 (${S.year})</h2><span class="muted small">운영 자금 ${won(S.cash)}</span></div>
-    <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·스폰서·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
-     <dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd><dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
+    <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·스폰서·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}${f.parent>0?`<dt>모기업 특별 지원</dt><dd>${won(f.parent)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
+     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd><dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
      <dt>평균 관중</dt><dd>${f.homeG?Math.round(f.att/f.homeG).toLocaleString('ko-KR'):'-'}명</dd></dl></div>
    <div class="card"><div class="card-h"><h2>샐러리캡</h2><span class="muted small">${won(pr)} / ${CAP}억</span></div>
     <div class="meter ${pr>CAP?'bad':pr>CAP*.9?'warn':''}"><i style="width:${clamp(pr/CAP*100,0,100)}%"></i></div>
@@ -3386,6 +3437,7 @@ function renderOffice(){
     <div class="eyebrow" style="margin-top:16px">입장권 가격</div>
     <div class="btn-group" style="margin-top:6px">${['저가 9천원','표준 1만2천원','고가 1만5천5백원'].map((l,i)=>`<button class="btn sm ${S.ticket===i?'primary':''}" data-act="ticket" data-arg="${i}">${l}</button>`).join('')}</div>
     <p class="muted small" style="margin:8px 0 0">싸면 관중과 팬 열기가 오르고, 비싸면 경기당 수입은 늘지만 팬이 줄어듭니다.</p></div>
+   ${parentCard()}
    ${ownerCard()}
    ${(()=>{const ros=ut.roster.map(P),top=[...ros].sort((a,b)=>ctTotal(b)-ctTotal(a)).slice(0,8);
      return `<div class="card span2"><div class="card-h"><h2>선수단 계약</h2><span class="muted small">계약 총액이 큰 순서</span></div>
@@ -3470,6 +3522,7 @@ function renderModal(){
       <div class="muted small">${hb(p)} · ${p.age}세 · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
       <span class="btn-group" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm ${(ui.cmp||[]).includes(p.id)?'primary':''}" data-act="cmpAdd" data-arg="${p.id}">${(ui.cmp||[]).includes(p.id)?'비교 목록에서 빼기':'비교하기'}</button><button class="btn sm ${p.fav?'primary':''}" data-act="fav" data-arg="${p.id}" aria-pressed="${!!p.fav}">${p.fav?'★ 관심 선수':'☆ 관심 선수'}</button><button class="btn sm" data-act="closeModal" aria-label="닫기">닫기</button></span></div>
     ${awardBadges(p)}
+    ${p.bigInj&&p.inj?`<div class="warn-box" style="margin:0 0 8px">🚑 ${esc(p.bigInj.n)} — 복귀까지 약 ${p.inj}경기</div>`:''}
     ${(roleMap()[p.id]||[]).length?`<div style="margin:-4px 0 8px">${roleTagsHtml(p,5)}</div>`:''}
     ${(()=>{const rec=`<div class="eyebrow" style="margin-top:14px">시즌별 기록</div><div class="tw" style="margin-top:4px">${recTable(p)}</div>`,rat=`<div class="stack" style="gap:6px;margin-top:14px">${ratings}</div>`;return ui.modalView==='rec'?rec+rat:rat+rec;})()}
     ${p.team!==null?contractBox(p,own):''}
@@ -3729,7 +3782,7 @@ function boot(data){
   if(S){if(S.faDay==null)S.faDay=0;if(!S.faLog)S.faLog=[];if(S.phase==='off'&&S.offStage==='fa'){try{sanitizeBids();}catch(e){}}
     if(!S.v2){for(const p of Object.values(S.players)){if(p.ct==null){p.ct=p.foreign||p.asia?'for':'res';p.svc=p.svc??clamp(p.age-22,0,12);p.hs=p.hs??true;p.svcDays=0;}}
       S.teams.forEach(t=>{autoActive(t,false);fixTeam(t);});S.v2=true;}}
-  if(S&&S.teams&&S.phase==='off'&&!S.offStage&&!S.draft){try{S.cash-=70;startSeason(true);news('새 시즌을 시작하다 멈췄던 게임을 복구했습니다.','good');save();}catch(e){console.warn(e);}}
+  if(S&&S.teams&&S.phase==='off'&&!S.offStage&&!S.draft){try{S.cash-=BC_BASE;startSeason(true);news('새 시즌을 시작하다 멈췄던 게임을 복구했습니다.','good');save();}catch(e){console.warn(e);}}
   if(!S)ui.preview=buildLeague();
   render();
 }

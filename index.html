@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796376677"></script>
-<script src="firebase-adapter.js?v=1796376677"></script>
-<script src="analytics.js?v=1796376677"></script>
+<script src="config.js?v=1796376779"></script>
+<script src="firebase-adapter.js?v=1796376779"></script>
+<script src="analytics.js?v=1796376779"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1299,6 +1299,10 @@ function enterReview(){
   if(over>0)S.capViol=(S.capViol||0)+1;else S.capViol=0;
   const rate=over>0?[0.5,1,1.5][Math.min(S.capViol,3)-1]:0,tax=r1(over*rate);
   if(over>0&&S.capViol>=2)S.pickPenalty=true;
+  S.pickPenAI=[];
+  for(const t of S.teams){if(t.id===S.user)continue;const ov=Math.max(0,capPayroll(t)-CAP);t.capViol=ov>0?(t.capViol||0)+1:0;
+    if(ov>0){const tx=r1(ov*[0.5,1,1.5][Math.min(t.capViol,3)-1]);t.capTax=tx;if(t.capViol>=2)S.pickPenAI.push(t.id);
+      news(`[타 구단] ${t.short} 샐러리캡 ${won(ov)} 초과 — 제재금 ${won(tx)}${t.capViol>=2?', 다음 드래프트 1라운드 9단계 하락':''}`);}else t.capTax=0;}
   if(tax>0){S.cash-=tax;S.fin.tax+=tax;}
   let optPaid=0;for(const p of ut.roster.map(P))if(p.k&&p.k.opt>0&&optEarned(p))optPaid+=p.k.opt;
   if(optPaid){optPaid=sr(optPaid);S.cash-=optPaid;S.fin.opt=(S.fin.opt||0)+optPaid;news(`옵션 조건을 채운 선수들에게 옵션 ${won(optPaid)}을 지급했습니다.`);}
@@ -1917,8 +1921,8 @@ function setupDraft(){
     S.players[p.id]=p;pool.push(p.id);
   }
   const order=[...S.finalRank].reverse(),full=[];
-  for(let r=0;r<11;r++){const o=[...order];if(r===0&&S.pickPenalty){const i=o.indexOf(S.user);o.splice(i,1);o.splice(Math.min(i+9,o.length),0,S.user);}full.push(...o);}
-  if(S.pickPenalty){news('샐러리캡 연속 초과 제재로 1라운드 지명 순서가 9단계 내려갔습니다.','bad');S.pickPenalty=false;}
+  for(let r=0;r<11;r++){const o=[...order];if(r===0){for(const tid of [...(S.pickPenAI||[]),...(S.pickPenalty?[S.user]:[])]){const i=o.indexOf(tid);if(i<0)continue;o.splice(i,1);o.splice(Math.min(i+9,o.length),0,tid);}}full.push(...o);}
+  if(S.pickPenalty){news('샐러리캡 연속 초과 제재로 1라운드 지명 순서가 9단계 내려갔습니다.','bad');S.pickPenalty=false;}S.pickPenAI=[];
   S.draft={order:full,pick:0,pool,log:[]};
   S.offStage='draft';
   news('신인 드래프트(11라운드)가 시작됩니다. 지명 순서는 지난 시즌 순위의 역순입니다.');
@@ -2036,6 +2040,12 @@ function startSeason(first){
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   const srk=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
   {let tg=Math.max(2,srk.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}S.target=clamp(tg,1,9);}
+  if(!first)for(const t of S.teams){if(t.id===S.user)continue;let n=0;
+    while(capPayroll(t)>CAP&&n<3){const inLu=new Set(t.lineup.map(e=>e.id));
+      const c=t.roster.map(P).filter(p=>!p.foreign&&!p.asia&&!isFranchise(p)&&!inLu.has(p.id)&&p.id!==t.cl&&p.sal>=1.5).sort((a,b)=>(ovr(a)-a.sal*0.8)-(ovr(b)-b.sal*0.8))[0];
+      if(!c)break;c.tyrs=0;c.home=false;c.ct=null;c.faGrade=null;toFA(c);n++;
+      news(`[타 구단] ${t.short}, 샐러리캡을 맞추려고 ${c.name}(연봉 ${won(c.sal)}) 방출`);}
+    autoLineup(t);}
   const bc=first?BC_BASE:parentShift();S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
@@ -3495,6 +3505,15 @@ function renderMgr(){
     ${others.map(x=>{const om=mgrOf(x);return `<tr><td class="l">${chip(x)}</td><td class="l name">${esc(om.name)}</td><td class="l">${mgrStyleTag(om)}</td>${rc(om.tac)}${rc(om.pit)}${rc(om.dev)}${rc(om.lead)}<td>${om.w||0}-${om.l||0}</td></tr>`;}).join('')}</tbody></table></div></div>
   </div>`;
 }
+function capLeagueHtml(){
+  const rows=[...S.teams].map(t=>({t,cp:capPayroll(t)})).sort((a,b)=>b.cp-a.cp);
+  return `<div class="card span2"><div class="card-h"><h2>구단별 샐러리캡 현황</h2><span class="muted small">상한 ${CAP}억 · 10개 구단 모두 같은 규정 적용</span></div>
+   <div class="tw"><table class="tbl"><thead><tr><th class="l">구단</th><th class="l" style="min-width:160px">캡 대상 연봉</th><th>합계</th><th>여유 / 초과</th><th class="l">최근 제재</th></tr></thead><tbody>
+   ${rows.map(({t,cp})=>{const me=t.id===S.user,cv=me?(S.capViol||0):(t.capViol||0),tx=me?((S.fin&&S.fin.tax)||0):(t.capTax||0);
+     return `<tr class="${me?'me':''}"><td class="l name">${chip(t)} ${esc(t.name)}</td><td class="l"><div class="meter ${cp>CAP?'bad':cp>CAP*.9?'warn':''}" style="margin:0"><i style="width:${clamp(cp/CAP*100,0,100)}%"></i></div></td><td>${won(cp)}</td><td class="${cp>CAP?'txt-bad':''}">${cp>CAP?'초과 '+won(cp-CAP):'여유 '+won(CAP-cp)}</td><td class="l small">${cv?`${cv}회 연속 초과${tx?' · 제재금 '+won(tx):''}`:'<span class="muted">없음</span>'}</td></tr>`;}).join('')}
+   </tbody></table></div>
+   <p class="muted small" style="margin:8px 0 0">AI 구단도 FA 입찰 때 샐러리캡을 넘지 않도록 하고, 시즌이 끝났을 때 넘으면 같은 제재금과 드래프트 불이익을 받습니다. 캡을 넘은 AI 구단은 개막 전에 고액 연봉 선수를 정리합니다.</p></div>`;
+}
 function renderOffice(){
   const ut=T(S.user),f=S.fin||{ticket:0,bc:0,pay:0,ops:0,tax:0,release:0,att:0,homeG:0},pr=capPayroll(ut);
   const rev=f.ticket+f.bc+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0);
@@ -3507,6 +3526,7 @@ function renderOffice(){
     <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·스폰서·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}${f.parent>0?`<dt>모기업 특별 지원</dt><dd>${won(f.parent)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
      ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
      <dt>평균 관중</dt><dd>${f.homeG?Math.round(f.att/f.homeG).toLocaleString('ko-KR'):'-'}명</dd></dl></div>
+   ${capLeagueHtml()}
    <div class="card"><div class="card-h"><h2>샐러리캡</h2><span class="muted small">${won(pr)} / ${CAP}억</span></div>
     <div class="meter ${pr>CAP?'bad':pr>CAP*.9?'warn':''}"><i style="width:${clamp(pr/CAP*100,0,100)}%"></i></div>
     <p class="muted small" style="margin:10px 0 0">연봉 상위 40명의 합계로 계산합니다 (외국인·아시아쿼터·신인 제외). 시즌이 끝났을 때 넘으면 1회는 초과분의 50%, 2회 연속은 100%와 다음 드래프트 1라운드 9단계 하락, 3회 연속부터는 150%를 제재금으로 냅니다. 현재 연속 위반 ${S.capViol||0}회.</p>

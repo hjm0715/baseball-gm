@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796379340"></script>
-<script src="firebase-adapter.js?v=1796379340"></script>
-<script src="analytics.js?v=1796379340"></script>
+<script src="config.js?v=1796380647"></script>
+<script src="firebase-adapter.js?v=1796380647"></script>
+<script src="analytics.js?v=1796380647"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -500,10 +500,34 @@ function fanEv(text,tone){(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='s
 const FAN_MOODS=[[80,'열광','#16a34a'],[65,'만족','#22a06b'],[45,'보통','#a17d00'],[30,'불만','#e0701f'],[0,'분노','#c62828']];
 function fanMood(f){return FAN_MOODS.find(m=>f>=m[0]);}
 function seededRand(seed){let x=seed%2147483647;if(x<=0)x+=2147483646;return ()=>(x=x*16807%2147483647)/2147483647;}
+function rivalOf(id){return id^1;}
+function fanTick(){
+  if(S.phase!=='season')return;const t=T(S.user),fa=S.fanAct&&S.fanAct.y===S.year?S.fanAct:(S.fanAct={y:S.year}),cd=k=>S.day-(fa[k]??-99)>=40;
+  if(S.fans<25)S.fanLowN=(S.fanLowN||0)+1;else S.fanLowN=0;
+  if(S.fanLowN>=2&&cd('truck')){fa.truck=S.day;S.owner=clamp(S.owner-3,0,100);
+    news(`🚚 팬들이 구단 사옥 앞에 트럭 시위를 벌였습니다. 전광판 문구: "${pick([`${S.gm} 단장은 책임지고 물러나라`,'이게 프로야구단이냐? 프런트 각성하라',`${t.name} 팬은 호구가 아니다`])}" (구단주 신뢰 -3)`,'bad');
+    fanEv('트럭 모금 3시간 만에 마감됨 ㅋㅋ 이게 민심이다','bad');}
+  if(S.fans<20&&cd('boy')){fa.boy=S.day;S.boycott=S.day+10;news('📢 팬들이 응원 보이콧(침묵 응원)을 선언했습니다. 앞으로 10경기 홈 관중이 크게 줄어듭니다.','bad');fanEv('오늘부터 육성응원 안 함. 조용히 보기만 한다','bad');}
+  try{const mh=mgrHeat();if(mh&&mh.lv===3&&cd('banner')){fa.banner=S.day;news(`🏳️ 외야석에 "${mgrOf(t).name} OUT" 걸개가 걸렸습니다. 중계 화면에도 잡혀 화제가 됐습니다.`,'bad');S.owner=clamp(S.owner-1,0,100);}}catch(e){}
+  if(S.fans>=80&&t.streak>=3&&cd('sell')){fa.sell=S.day;S.sellout=S.day+10;S.owner=clamp(S.owner+1,0,100);news('🎟️ 예매 오픈 5분 만에 매진! 앞으로 10경기 홈 경기는 매진 행렬이 예상됩니다 (구단주 신뢰 +1).','good');fanEv('예매 대기 3만 명 실화냐 ㅠㅠ 표 구한 사람 부럽다','good');}
+  const rk=standings().indexOf(t)+1;
+  if(S.day>=100&&rk<=5&&!fa.autumn){fa.autumn=S.day;fanEv('가을야구 가즈아!!!! 올해는 진짜다','good');}
+  if(S.day>=110&&rk>=8&&!fa.giveup){fa.giveup=S.day;fanEv('올해는 끝났다… 내년 드래프트나 보자','bad');}
+}
+function pick2(r,a){return a[Math.floor(r()*a.length)];}
 function fanComments(){
   const t=T(S.user),r=seededRand(S.year*1000+S.day+7),pk=a=>a[Math.floor(r()*a.length)],out=[];
-  const nick=()=>pk([`${t.short}직관러`,`${t.city}토박이`,`응원단장`,`${t.name}만세`,`3루석단골`,`외야석지킴이`,`야알못입문`,`${t.short}찐팬`,`치맥러버`,`20년팬`]);
-  const add=(text,tone)=>out.push({n:nick(),text,tone});
+  const nick=()=>pk([`${t.short}직관러`,`${t.city}토박이`,`응원단장`,`${t.name}만세`,`3루석단골`,`외야석지킴이`,`야알못입문`,`${t.short}찐팬`,`치맥러버`,`20년팬`,'직관요정','패배요정','시즌권10년차','퇴근후중계','9회말2아웃','엔트리분석가','주말직관러','응원봉수집가']);
+  const add=(text,tone,tag)=>out.push({n:nick(),text,tone,tag:tag||(tone==='good'?'응원':tone==='bad'?'분노':'잡담'),up:Math.floor(r()*(tone?400:80))+(tone==='bad'?30:5)});
+  const gm=S.gm||'단장',mg=mgrOf(t).name,f=S.fans;
+  if(S.phase==='season'&&S.day>0){
+    if(f<25)add(pick2(r,[`${gm} 단장 나와!!! 이게 팀이냐`,`트럭 보내자 진짜. 모금 링크 올린다`,'직관 끊는다. 시즌권 환불 각',`이 팀 응원하는 내가 죄인이다 ㅠㅠ`]),'bad','분노');
+    else if(f<40)add(pick2(r,['요즘 경기 보면 혈압 올라감','프런트가 뭘 하는지 모르겠다','그래도 응원은 한다… 내 팀이니까']),'bad','한탄');
+    else if(f>=80)add(pick2(r,['요즘 야구 볼 맛 난다 ㅋㅋㅋ 퇴근길이 즐겁다',`${gm} 단장 일 잘한다 진짜 인정`,'유니폼 품절이라 못 샀다 ㅠㅠ','직관 승률 100% 찍는 중']),'good','응원');
+    const l10=(t.last||[]).filter(x=>x==='W').length;
+    if((t.last||[]).length>=10&&l10<=2)add(pick2(r,[`최근 10경기 ${l10}승 실화? 경기 안 보는 게 정신건강에 좋다`,`${mg} 감독 작전 보다가 TV 끔`]),'bad','분노');
+    const rv=rivalOf(S.user);if(T(rv)&&r()<0.3)add(`[${T(rv).short}전 예고] 이번 주말 ${T(rv).short} 3연전은 무조건 위닝 가자`,'', '라이벌');
+  }
   for(const e of (S.fanEv||[]).filter(e=>e.y===S.year&&(S.phase!=='season'||S.day-e.d<=7||e.d===999)).slice(0,2))add(e.text,e.tone);
   const st=t.streak,rank=standings().indexOf(t)+1,pct=t.w+t.l?t.w/(t.w+t.l):0;
   if(S.phase==='season'&&S.day>0){
@@ -520,7 +544,7 @@ function fanComments(){
   if(S.mood<0)add('선수단 분위기 안 좋다는 기사 봤는데 걱정이다','bad');
   if((t.titles||[]).includes(S.year)||(t.titles||[]).includes(S.year-1))add('우승 팀 팬이라 행복합니다','good');
   if(!out.length)add(pk(['올해는 기대해도 되겠지?','개막만 기다리는 중','이번 시즌 목표는 가을야구!']),'');
-  return out.slice(0,5);
+  return out.slice(0,6).sort((a,b)=>b.up-a.up);
 }
 function sparkline(vals,w=160,h=36){if(vals.length<2)return '';const mn=Math.max(0,Math.min(...vals)-4),mx=Math.min(100,Math.max(...vals)+4),pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(h-((v-mn)/(mx-mn))*h).toFixed(1)}`).join(' ');
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><line x1="0" x2="${w}" y1="${h/2}" y2="${h/2}" stroke="var(--line)" stroke-dasharray="3 3"/><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="${w}" cy="${(h-((vals[vals.length-1]-mn)/(mx-mn))*h).toFixed(1)}" r="3" fill="var(--accent)"/></svg>`;}
@@ -531,9 +555,11 @@ function fanHtml(){
    <div class="fan-top"><div class="fan-mood" style="--mc:${m[2]}"><b>${m[1]}</b><span>${diff>0?`▲ ${diff} (최근 7경기)`:diff<0?`▼ ${-diff} (최근 7경기)`:'변화 없음'}</span></div>
     <div class="fan-gauge"><div class="fan-track"><i style="left:${f}%"></i></div><div class="fan-scale"><span>분노</span><span>불만</span><span>보통</span><span>만족</span><span>열광</span></div></div></div>
    <div class="row small muted" style="justify-content:space-between;margin:8px 0">${sparkline(hist)}<span>${att?`평균 관중 ${att.toLocaleString('ko-KR')}명`:''}</span></div>
-   <div class="eyebrow">팬 커뮤니티 반응</div><ul class="fan-cm">${cm.map(c=>`<li class="${c.tone}"><span class="nick">${esc(c.n)}</span><span>${esc(c.text)}</span></li>`).join('')}</ul>
+   <div class="eyebrow">팬 커뮤니티 · 실시간 베스트</div><ul class="fan-cm">${cm.map((c,i)=>`<li class="${c.tone}"><span class="nick">${i===0?'🔥 ':''}[${esc(c.tag||'잡담')}] ${esc(c.n)}</span><span style="flex:1">${esc(c.text)}</span><span class="muted small" style="white-space:nowrap">👍 ${c.up}</span></li>`).join('')}</ul>
+   ${S.boycott>S.day?`<div class="warn-box" style="margin-top:8px">📢 응원 보이콧 중 · 홈 관중 감소 (${S.boycott-S.day}경기 남음)</div>`:''}${S.sellout>S.day?`<div class="note" style="margin-top:8px">🎟️ 매진 행렬 중 (${S.sellout-S.day}경기 남음)</div>`:''}
+   ${T(rivalOf(S.user))?`<p class="small muted" style="margin:6px 0 0">라이벌: ${chip(T(rivalOf(S.user)))} ${esc(tname(T(rivalOf(S.user))))} · 라이벌전 승패는 팬 여론에 1.6배로 반영돼요.</p>`:''}
    ${tradeLedgerHtml()}
-   <p class="muted small" style="margin:8px 0 0">승패, 연승·연패, 입장권 가격, 프랜차이즈 스타, 영입·트레이드(보낸 선수와 데려온 선수의 활약 포함), 가을야구에 따라 움직여요. 팬 열기가 높을수록 관중이 늘고, <b>불만·분노가 이어지면 구단주 신뢰도 떨어져요</b> (10경기마다 점검, 시즌 결산 때 평균 반영).</p></div>`;
+   <p class="muted small" style="margin:8px 0 0">승패, 연승·연패, 라이벌전, 기대치(목표 순위) 대비 성적, 입장권 가격, 프랜차이즈 스타, 영입·트레이드(보낸 선수와 데려온 선수의 활약 포함), 가을야구에 따라 움직여요. 팬 열기가 높을수록 관중이 늘고, <b>불만·분노가 이어지면 구단주 신뢰도 떨어져요</b> (10경기마다 점검, 시즌 결산 때 평균 반영). 화가 쌓이면 트럭 시위·응원 보이콧·감독 OUT 걸개가, 열기가 뜨거우면 매진 행렬이 이어져요.</p></div>`;
 }
 function tradeSince(x){
   const p=P(x.id);if(!p)return null;
@@ -567,7 +593,7 @@ function tradeLedgerHtml(){
     const v=!r.enough?'<span class="tag cl">지켜보는 중</span>':x.dir==='out'?(r.good?'<span class="tag inj">아까운 선수</span>':r.bad?'<span class="tag f">잘 보냈다</span>':'<span class="tag cl">무난</span>'):(r.good?'<span class="tag f">대박</span>':r.bad?'<span class="tag inj">실패</span>':'<span class="tag cl">무난</span>');
     return `<li class="${x.flag==='hot'?(x.dir==='out'?'bad':'good'):x.flag==='cold'?(x.dir==='out'?'good':'bad'):''}"><span class="nick">${x.kind&&x.kind!=='trade'?MV_TXT[x.kind][x.dir==='out'?0:1]:x.dir==='out'?'보낸 선수':'데려온 선수'}</span><span>${t?chip(t)+' ':''}<button class="link" data-act="player" data-arg="${x.id}">${esc(x.name)}</button> ${v}<br><span class="small muted">${r.n?r.line:'아직 출전 기록 없음'}</span></span></li>`;}).join('')}</ul>`;
 }
-function fanHit(p,fans,owner,why){fanEv(`${p.name} 보낸 건 정말 이해가 안 된다`,'bad');S.fans=clamp(S.fans-fans,0,100);S.owner=clamp(S.owner-owner,0,100);news(`프랜차이즈 스타 ${p.name} ${why} 팬들이 크게 실망했습니다 (팬 열기 -${fans}, 구단주 신뢰 -${owner}).`,'bad');}
+function fanHit(p,fans,owner,why){fanEv(pick([`${p.name} 보낸 건 정말 이해가 안 된다`,`${p.name} 유니폼 들고 사옥 앞에 모이자`,`${p.name} 없는 우리 팀은 상상도 못 했다 ㅠㅠ`]),'bad');if(fans>=8)news(`💐 야구장 앞에 ${p.name}을(를) 그리워하는 근조화환과 현수막이 등장했습니다.`,'bad');S.fans=clamp(S.fans-fans,0,100);S.owner=clamp(S.owner-owner,0,100);news(`프랜차이즈 스타 ${p.name} ${why} 팬들이 크게 실망했습니다 (팬 열기 -${fans}, 구단주 신뢰 -${owner}).`,'bad');}
 function ctTotal(p){return p.k?p.k.total:p.sal;}
 function remainOwed(p){const per=p.k?p.k.sal+p.k.opt:p.sal;return p.ct==='fa'?per*Math.max(1,p.yrs):per;}
 function ctShort(p){if(p.ct==='fa')return `FA ${p.k?p.k.yrs:p.yrs}년 계약 · ${p.yrs}년 남음`;if(p.ct==='for')return '1년 계약';const left=Math.max(0,(p.hs?8:7)-(p.svc||0));return left?`연봉 계약 · FA까지 ${left}년`:'연봉 계약 · FA 자격';}
@@ -1053,7 +1079,10 @@ function userGameEffects(res,post){
    let dF=r==='W'?0.9:r==='L'?-0.8:0;
    if(r==='W'&&st>=3)dF+=Math.min(1.6,(st-2)*0.4);if(r==='L'&&st<=-3)dF-=Math.min(2.2,(-st-2)*0.5);
    if(mg>=7)dF*=1.6;if(post)dF*=2;
-   dF+=(25+pct*55-S.fans)*0.03+(rand()-0.5)*1.2;
+   const opp=res.hId===S.user?res.aId:res.hId,riv=!post&&opp===rivalOf(S.user);
+   if(riv){dF*=1.6;if(r!=='D'&&rand()<0.5)fanEv(r==='W'?pick([`${T(opp).short}전 승리는 언제나 짜릿하다 ㅋㅋㅋ`,`라이벌 ${T(opp).short} 잡았다!! 오늘 치킨 쏜다`,`${T(opp).short}한테는 절대 지면 안 됨 ㄹㅇ`]):pick([`다른 팀은 몰라도 ${T(opp).short}한테 지는 건 못 참는다`,`라이벌전 패배… 오늘 잠 못 잔다`,`${T(opp).short}전 지는 날은 커뮤 안 들어감`]),r==='W'?'good':'bad');}
+   const rk=standings().indexOf(tt)+1,ex=S.day>=20&&!post?(S.target-rk)*0.05:0;
+   dF+=(25+pct*55-S.fans)*0.03+ex+(rand()-0.5)*1.2;
    S.fans=clamp(S.fans+dF,0,100);
    if(r==='W'&&st===5)fanEv('5연승! 야구장 분위기 미쳤다','good');if(r==='L'&&st===-5)fanEv('5연패… 이러다 시즌 망한다','bad');
    if(r==='L'&&mg>=10)fanEv(`${mg}점 차 대패… 보기 민망했다`,'bad');if(r==='W'&&mg>=10)fanEv(`${mg}점 차 대승! 속이 다 시원하다`,'good');}
@@ -1062,6 +1091,7 @@ function userGameEffects(res,post){
     const fsN=t.roster.filter(id=>isFranchise(P(id))).length;
     let att=(6000+S.fans*120+(pct-.5)*14000+Math.min(3,fsN)*600)*[1.15,1,0.82][S.ticket]*(0.9+rand()*0.2);
     if(S.champBoostYear===S.year)att*=1.1;
+    if(S.boycott>S.day)att*=0.75;if(S.sellout>S.day)att=Math.max(att,23000+rand()*1000);
     att=post?24000:Math.round(clamp(att,2500,24000));
     const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.78;
     S.cash+=rev;S.fin.ticket+=rev;
@@ -1709,7 +1739,7 @@ function signPlayer(p,t,sal,yrs,br,optR){
   if(p.faGrade&&!p.foreign&&!p.asia&&S.phase==='off'){if(p.prev===S.user&&t.id!==S.user)ledgerAdd(p,'out','fa',t.id);else if(t.id===S.user&&p.prev!=null&&p.prev!==S.user)ledgerAdd(p,'in','fa',p.prev);}
   if(p.prev===S.user&&p.faGrade&&legendCand(p)&&S.phase==='off'){
     if(t.id===S.user){S.fans=clamp(S.fans+3,0,100);S.owner=clamp(S.owner+3,0,100);news(`🏛️ 영구결번 후보 ${p.name}을(를) 잡았습니다! 팬과 구단주가 안도했습니다 (팬 +3, 구단주 신뢰 +3).`,'good');fanEv(`${p.name} 잔류 확정! 이 팀에서 은퇴하자`,'good');}
-    else{S.fans=clamp(S.fans-10,0,100);S.owner=clamp(S.owner-8,0,100);news(`🏛️ 영구결번 후보 ${p.name}이(가) ${T(t.id).short}로 떠났습니다. 팬들이 분노하고 구단주가 강하게 질책했습니다 (팬 -10, 구단주 신뢰 -8).`,'bad');fanEv(`${p.name}을 놓치다니… 프런트 정신 차려라`,'bad');}}
+    else{S.fans=clamp(S.fans-10,0,100);S.owner=clamp(S.owner-8,0,100);news(`💐 야구장 앞에 근조화환이 줄지어 섰습니다. "${p.name} 없는 ${T(S.user).short}는 없다"`,'bad');news(`🏛️ 영구결번 후보 ${p.name}이(가) ${T(t.id).short}로 떠났습니다. 팬들이 분노하고 구단주가 강하게 질책했습니다 (팬 -10, 구단주 신뢰 -8).`,'bad');fanEv(`${p.name}을 놓치다니… 프런트 정신 차려라`,'bad');}}
   if(t.id===S.user&&ovr(p)>=63&&p.prev!==S.user){fanEv(`${p.name} 영입 대박! 올해 기대된다`,'good');S.fans=clamp(S.fans+(ovr(p)>=70?6:4),0,100);}
   S.fa=S.fa.filter(x=>x!==p.id);
   if(S.phase==='off'){(S.faLog=S.faLog||[]).push({t:t.id,id:p.id,sal,yrs,br,from:p.prev??null});}
@@ -3038,6 +3068,7 @@ function hotSeatCheck(){
     else if(S.day>=40&&((h.lv===3&&S.owner<35)||S.owner<18)&&!(gmYear()===1&&S.owner>=22))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
   }else if(h.lv===0&&S.strikes>0){S.strikes--;news('성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.','good');}
+  try{fanTick();}catch(e){}
   if(S.owner<12&&S.fans<30&&S.day>=30)return fireMid(h);
 }
 function fireMid(h){

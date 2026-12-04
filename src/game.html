@@ -1027,6 +1027,7 @@ function makeBox(res){
 function news(t,k=''){S.news.unshift({y:S.year,d:S.phase==='season'?`${S.day+1}일`:S.phase==='post'?'PS':'OFF',t,k});if(S.news.length>40)S.news.length=40;}
 function userGameEffects(res,post){
   const us=res.hId===S.user?1:0,r=res.ws===-1?'D':(res.ws===us?'W':'L');
+  if(!post){const k=trk(),mgn=res.g[1-us].score-res.g[us].score;if(-T(S.user).streak>k.maxL)k.maxL=-T(S.user).streak;if(mgn>=10){k.blow++;S.owner=clamp(S.owner-0.5,0,100);}if(S.day===DEADLINE)k.dl=standings().indexOf(T(S.user))+1;}
   {const tt=T(S.user),st=tt.streak,mg=Math.abs(res.g[0].score-res.g[1].score),pct=tt.w+tt.l?tt.w/(tt.w+tt.l):.5;
    let dF=r==='W'?0.9:r==='L'?-0.8:0;
    if(r==='W'&&st>=3)dF+=Math.min(1.6,(st-2)*0.4);if(r==='L'&&st<=-3)dF-=Math.min(2.2,(-st-2)*0.5);
@@ -1339,6 +1340,17 @@ function enterReview(){
   const sw=po.results.filter(r=>r.w===S.user).length;if(sw){delta+=sw*4;lines.push(`포스트시즌 시리즈 ${sw}승 +${sw*4}`);}
   if(po.champion===S.user){delta+=12;lines.push('우승 +12');}
   {const fa=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans,fd=fa<30?-6:fa<40?-3:fa>=75?4:fa>=62?2:0;if(fd){delta+=fd;lines.push(`시즌 평균 팬 여론 '${fanMood(fa)[1]}' (${Math.round(fa)}) ${fd>0?'+':''}${fd}`);}}
+  {const k=trk(),pr=perfRanks(),rdT=ut.rs-ut.ra,add=(d,t)=>{if(d){delta+=d;lines.push(`${t} ${d>0?'+':''}${d}`);}};
+    add(rdT<=-100?-4:rdT<=-50?-2:rdT>=100?2:0,`시즌 득실차 ${rdT>0?'+':''}${rdT}`);
+    add((pr.ops>=9?-2:pr.ops<=2?1:0)+(pr.era>=9?-2:pr.era<=2?1:0),`팀 OPS ${pr.ops}위 · 팀 ERA ${pr.era}위`);
+    add(k.maxL>=10?-3:k.maxL>=7?-1:0,`시즌 최장 ${k.maxL}연패`);
+    add(k.blow>=8?-2:0,`10점 차 이상 대패 ${k.blow}회`);
+    if(k.dl)add(ur-k.dl>=3?-3:0,`후반기 추락 (마감일 ${k.dl}위 → 최종 ${ur}위)`);
+    if(ur===1&&po.champion!==S.user)add(-3,'정규시즌 1위 · 통합 우승 실패');
+    else if(ur===2&&!sw)add(-3,'2위로 가을야구 첫 시리즈 탈락');
+    else if(ur>=3&&ur<=5&&!sw&&S.target<=3)add(-2,'가을야구 첫판 탈락');
+    const ha=S.fin.homeG?S.fin.att/S.fin.homeG:null;if(ha&&S.prevAtt){const r=ha/S.prevAtt-1;add(r<=-0.1?-2:r>=0.1?1:0,`평균 관중 ${r>=0?'+':''}${Math.round(r*100)}%`);}
+  }
   if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}else if(S.cash>60){delta+=2;lines.push('흑자 운영 +2');}
   if(delta>18){lines.push(`한 시즌 신뢰 상승 한도 +18 (원래 +${delta})`);delta=18;}
   {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot').length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
@@ -1347,8 +1359,8 @@ function enterReview(){
   S.owner=clamp(S.owner+delta,0,100);
   const fa_=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
   let fired=S.owner<(gmYear()===1?20:30),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
-  if(!fired&&S.owner<45&&fa_<35){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
-  if(!fired&&(S.strikes||0)>=2&&S.owner<42){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  if(!fired&&S.owner<(gmYear()===1?35:45)&&fa_<35){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
+  if(!fired&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:42)){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
   const g=S.gmc;let gmEnd=null,earn=0;
   if(g){earn=g.sal+(ur<=5||po.seeds.includes(S.user)?0.5:0)+(po.champion===S.user?g.winBonus:0);S.gmEarn=(S.gmEarn||0)+earn;
@@ -2143,6 +2155,7 @@ function startSeason(first){
   if(!first)aiParentShift();
   const bc=first?BC_BASE:parentShift();S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
+  S.prevAtt=S.fin&&S.fin.homeG?S.fin.att/S.fin.homeG:null;
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
@@ -2908,6 +2921,25 @@ function miniStandings(){
 }
 function newsHtml(){return `<ul class="news">${S.news.slice(0,10).map(n=>`<li class="${n.k}"><span class="d">${n.d}</span><span class="t">${esc(n.t)}</span></li>`).join('')||'<li class="muted">소식이 없습니다.</li>'}</ul>`;}
 /* ---------- 경질 위기 ---------- */
+/* ---------- 팀 성적 지표 ---------- */
+function teamPerf(t){const a={ab:0,h:0,bb:0,d:0,t:0,hr:0},q={outs:0,er:0};
+  for(const p of t.roster.map(P)){if(!p)continue;const x=p.st,y=p.ps;a.ab+=x.ab;a.h+=x.h;a.bb+=x.bb;a.d+=x.d;a.t+=x.t;a.hr+=x.hr;q.outs+=y.outs;q.er+=y.er;}
+  return {ops:opsV(a),era:eraV(q)};}
+function perfRanks(){const L=S.teams.map(t=>({id:t.id,...teamPerf(t)}));
+  const o=[...L].sort((a,b)=>b.ops-a.ops).map(x=>x.id),e=[...L].sort((a,b)=>a.era-b.era).map(x=>x.id);
+  return {ops:o.indexOf(S.user)+1,era:e.indexOf(S.user)+1,me:L.find(x=>x.id===S.user)};}
+function trk(){if(!S.trk||S.trk.y!==S.year)S.trk={y:S.year,maxL:0,blow:0,dl:null};return S.trk;}
+function perfThreats(){
+  const ut=T(S.user),out=[],g=ut.w+ut.l+ut.d;if(S.phase!=='season'||g<10)return out;
+  const st=ut.streak,l10=(ut.last||[]).filter(x=>x==='W').length,rd=(ut.rs-ut.ra)/Math.max(1,g),pr=perfRanks();
+  if(st<=-5)out.push({k:'streak',sc:st<=-8?10:5,od:st<=-8?-2.5:-1,t:`${-st}연패`});
+  if((ut.last||[]).length>=10&&l10<=3)out.push({k:'l10',sc:6,od:-1,t:`최근 10경기 ${l10}승`});
+  if(g>=30&&rd<=-1.2)out.push({k:'rd',sc:5,od:-1,t:`경기당 득실차 ${rd.toFixed(1)}`});
+  if(g>=30&&pr.ops>=9)out.push({k:'ops',sc:3,od:-0.5,t:`팀 OPS ${pr.ops}위 (타선 침체)`});
+  if(g>=30&&pr.era>=9)out.push({k:'era',sc:3,od:-0.5,t:`팀 ERA ${pr.era}위 (마운드 붕괴)`});
+  if(trk().blow>=5)out.push({k:'blow',sc:3,od:-0.5,t:`10점 차 이상 대패 ${trk().blow}회`});
+  return out;
+}
 function hotSeat(){
   const ut=T(S.user),rs=[];let sc=0;
   if(S.owner<55){const v=(55-S.owner)*1.2;sc+=v;rs.push(`구단주 신뢰 ${Math.round(S.owner)}`);}
@@ -2917,6 +2949,7 @@ function hotSeat(){
   if(capPayroll(ut)>CAP){sc+=6;rs.push('샐러리캡 초과');}
   const bad=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='out')===(x.flag==='hot'))).length;
   if(bad>=1){sc+=bad*4;rs.push(`실패한 트레이드 ${bad}건`);}
+  for(const x of perfThreats()){sc+=x.sc;rs.push(x.t);}
   sc+=(S.strikes||0)*5;
   const lv=sc<10?0:sc<22?1:sc<36?2:3;
   return {sc:Math.round(sc),lv,rs,name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
@@ -2926,6 +2959,9 @@ function hotSeatCheck(){
   const ut=T(S.user),gap=standings().indexOf(ut)+1-S.target;
   const pd=gap>=5?-3:gap>=3?-2:gap>=2?-1.2:gap>=1?-0.5:gap<=-3?1:gap<=-1?0.3:0;
   if(pd){S.owner=clamp(S.owner+pd,0,100);if(pd<=-2)news(`구단주가 성적 부진에 불만을 드러냈습니다. 목표 ${S.target}위인데 현재 ${S.target+gap}위입니다 (구단주 신뢰 ${pd}).`,'bad');}
+  {const th=perfThreats();if(th.length){const od=th.reduce((a,x)=>a+x.od,0);S.owner=clamp(S.owner+od,0,100);
+    news(`구단주가 팀 경기력을 문제 삼았습니다: ${th.map(x=>x.t).join(', ')} (구단주 신뢰 ${od.toFixed(1)}).`,'bad');
+    if(th.some(x=>x.k==='streak'))fanEv(`${-T(S.user).streak}연패… 단장은 대체 뭐 하는 거냐`,'bad');}}
   const h=hotSeat();S.strikes=S.strikes||0;
   if(h.lv>=2&&S.day-(S.lastStrike??-99)>=30){
     S.strikes++;S.lastStrike=S.day;

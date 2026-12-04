@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796380647"></script>
-<script src="firebase-adapter.js?v=1796380647"></script>
-<script src="analytics.js?v=1796380647"></script>
+<script src="config.js?v=1796380803"></script>
+<script src="firebase-adapter.js?v=1796380803"></script>
+<script src="analytics.js?v=1796380803"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -457,6 +457,8 @@ function faMarket(p){
   const am=p.age<=29?1.05:p.age<=31?1:p.age<=33?0.85:0.85;
   return {war:r.w,list:r.list,val:Math.max(0.3,r1(warPay(r.w)*am))};
 }
+function mktDisc(p){return Math.min(0.4,(p.noBid||0)*0.07);}
+function discTag(p){const d=mktDisc(p);return p.team==null&&d>0?`<span class="tag cl" title="원하는 구단이 없어 스스로 몸값을 낮췄습니다">💸 몸값 -${Math.round(d*100)}%</span>`:'';}
 function askSalary(p){
   const o=ovr(p)-(p.pos==='RP'?4:0);
   let s=Math.max(0.3,Math.pow(Math.max(0,o-44)/40,2)*70);
@@ -465,6 +467,7 @@ function askSalary(p){
   else if(p.age<=23)s=Math.min(s,0.3+Math.max(0,o-40)*0.05);
   if(p.age>=34)s*=0.75;
   if(p.faGrade&&!p.foreign&&!p.asia){const m=faMarket(p);if(m)s=0.6*m.val+0.4*s;}
+  if(p.team==null&&p.noBid)s*=1-mktDisc(p);
   return Math.max(0.3,r1(s));
 }
 function wantYears(p){return p.foreign||p.asia?1:p.faGrade?(p.age<=30?4:p.age<=33?3:2):p.age>=34?1:p.age>=31?2:ovr(p)>=68?4:3;}
@@ -1750,7 +1753,7 @@ function signPlayer(p,t,sal,yrs,br,optR){
     for(const k of (isP(p)?['stf','ctl']:['con','pow','eye']))p[k]=clamp(p[k]+a,20,95);
     if(t.id===S.user){const d=ovr(p)-sv;S._adaptNote={id:p.id,d,o:ovr(p),est:sv};
       news(`${p.name} 메디컬·적응 점검 결과 OVR ${ovr(p)} (스카우트 예상 ${sv}) — ${d>=3?'예상보다 좋습니다!':d<=-3?'예상보다 아쉽습니다…':'예상과 비슷합니다.'}`,d>=3?'good':d<=-3?'bad':'');}}
-  p.sal=sal;p.yrs=yrs;p.bids=[];addTo(t,p);_sr=null;
+  p.sal=sal;p.yrs=yrs;p.bids=[];p.noBid=0;addTo(t,p);_sr=null;
   if(p.foreign||p.asia)p.ct='for';
   else if(p.faGrade){p.ct='fa';p.faYear=S.year;if(comp){S.faExt=S.faExt||{};S.faExt[t.id]=(S.faExt[t.id]||0)+1;faCompensate(p,t,T(p.prev));}}
   else if(yrs>1){p.ct='fa';p.faYear=p.faYear||S.year;}
@@ -1863,6 +1866,21 @@ function bidScore(p,b){
   const r=getSR()[b.t];if(pf==='win'){if(r<2)sc+=0.11;else if(r<4)sc+=0.06;else if(r>=7)sc-=0.08;else if(r>=5)sc-=0.03;}else{if(r<3)sc+=0.03;else if(r>=7)sc-=0.02;}
   return sc;
 }
+function bidWhy(p,mine,top){
+  const base=bidScore(p,mine),out=[],want=wantYears(p),pf=faPref(p),f=x=>x>0.004,dom=!p.foreign&&!p.asia,tt=T(top.t);
+  const g=o=>bidScore(p,{...mine,...o})-base;
+  let d=g({sal:top.sal});if(f(d))out.push({d,t:`연평균 금액: ${tt.short} ${won(top.sal)} vs 우리 ${won(mine.sal)}${pf==='aav'?' (연평균 중시 성향이라 더 크게 봐요)':''}`});
+  d=g({yrs:top.yrs});if(f(d))out.push({d,t:`계약 기간: ${tt.short} ${top.yrs}년 vs 우리 ${mine.yrs}년 (선수 희망 ${want}년${pf==='total'?', 장기 계약 선호':''})`});
+  if(dom){d=g({br:top.br});if(f(d))out.push({d,t:`계약금 비중: ${tt.short} ${Math.round((top.br??0.3)*100)}% vs 우리 ${Math.round((mine.br??0.3)*100)}% (계약금이 많을수록 좋아해요)`});}
+  else{d=g({opt:top.opt});if(f(d))out.push({d,t:`옵션 비중: ${tt.short} ${Math.round((top.opt??0.15)*100)}% vs 우리 ${Math.round((mine.opt??0.15)*100)}% (보장 금액이 클수록 좋아해요)`});}
+  d=g({t:top.t,sal:mine.sal,yrs:mine.yrs,br:mine.br,opt:mine.opt});
+  if(f(d)){const r=[];const sr=getSR();
+    if(top.t===p.prev)r.push(`${tt.short}는 원소속팀이라 우대${pf==='home'?' (의리파 성향)':''}`);
+    if(sr[top.t]<sr[S.user])r.push(`전력이 더 강한 팀 선호 (${tt.short} 전력 ${sr[top.t]+1}위 vs 우리 ${sr[S.user]+1}위)${pf==='win'?' — 우승 도전 성향':''}`);
+    if(!dom){const a=(fitFor(p,tt)||{}).label,b2=(fitFor(p,T(S.user))||{}).label;if(a&&a!==b2)r.push(`출전 기회: ${tt.short}에선 '${a}', 우리 팀에선 '${b2||'-'}'`);}
+    out.push({d,t:`구단 조건: ${r.join(', ')||'팀 사정상 상대 구단을 더 선호'}`});}
+  return out.sort((a,b)=>b.d-a.d);
+}
 function rankedBids(p){return (p.bids||[]).map(b=>({b,sc:bidScore(p,b)})).sort((x,y)=>y.sc-x.sc);}
 function canTake(t,p,extra=0,sal){const max=ROSTER_MAX;return t.roster.length+extra<max&&!foreignRule(t,p,sal??askSalary(p))&&!(p.faGrade&&p.prev!=null&&p.prev!==t.id&&((S.faExt||{})[t.id]||0)>=2);}
 function aiBids(){
@@ -1946,6 +1964,9 @@ function faAdvance(){
   S.faDay=(S.faDay||0)+1;_sr=null;sanitizeBids();
   _fitc=null;const snap={};for(const p of S.fa.map(P))snap[p.id]=rankedBids(p).map(x=>({t:x.b.t,sal:x.b.sal,opt:x.b.opt}));
   aiRaise();aiBids();
+  {const cut=[];for(const p of S.fa.map(P)){if(!p)continue;if((p.bids||[]).length){p.noBid=0;continue;}if(mktDisc(p)>=0.4)continue;p.noBid=(p.noBid||0)+1;
+      if((p.noBid===2||p.noBid===4)&&(ovr(p)>=55||p.prev===S.user))cut.push(p);}
+    if(cut.length)news(`💸 원하는 구단이 없는 ${cut.slice(0,4).map(p=>`${p.name}(${p.foreign?'외':p.asia?'아':POS_KO[p.pos]})`).join(', ')}${cut.length>4?` 외 ${cut.length-4}명`:''}이(가) 몸값을 스스로 낮췄습니다.`);}
   const feed=[];
   for(const p of S.fa.map(P)){
     const old=snap[p.id]||[],now=rankedBids(p);
@@ -3254,7 +3275,7 @@ function homeDraft(){
 }
 function playerMiniTable(list){
   return `<table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>OVR</th><th>POT</th><th>연봉</th></tr></thead><tbody>
-  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)} ${prefTag(p)}</td><td class="l">${POS_KO[p.pos]}</td><td>${p.age}</td>${ovrCell(p)}${rc(p.pot)}<td>${won(p.sal)}</td></tr>`).join('')}</tbody></table>`;
+  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)} ${prefTag(p)}${discTag(p)}</td><td class="l">${POS_KO[p.pos]}</td><td>${p.age}</td>${ovrCell(p)}${rc(p.pot)}<td>${won(p.sal)}</td></tr>`).join('')}</tbody></table>`;
 }
 /* ---------- 방출 추천 ---------- */
 function releaseRecs(n){
@@ -3594,7 +3615,7 @@ function faTable(list,compact){
   list=[...list].sort((a,b)=>(b.fav?1:0)-(a.fav?1:0));
   const comp=faCompeting();
   return `<table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>OVR</th><th class="l">우리 팀에서</th><th class="l">지난 시즌</th><th>요구 조건</th>${compact?'':'<th class="l">전 소속</th>'}${comp?'<th class="l">영입 경쟁</th>':''}<th></th></tr></thead><tbody>
-  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)} ${prefTag(p)}</td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td class="l">${fitTag(p)}</td><td class="l small">${histBrief(p)}</td><td>${faWant(p)}년 ${won(faAsk(p)*faWant(p))}</td>${compact?'':`<td class="l">${p.prev!=null&&T(p.prev)?chip(T(p.prev)):'-'}</td>`}${comp?`<td class="l">${faStatus(p)}</td>`:''}<td><span class="btn-group" style="flex-wrap:nowrap"><button class="btn sm" data-act="rec" data-arg="${p.id}">기록</button><button class="btn sm" data-act="player" data-arg="${p.id}">협상</button></span></td></tr>`).join('')||'<tr><td class="l muted" colspan="9">해당하는 FA가 없습니다.</td></tr>'}</tbody></table>`;
+  ${list.map(p=>`<tr><td class="l name">${nameBtn(p)} ${prefTag(p)}${discTag(p)}</td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td class="l">${fitTag(p)}</td><td class="l small">${histBrief(p)}</td><td>${faWant(p)}년 ${won(faAsk(p)*faWant(p))}</td>${compact?'':`<td class="l">${p.prev!=null&&T(p.prev)?chip(T(p.prev)):'-'}</td>`}${comp?`<td class="l">${faStatus(p)}</td>`:''}<td><span class="btn-group" style="flex-wrap:nowrap"><button class="btn sm" data-act="rec" data-arg="${p.id}">기록</button><button class="btn sm" data-act="player" data-arg="${p.id}">협상</button></span></td></tr>`).join('')||'<tr><td class="l muted" colspan="9">해당하는 FA가 없습니다.</td></tr>'}</tbody></table>`;
 }
 function salLogHtml(){
   const l=(S.salLog||[]).slice().sort((a,b)=>(b.s-b.o)-(a.s-a.o));if(!l.length)return '';
@@ -3664,7 +3685,7 @@ function intlTable(list,kind){
   return `<table class="tbl"><thead><tr><th class="l">이름</th>${kind==='asia'?'<th class="l">국적</th>':''}<th class="l">포지션</th><th>나이</th><th>OVR</th><th class="l">스카우트 코멘트</th><th class="l">우리 팀에서</th><th class="l">지난 시즌</th><th class="l">구분</th><th>요구 조건</th><th class="l">상태</th><th></th></tr></thead><tbody>
   ${list.map(p=>{const nw=isNewImport(p),hbT=heldBy(p);
     const st=hbT!=null?`<span class="tag cl">보류권 ${esc(T(hbT).short)}</span>${hbT===S.user?' <span class="muted small">우리만 협상 가능</span>':''}`:comp?faStatus(p):'<span class="muted small">바로 계약 가능</span>';
-    return `<tr><td class="l name">${nameBtn(p)}</td>${kind==='asia'?`<td class="l">${esc(p.nat||'-')}</td>`:''}<td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td class="l" style="min-width:190px">${scoutCell(p)}</td><td class="l">${fitTag(p)}</td><td class="l small">${histBrief(p)}</td>
+    return `<tr><td class="l name">${nameBtn(p)}${discTag(p)}</td>${kind==='asia'?`<td class="l">${esc(p.nat||'-')}</td>`:''}<td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td class="l" style="min-width:190px">${scoutCell(p)}</td><td class="l">${fitTag(p)}</td><td class="l small">${histBrief(p)}</td>
     <td class="l small">${nw?`<span class="tag f">신규</span>${p.origin?` <span class="muted">${esc(p.origin)}</span>`:''}`:`리그 경력${p.prev!=null&&T(p.prev)?' · 전 '+esc(T(p.prev).short):''}`}</td><td>${usdS(faAsk(p))}</td><td class="l">${st}</td>
     <td><span class="btn-group" style="flex-wrap:nowrap"><button class="btn sm" data-act="rec" data-arg="${p.id}">기록</button><button class="btn sm" data-act="player" data-arg="${p.id}">협상</button></span></td></tr>`;}).join('')||`<tr><td class="l muted" colspan="11">지금 시장에 나온 선수가 없습니다.</td></tr>`}</tbody></table>`;
 }
@@ -3839,7 +3860,8 @@ function renderModal(){
       let compHtml='';const hb=heldBy(p);
       if(comp){
         const rb=rankedBids(p);
-        compHtml=`<div class="eyebrow">영입 경쟁 현황 · ${S.faDay||0}/${FA_DAYS}일차</div>${rb.length?`<div class="tw"><table class="tbl" style="margin:4px 0 10px"><thead><tr><th class="l">선호</th><th class="l">구단</th><th>총액</th><th>기간</th><th>연평균</th>${p.foreign||p.asia?'<th>옵션</th><th class="l">출전 기회</th>':'<th>계약금</th>'}<th class="l">어제 대비</th></tr></thead><tbody>${rb.map((x,i)=>{const pr=x.b.prevRank,mv=pr==null?'':!pr?'<span class="tag f">새로 참전</span>':pr>i+1?`<span class="txt-good">▲${pr-i-1}</span>`:pr<i+1?`<span class="txt-bad">▼${i+1-pr}</span>`:'-';const up=x.b.prevSal!=null&&x.b.sal>x.b.prevSal+1e-9?` <span class="small">+${won(x.b.sal-x.b.prevSal)}</span>`:'';return `<tr class="${x.b.t===S.user?'me':''}"><td class="l">${i+1}위</td><td class="l">${chip(T(x.b.t))} ${esc(T(x.b.t).name)}${x.b.t===p.prev?' <span class="tag cl">원소속</span>':''}</td><td>${p.foreign||p.asia?usdS(x.b.sal):won(x.b.sal*x.b.yrs)}</td><td>${x.b.yrs}년</td><td>${won(x.b.sal)}</td>${p.foreign||p.asia?`<td>${Math.round((x.b.opt??0.15)*100)}%</td><td class="l small">${(fitFor(p,T(x.b.t))||{}).label||'-'}</td>`:`<td>${Math.round((x.b.br??0.3)*100)}%</td>`}<td class="l">${mv}${up}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:4px 0 10px">아직 제안한 구단이 없습니다.</p>'}`;
+        compHtml=`<div class="eyebrow">영입 경쟁 현황 · ${S.faDay||0}/${FA_DAYS}일차</div>${rb.length?`<div class="tw"><table class="tbl" style="margin:4px 0 10px"><thead><tr><th class="l">선호</th><th class="l">구단</th><th>총액</th><th>기간</th><th>연평균</th>${p.foreign||p.asia?'<th>옵션</th><th class="l">출전 기회</th>':'<th>계약금</th>'}<th class="l">어제 대비</th></tr></thead><tbody>${rb.map((x,i)=>{const pr=x.b.prevRank,mv=pr==null?'':!pr?'<span class="tag f">새로 참전</span>':pr>i+1?`<span class="txt-good">▲${pr-i-1}</span>`:pr<i+1?`<span class="txt-bad">▼${i+1-pr}</span>`:'-';const up=x.b.prevSal!=null&&x.b.sal>x.b.prevSal+1e-9?` <span class="small">+${won(x.b.sal-x.b.prevSal)}</span>`:'';return `<tr class="${x.b.t===S.user?'me':''}"><td class="l">${i+1}위</td><td class="l">${chip(T(x.b.t))} ${esc(T(x.b.t).name)}${x.b.t===p.prev?' <span class="tag cl">원소속</span>':''}</td><td>${p.foreign||p.asia?usdS(x.b.sal):won(x.b.sal*x.b.yrs)}</td><td>${x.b.yrs}년</td><td>${won(x.b.sal)}</td>${p.foreign||p.asia?`<td>${Math.round((x.b.opt??0.15)*100)}%</td><td class="l small">${(fitFor(p,T(x.b.t))||{}).label||'-'}</td>`:`<td>${Math.round((x.b.br??0.3)*100)}%</td>`}<td class="l">${mv}${up}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:4px 0 10px">아직 제안한 구단이 없습니다.</p>'}${(()=>{const mi=rb.findIndex(x=>x.b.t===S.user);if(mi<=0)return mi===0&&rb.length>1?'<div class="note" style="margin:-4px 0 10px">✅ 지금 우리 제안이 1위예요.</div>':'';const w=bidWhy(p,rb[mi].b,rb[0].b);
+          return `<div class="warn-box" style="margin:-4px 0 10px"><b>왜 ${mi+1}위로 밀렸나요?</b> (1위 ${esc(T(rb[0].b.t).short)}와 비교, 영향이 큰 순)<ul style="margin:6px 0 0;padding-left:18px">${w.slice(0,4).map(x=>`<li class="small">${esc(x.t)}</li>`).join('')||'<li class="small">조건 차이가 아주 작아요. 조금만 올려도 역전할 수 있어요.</li>'}</ul></div>`;})()}`;
       }
       const gN=p.faGrade&&p.prev!=null&&p.prev!==S.user?`<div class="note" style="margin-bottom:8px">FA <b>${p.faGrade}등급</b> · 영입하면 원소속 구단에 보상: ${p.faGrade==='A'?'직전 연봉 200% + 보호선수 20인 외 1명 (또는 300%)':p.faGrade==='B'?'직전 연봉 100% + 보호선수 25인 외 1명 (또는 200%)':'직전 연봉 150%'} · 직전 연봉 ${won(p.faPrevSal||p.sal)} · 다른 구단 FA는 오프시즌에 2명까지 영입할 수 있습니다 (우리 팀 ${(S.faExt||{})[S.user]||0}/2)</div>`:'';
       const mk=faMarket(p),mkN=mk&&p.faGrade?`<div class="note" style="margin-bottom:8px"><b>📊 성적 기반 시장가</b> — 최근 3년 가중 WAR <b>${mk.war.toFixed(1)}</b> (${mk.list.map(x=>`${x.y} ${x.w.toFixed(1)}`).join(' · ')}) → 성적 평가 연 ${won(mk.val)}, 능력치 평가 반영해 요구 연평균 <b>${won(ask)}</b>. KBO처럼 최근 시즌 성적을 가장 크게 봐요.</div>`:'';

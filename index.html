@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796387228"></script>
-<script src="firebase-adapter.js?v=1796387228"></script>
-<script src="analytics.js?v=1796387228"></script>
+<script src="config.js?v=1796391727"></script>
+<script src="firebase-adapter.js?v=1796391727"></script>
+<script src="analytics.js?v=1796391727"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -349,6 +349,8 @@ main.wrap{padding-bottom:84px}
 .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .ach{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:8px;opacity:.55}
 .ach.got{opacity:1;border-color:var(--accent);background:var(--accent-soft)}
+.ach-ch{opacity:.8}.ach.done{border-color:#d4a400;background:color-mix(in srgb,#d4a400 14%,transparent)}
+.ach-steps{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}.ach-steps i{width:14px;height:6px;border-radius:3px;background:var(--line)}.ach-steps i.on{background:var(--accent)}.ach-steps i.nx{background:transparent;outline:1.5px dashed var(--accent)}
 .ach-ic{font-size:22px;line-height:1}
 .hof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
 .hof-plaque{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:14px 10px;border-radius:10px;border:1px solid #d4a40080;background:linear-gradient(180deg,#d4a40022,transparent)}
@@ -1546,17 +1548,18 @@ function enterReview(){
     if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=58;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
   S.review={gmEnd,earn,year:S.year,rank:ur,champ:po.champion,results:po.results,awards:computeAwards(),delta,lines,owner:S.owner,fired,fireWhy,record:`${ut.w}승 ${ut.l}패 ${ut.d}무`,fin:{...S.fin},cash:S.cash};
   S.history.unshift({y:S.year,rank:ur,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
+  try{const pr=perfRanks(),m=mz();S.history[0].x={ops:pr.ops,era:pr.era,rd:ut.rs-ut.ra,cash:Math.round(S.cash),att:S.fin&&S.fin.homeG?Math.round(S.fin.att/S.fin.homeG):0,merch:Math.round([...m.done,...m.run].reduce((a,x)=>a+x.gross-x.cost,0)*10)/10};}catch(e){console.warn(e);}
   try{const gg=computeGG(),rk=computeRookie(),aw=S.review.awards,mv=Object.values(S.players).find(p=>p.team!=null&&aw[0]&&aw[0][1]===`${p.name} (${T(p.team).short})`);
     gg.forEach(g=>giveAward(P(g.id),'골든글러브'));if(rk)giveAward(rk,'신인왕');if(mv)giveAward(mv,'MVP');
     S.review.gg=gg;S.review.rookie=rk?{id:rk.id,name:rk.name,team:rk.team}:null;
     aw.splice(1,0,['신인왕',rk?`${rk.name} (${T(rk.team).short})`:'-']);
-    const mine=gg.filter(g=>g.team===S.user);S.review.ggMine=mine.length;
+    const mine=gg.filter(g=>g.team===S.user);S.review.ggMine=mine.length;if(S.history[0].x){S.history[0].x.gg=mine.length;S.history[0].x.rk=!!(rk&&rk.team===S.user);}
     if(mine.length){S.fans=clamp(S.fans+Math.min(4,mine.length),0,100);news(`골든글러브 시상식: 우리 팀에서 ${mine.map(g=>`${g.name}(${g.pos})`).join(', ')} 수상!`,'good');}
     if(rk&&rk.team===S.user){S.fans=clamp(S.fans+2,0,100);news(`${rk.name}, 올해의 신인왕 수상!`,'good');fanEv(`${rk.name} 신인왕 축하! 우리 팀 미래가 밝다`,'good');}
   }catch(e){console.warn(e);}
   try{const mh=mgrHeat();const um=T(S.user).mgr;if(mh&&um&&mh.lv>=2){S.mgrAsk=um.id;news(`구단주: "팬들이 ${um.name} 감독 교체를 원합니다. 새 시즌 전까지 결단하세요."`,'bad');}else S.mgrAsk=null;}catch(e){}
   S.ceremony={step:0};
-  {const na=achCheckNew();S.review.newAch=na;na.forEach(a=>news(`업적 달성: ${a.ic} ${a.n} (+${a.pt}점)`,'good'));}
+  {const na=achCheckNew();S.review.newAch=na;na.forEach(a=>news(`업적 달성: ${a.ic} ${a.n} (+${a.pt}점)${a.lv<a.of?` · 다음 단계 「${ACH_CH.find(c=>c.k===a.ch).st[a.lv].n}」 해금`:' · 최종 단계!'}`,'good'));}
   S.phase='off';S.offStage='review';
   try{genPosting();}catch(e){console.warn(e);}
   if(fired||(gmEnd&&!gmEnd.renew))S.fired=true;
@@ -2710,30 +2713,99 @@ function save(){if(!S)return;S.savedAt=Date.now();try{localStorage.setItem(LS_KE
 /* ---------- 랭킹 (명예의 전당) & 성적 공유 ---------- */
 /* ---------- 단장 점수 · 등급 · 업적 · 헌액 ---------- */
 const recW=h=>+String(h.rec).split('-')[0]||0,recL=h=>+String(h.rec).split('-')[1]||0;
-const ACH=[
- {id:'ps1',ic:'🍂',n:'첫 가을야구',d:'정규시즌 5위 안에 들기',pt:20,f:c=>c.H.some(h=>h.rank<=5&&h.post!=='시즌 중 경질')},
- {id:'reg1',ic:'🥇',n:'정규시즌 1위',d:'정규시즌을 1위로 마치기',pt:50,f:c=>c.H.some(h=>h.rank===1&&h.post!=='시즌 중 경질')},
- {id:'champ',ic:'🏆',n:'첫 우승',d:'한국시리즈 우승',pt:60,f:c=>c.titles>=1},
- {id:'b2b',ic:'👑',n:'2연패',d:'2년 연속 우승',pt:80,f:c=>c.H.some((h,i)=>i&&h.post==='우승'&&c.H[i-1].post==='우승')},
- {id:'dyn',ic:'🏛️',n:'왕조 건설',d:'통산 우승 3회',pt:150,f:c=>c.titles>=3},
- {id:'w90',ic:'💯',n:'90승 시즌',d:'한 시즌 90승 이상',pt:40,f:c=>c.H.some(h=>recW(h)>=90)},
- {id:'p600',ic:'📈',n:'승률 6할',d:'한 시즌 승률 .600 이상 (100경기 이상)',pt:40,f:c=>c.H.some(h=>recW(h)+recL(h)>=100&&recW(h)/(recW(h)+recL(h))>=0.6)},
- {id:'under',ic:'🐺',n:'언더독',d:'구단주 목표보다 3계단 이상 높은 순위',pt:35,f:c=>c.H.some(h=>h.tg!=null&&h.rank<=h.tg-3)},
- {id:'phoenix',ic:'🔥',n:'불사조',d:'9·10위를 한 다음 해에 가을야구',pt:50,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank>=9&&h.rank<=5&&h.post!=='시즌 중 경질')},
- {id:'s5',ic:'🗓️',n:'장수 단장',d:'5시즌 재임',pt:40,f:c=>c.H.length>=5},
- {id:'s10',ic:'🎖️',n:'종신 단장',d:'10시즌 재임',pt:100,f:c=>c.H.length>=10},
- {id:'w300',ic:'⚾',n:'통산 300승',d:'단장 통산 300승',pt:40,f:c=>c.w>=300},
- {id:'w800',ic:'💎',n:'통산 800승',d:'단장 통산 800승',pt:100,f:c=>c.w>=800},
- {id:'trust',ic:'🤝',n:'구단주의 신임',d:'구단주 신뢰 90 이상으로 시즌 마감',pt:30,f:c=>c.H.some(h=>h.owner>=90)},
- {id:'fan',ic:'📣',n:'팬심 장악',d:'시즌 평균 팬 여론 80 이상',pt:30,f:c=>c.H.some(h=>h.fan>=80)},
- {id:'mvp',ic:'🌟',n:'MVP 배출',d:'우리 팀 선수가 리그 MVP 수상',pt:30,f:c=>c.H.some(h=>h.mvp)},
- {id:'trade',ic:'🔄',n:'트레이드 귀재',d:'트레이드로 데려온 선수가 맹활약 3번',pt:30,f:c=>(c.cnt.tradeHit||0)>=3},
- {id:'ks5',ic:'🎯',n:'5년 연속 가을야구',d:'5시즌 연속 정규시즌 5위 이내',pt:80,f:c=>{let r=0,m=0;for(const h of c.H){r=h.rank<=5&&h.post!=='시즌 중 경질'?r+1:0;m=Math.max(m,r);}return m>=5;}}];
+const okH=h=>h.post!=='시즌 중 경질',cntH=(c,f)=>c.H.filter(h=>okH(h)&&f(h)).length;
+const runH=(c,f)=>{let r=0,m=0;for(const h of c.H){r=okH(h)&&f(h)?r+1:0;m=Math.max(m,r);}return m;};
+const pctH=h=>{const w=recW(h),l=recL(h);return w+l>=100?w/(w+l):0;},X=h=>h.x||{};
+const ACH_CH=[
+ {k:'fall',n:'가을의 단골',st:[
+  {id:'ps1',ic:'🍂',n:'첫 가을야구',d:'정규시즌 5위 안에 들기',pt:20,f:c=>cntH(c,h=>h.rank<=5)>=1},
+  {id:'ps3',ic:'🍁',n:'가을이 익숙해',d:'가을야구 통산 3회',pt:40,f:c=>cntH(c,h=>h.rank<=5)>=3},
+  {id:'ks5',ic:'🎯',n:'5년 연속 가을야구',d:'5시즌 연속 정규시즌 5위 이내',pt:80,f:c=>runH(c,h=>h.rank<=5)>=5},
+  {id:'ks8',ic:'🗻',n:'가을의 지배자',d:'8시즌 연속 가을야구',pt:160,f:c=>runH(c,h=>h.rank<=5)>=8}]},
+ {k:'reg',n:'정규시즌 제패',st:[
+  {id:'reg1',ic:'🥇',n:'정규시즌 1위',d:'정규시즌을 1위로 마치기',pt:50,f:c=>cntH(c,h=>h.rank===1)>=1},
+  {id:'integ',ic:'💠',n:'통합 우승',d:'같은 해 정규시즌 1위 + 한국시리즈 우승',pt:100,f:c=>cntH(c,h=>h.rank===1&&h.post==='우승')>=1},
+  {id:'reg3',ic:'🏅',n:'페넌트레이스의 제왕',d:'정규시즌 1위 통산 3회',pt:140,f:c=>cntH(c,h=>h.rank===1)>=3},
+  {id:'integ2',ic:'🔱',n:'통합 2연패',d:'2년 연속 통합 우승',pt:220,f:c=>runH(c,h=>h.rank===1&&h.post==='우승')>=2}]},
+ {k:'ring',n:'우승 반지',st:[
+  {id:'champ',ic:'🏆',n:'첫 우승',d:'한국시리즈 우승',pt:60,f:c=>c.titles>=1},
+  {id:'b2b',ic:'👑',n:'2연패',d:'2년 연속 우승',pt:80,f:c=>runH(c,h=>h.post==='우승')>=2},
+  {id:'dyn',ic:'🏛️',n:'왕조 건설',d:'통산 우승 3회',pt:150,f:c=>c.titles>=3},
+  {id:'threepeat',ic:'⚜️',n:'3연패',d:'3년 연속 우승',pt:220,f:c=>runH(c,h=>h.post==='우승')>=3},
+  {id:'ring5',ic:'💍',n:'다섯 개의 반지',d:'통산 우승 5회',pt:320,f:c=>c.titles>=5}]},
+ {k:'wins',n:'승리 시즌',st:[
+  {id:'w80',ic:'✅',n:'80승 시즌',d:'한 시즌 80승 이상',pt:20,f:c=>c.H.some(h=>recW(h)>=80)},
+  {id:'w90',ic:'💯',n:'90승 시즌',d:'한 시즌 90승 이상',pt:40,f:c=>c.H.some(h=>recW(h)>=90)},
+  {id:'w95',ic:'🚀',n:'95승 시즌',d:'한 시즌 95승 이상',pt:90,f:c=>c.H.some(h=>recW(h)>=95)},
+  {id:'w100',ic:'🌌',n:'100승 시즌',d:'한 시즌 100승 이상',pt:180,f:c=>c.H.some(h=>recW(h)>=100)}]},
+ {k:'pct',n:'압도적 승률',st:[
+  {id:'p600',ic:'📈',n:'승률 6할',d:'한 시즌 승률 .600 이상',pt:40,f:c=>c.H.some(h=>pctH(h)>=0.6)},
+  {id:'p650',ic:'📊',n:'승률 6할 5푼',d:'한 시즌 승률 .650 이상',pt:100,f:c=>c.H.some(h=>pctH(h)>=0.65)},
+  {id:'p700',ic:'🛸',n:'승률 7할',d:'한 시즌 승률 .700 이상',pt:200,f:c=>c.H.some(h=>pctH(h)>=0.7)}]},
+ {k:'career',n:'통산 승리',st:[
+  {id:'w150',ic:'⚾',n:'통산 150승',d:'단장 통산 150승',pt:15,f:c=>c.w>=150},
+  {id:'w300',ic:'🥎',n:'통산 300승',d:'단장 통산 300승',pt:40,f:c=>c.w>=300},
+  {id:'w800',ic:'💎',n:'통산 800승',d:'단장 통산 800승',pt:100,f:c=>c.w>=800},
+  {id:'w1200',ic:'👁️',n:'통산 1200승',d:'단장 통산 1200승',pt:200,f:c=>c.w>=1200}]},
+ {k:'tenure',n:'장기 집권',st:[
+  {id:'s3',ic:'📅',n:'자리 잡기',d:'3시즌 재임',pt:15,f:c=>c.H.length>=3},
+  {id:'s5',ic:'🗓️',n:'장수 단장',d:'5시즌 재임',pt:40,f:c=>c.H.length>=5},
+  {id:'s10',ic:'🎖️',n:'종신 단장',d:'10시즌 재임',pt:100,f:c=>c.H.length>=10},
+  {id:'s15',ic:'🗿',n:'살아있는 역사',d:'15시즌 재임',pt:200,f:c=>c.H.length>=15}]},
+ {k:'under',n:'언더독 신화',st:[
+  {id:'under',ic:'🐺',n:'언더독',d:'구단주 목표보다 3계단 이상 높은 순위',pt:35,f:c=>c.H.some(h=>h.tg!=null&&h.rank<=h.tg-3)},
+  {id:'under5',ic:'🦊',n:'예상을 박살',d:'구단주 목표보다 5계단 이상 높은 순위',pt:80,f:c=>c.H.some(h=>h.tg!=null&&h.rank<=h.tg-5)},
+  {id:'miracle',ic:'🌠',n:'기적의 우승',d:'구단주 목표가 8위 이하였던 해에 우승',pt:200,f:c=>c.H.some(h=>h.tg!=null&&h.tg>=8&&h.post==='우승')}]},
+ {k:'phoenix',n:'불사조',st:[
+  {id:'phoenix',ic:'🔥',n:'불사조',d:'9·10위를 한 다음 해에 가을야구',pt:50,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank>=9&&h.rank<=5&&okH(h))},
+  {id:'phoenix2',ic:'🐦‍🔥',n:'꼴찌에서 1위로',d:'10위를 한 다음 해에 정규시즌 1위',pt:120,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank===10&&h.rank===1&&okH(h))},
+  {id:'phoenix3',ic:'☄️',n:'꼴찌의 반란',d:'10위를 한 다음 해에 우승',pt:220,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank===10&&h.post==='우승')}]},
+ {k:'owner',n:'구단주의 오른팔',st:[
+  {id:'trust',ic:'🤝',n:'구단주의 신임',d:'구단주 신뢰 90 이상으로 시즌 마감',pt:30,f:c=>c.H.some(h=>h.owner>=90)},
+  {id:'trust3',ic:'🫱',n:'흔들림 없는 신뢰',d:'신뢰 90 이상으로 3시즌 마감',pt:80,f:c=>cntH(c,h=>h.owner>=90)>=3},
+  {id:'trust5',ic:'🧑‍⚖️',n:'구단의 기둥',d:'5시즌 연속 신뢰 85 이상',pt:150,f:c=>runH(c,h=>h.owner>=85)>=5}]},
+ {k:'fans',n:'팬심',st:[
+  {id:'fan',ic:'📣',n:'팬심 장악',d:'시즌 평균 팬 여론 80 이상',pt:30,f:c=>c.H.some(h=>h.fan>=80)},
+  {id:'fan3',ic:'🎉',n:'팬들의 영웅',d:'팬 여론 80 이상 시즌 3회',pt:70,f:c=>cntH(c,h=>h.fan>=80)>=3},
+  {id:'fan90',ic:'🥳',n:'야구 성지',d:'시즌 평균 팬 여론 90 이상',pt:130,f:c=>c.H.some(h=>h.fan>=90)}]},
+ {k:'award',n:'스타 군단',st:[
+  {id:'mvp',ic:'🌟',n:'MVP 배출',d:'우리 팀 선수가 리그 MVP 수상',pt:30,f:c=>c.H.some(h=>h.mvp)},
+  {id:'gg3',ic:'🧤',n:'황금장갑 풍년',d:'한 시즌 골든글러브 3명 이상',pt:60,f:c=>c.H.some(h=>(X(h).gg||0)>=3)},
+  {id:'mvp3',ic:'✨',n:'MVP 사관학교',d:'MVP 통산 3회 배출',pt:130,f:c=>cntH(c,h=>h.mvp)>=3},
+  {id:'gg5',ic:'🏵️',n:'골든글러브 독식',d:'한 시즌 골든글러브 5명 이상',pt:200,f:c=>c.H.some(h=>(X(h).gg||0)>=5)}]},
+ {k:'dev',n:'육성의 명가',st:[
+  {id:'roy',ic:'🌱',n:'신인왕 배출',d:'우리 팀 선수가 신인왕 수상',pt:25,f:c=>c.H.some(h=>X(h).rk)},
+  {id:'roy2',ic:'🌿',n:'화수분',d:'신인왕 통산 2회',pt:70,f:c=>c.H.filter(h=>X(h).rk).length>=2},
+  {id:'roy3',ic:'🌳',n:'유망주 공장',d:'신인왕 통산 3회',pt:140,f:c=>c.H.filter(h=>X(h).rk).length>=3}]},
+ {k:'trade',n:'트레이드 귀재',st:[
+  {id:'trade',ic:'🔄',n:'트레이드 귀재',d:'트레이드로 데려온 선수가 맹활약 3번',pt:30,f:c=>(c.cnt.tradeHit||0)>=3},
+  {id:'trade6',ic:'🔁',n:'협상의 달인',d:'트레이드 영입 선수 맹활약 6번',pt:70,f:c=>(c.cnt.tradeHit||0)>=6},
+  {id:'trade10',ic:'🧠',n:'트레이드의 신',d:'트레이드 영입 선수 맹활약 10번',pt:140,f:c=>(c.cnt.tradeHit||0)>=10}]},
+ {k:'team',n:'완성형 전력',st:[
+  {id:'ops1',ic:'💥',n:'핵타선',d:'시즌 팀 OPS 1위',pt:25,f:c=>c.H.some(h=>X(h).ops===1)},
+  {id:'era1',ic:'🧱',n:'철벽 마운드',d:'시즌 팀 ERA 1위',pt:25,f:c=>c.H.some(h=>X(h).era===1)},
+  {id:'both1',ic:'⚔️',n:'투타 완벽',d:'같은 시즌 팀 OPS·ERA 모두 1위',pt:90,f:c=>c.H.some(h=>X(h).ops===1&&X(h).era===1)},
+  {id:'rd200',ic:'🌋',n:'압살',d:'시즌 득실차 +200 이상',pt:170,f:c=>c.H.some(h=>(X(h).rd||0)>=200)}]},
+ {k:'biz',n:'경영의 귀재',st:[
+  {id:'cash50',ic:'💰',n:'흑자 구단',d:'시즌을 운영 자금 50억 이상으로 마감',pt:20,f:c=>c.H.some(h=>(X(h).cash||0)>=50)},
+  {id:'merch5',ic:'🛍️',n:'굿즈 대박',d:'한 시즌 굿즈 순이익 5억 이상',pt:50,f:c=>c.H.some(h=>(X(h).merch||0)>=5)},
+  {id:'cash150',ic:'🏦',n:'재벌 구단',d:'시즌을 운영 자금 150억 이상으로 마감',pt:110,f:c=>c.H.some(h=>(X(h).cash||0)>=150)}]},
+ {k:'gate',n:'흥행 보증수표',st:[
+  {id:'att15',ic:'🎟️',n:'관중 몰이',d:'시즌 평균 관중 15,000명 이상',pt:20,f:c=>c.H.some(h=>(X(h).att||0)>=15000)},
+  {id:'att18',ic:'🏟️',n:'인기 구단',d:'시즌 평균 관중 18,000명 이상',pt:50,f:c=>c.H.some(h=>(X(h).att||0)>=18000)},
+  {id:'att21',ic:'🎆',n:'매진 행렬',d:'시즌 평균 관중 21,000명 이상',pt:110,f:c=>c.H.some(h=>(X(h).att||0)>=21000)}]}
+];
+ACH_CH.forEach(ch=>ch.st.forEach((a,i)=>{a.ch=ch.k;a.lv=i+1;a.chn=ch.n;a.of=ch.st.length;}));
+const ACH=ACH_CH.flatMap(ch=>ch.st);
 const TIERS=[[0,'루키','#8a8f98'],[100,'브론즈','#b5712f'],[250,'실버','#9aa4ad'],[450,'골드','#d4a400'],[700,'플래티넘','#3fb5a3'],[1000,'다이아몬드','#4f8cff'],[1500,'레전드','#c2185b']];
 function tierOf(sc){let t=TIERS[0],nx=null;for(let i=0;i<TIERS.length;i++){if(sc>=TIERS[i][0]){t=TIERS[i];nx=TIERS[i+1]||null;}}return {n:t[1],c:t[2],min:t[0],next:nx?{n:nx[1],at:nx[0]}:null};}
 function achCtx(){const H=(S.history||[]).slice().reverse(),t=T(S.user);let w=0;for(const h of H)w+=recW(h);
   return {H,w,titles:(t.titles||[]).filter(y=>H.some(h=>h.y===y)).length,cnt:S.achCnt||{}};}
-function achList(){const c=achCtx();return ACH.filter(a=>{try{return a.f(c);}catch(e){return false;}});}
+function achList(){const c=achCtx(),seen=S.achSeen||[],out=[];
+  for(const ch of ACH_CH){let prev=true;for(const a of ch.st){let ok=false;try{ok=(prev&&a.f(c))||seen.includes(a.id);}catch(e){ok=seen.includes(a.id);}if(ok)out.push(a);prev=ok;}}
+  return out;}
+function achChains(){const got=new Set(achList().map(a=>a.id));return ACH_CH.map(ch=>{const n=ch.st.filter(a=>got.has(a.id)).length;return {ch,n,next:ch.st.find(a=>!got.has(a.id))||null,got};});}
+function achNextTxt(na){return na.map(a=>{const ch=ACH_CH.find(c=>c.k===a.ch),nx=ch&&ch.st[a.lv];return nx?`${a.n} → 다음 단계 「${nx.n}」 해금: ${nx.d}`:`${a.n} → 「${ch.n}」 최종 단계 완료!`;});}
 function achCheckNew(){const got=achList(),seen=S.achSeen||[];const na=got.filter(a=>!seen.includes(a.id));S.achSeen=got.map(a=>a.id);return na;}
 function gmScore(c){
   let sc=(c.titles||0)*100+Math.max(0,(c.w||0)-(c.l||0))*0.5;
@@ -2787,11 +2859,19 @@ async function boardPost(auto){
     if(!auto)toast('랭킹에 내 기록을 올렸어요.'+up);else news(`이번 시즌 기록이 랭킹에 올라갔습니다 (종합 ${nr}위 / ${arr.length}명).${up}`,up?'good':undefined);if(ui.tab==='rank')render();}
   catch(e){if(!auto)toast(e&&e.code==='not_granted'?'기록을 올릴 권한이 없어요. 새로고침 후 다시 시도해 주세요.':'랭킹 등록에 실패했어요. 잠시 후 다시 시도해 주세요.');}
 }
+function achCardHtml(allB){const myAch=achList().map(a=>a.id);
+  return `<div class="card"><div class="card-h"><h2>내 업적 · 도전 단계</h2><span class="muted small">${myAch.length}/${ACH.length} 달성 · ${achList().reduce((a,x)=>a+x.pt,0)}점 · 한 단계를 깨면 더 어려운 다음 단계가 열려요</span></div>
+    <div class="ach-grid">${achChains().map(({ch,n,next,got})=>{const done=!next,rate=next&&allB.length>1?Math.round(allB.filter(x=>(x.ach||[]).includes(next.id)).length/allB.length*100):null;
+      return `<div class="ach ach-ch ${n?'got':''} ${done?'done':''}"><span class="ach-ic">${done?ch.st[ch.st.length-1].ic:next?(n?ch.st[n-1].ic:'🔒'):''}</span><span style="flex:1;min-width:0"><b>${esc(ch.n)}</b> <span class="muted small">${n}/${ch.st.length}단계</span>
+       <span class="ach-steps">${ch.st.map((a,i)=>`<i class="${got.has(a.id)?'on':i===n?'nx':''}" title="${got.has(a.id)||i===n?esc(a.n):'???'}"></i>`).join('')}</span>
+       ${done?`<br><span class="small txt-good">최종 단계 완료! ${ch.st.map(a=>a.ic).join('')}</span>`:`<br><span class="small">${n?'다음: ':'1단계: '}<b>${esc(next.n)}</b> <span class="muted">+${next.pt}</span></span><br><span class="small muted">${esc(next.d)}${rate!=null?` · 달성률 ${rate}%`:''}</span>${n+1<ch.st.length?`<br><span class="small muted">그다음 단계 ${ch.st.length-n-1}개는 잠겨 있어요</span>`:''}`}
+       ${n?`<br><span class="small muted">달성: ${ch.st.filter(a=>got.has(a.id)).map(a=>`${a.ic} ${esc(a.n)}`).join(' · ')}</span>`:''}</span></div>`;}).join('')}</div></div>`;
+}
 function renderRank(){
   const me=cloud.uid,b=(cloud.board||[]).filter(x=>x&&x.gm);
   const shareCard=`<div class="card"><div class="card-h"><h2>내 성적 공유하기</h2><span class="muted small">카카오톡이나 커뮤니티에 붙여넣으세요</span></div>
     <pre class="share-pre">${esc(shareText())}</pre><div class="row" style="margin-top:8px"><button class="btn primary" data-act="shareCard">복사하기</button></div></div>`;
-  if(!cloud.db)return `<div class="stack">${shareCard}<div class="card"><div class="card-h"><h2>랭킹</h2></div><p class="muted" style="margin:0">${cloud.status==='checking'?'연결을 확인하는 중이에요…':'지금은 온라인 랭킹에 연결할 수 없어요. 잠시 후 다시 열어 주세요.'}</p></div></div>`;
+  if(!cloud.db)return `<div class="stack">${shareCard}${achCardHtml([])}<div class="card"><div class="card-h"><h2>랭킹</h2></div><p class="muted" style="margin:0">${cloud.status==='checking'?'연결을 확인하는 중이에요…':'지금은 온라인 랭킹에 연결할 수 없어요. 잠시 후 다시 열어 주세요.'}</p></div></div>`;
   const mine=b.find(x=>x.id===me);
   const list=(title,arr,val,fmt,note)=>`<div class="card"><div class="card-h"><h2>${title}</h2>${note?`<span class="muted small">${note}</span>`:''}</div>${arr.length?`<ol class="rank-list">${arr.slice(0,10).map((x,i)=>`<li class="${x.id===me?'me':''}"><span class="rk">${i+1}</span><span class="tchip" style="--tc:${esc(x.color||'#555')};--tx:${inkFor(x.color||'#555')}">${esc(x.short||'')}</span><span class="nm"><b>${esc(x.gm)}</b> <span class="muted small">${esc(x.team||'')}${x.fired?' · 해임':''}</span></span><span class="num">${fmt(val(x),x)}</span></li>`).join('')}</ol>`:'<p class="muted small" style="margin:0">아직 기록이 없어요.</p>'}</div>`;
   const by=(f,asc)=>b.filter(x=>f(x)!=null).slice().sort((a,c)=>asc?f(a)-f(c):f(c)-f(a)||(c.updated||0)-(a.updated||0));
@@ -2803,8 +2883,7 @@ function renderRank(){
     ${myI>0?`<p class="small" style="margin:8px 0 0">내 순위 <b>${myI+1}위</b> · 바로 위 <b>${esc(ov[myI-1].gm)}</b> 단장까지 <b>${boardScore(ov[myI-1])-boardScore(ov[myI])}점</b></p>`:myI===0&&ov.length>1?'<p class="small" style="margin:8px 0 0">👑 지금 종합 1위예요! 다른 단장들이 쫓아오고 있어요.</p>':''}</div>`;
   const wall=`<div class="card hof-wall"><div class="card-h"><h2>🏛️ 명예의 전당 헌액</h2><span class="muted small">우승 3회 이상, 또는 5시즌 이상 재임하고 단장 점수 900점 이상</span></div>
     ${ind.length?`<div class="hof-grid">${ind.map(x=>`<div class="hof-plaque${x.id===me?' me':''}"><div class="hof-ic">🏛️</div><b>${esc(x.gm)}</b><span class="small">${esc(x.team||'')}</span><span class="small muted">${x.seasons}시즌 · 우승 ${x.titles}회 · ${boardScore(x)}점</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">아직 헌액된 단장이 없어요. 첫 번째 주인공이 되어 보세요.</p>'}</div>`;
-  const achCard=`<div class="card"><div class="card-h"><h2>내 업적</h2><span class="muted small">${myAch.length}/${ACH.length} 달성 · ${achList().reduce((a,x)=>a+x.pt,0)}점</span></div>
-    <div class="ach-grid">${ACH.map(a=>{const got=myAch.includes(a.id),rate=allB.length?Math.round(allB.filter(x=>(x.ach||[]).includes(a.id)).length/allB.length*100):0;return `<div class="ach ${got?'got':''}"><span class="ach-ic">${got?a.ic:'🔒'}</span><span><b>${esc(a.n)}</b> <span class="muted small">+${a.pt}</span><br><span class="small muted">${esc(a.d)}${allB.length>1?` · 달성률 ${rate}%`:''}</span></span></div>`;}).join('')}</div></div>`;
+  const achCard=achCardHtml(allB);
   return `<div class="stack">
    <div class="card"><div class="card-h"><h2>명예의 전당</h2><span class="muted small">이 게임을 함께 하는 단장 ${b.length}명</span></div>
     <div class="row" style="margin-bottom:10px;gap:10px"><span>내 단장 점수 <b class="big-num">${mc.score}</b></span>${tierBadge(mc.score)}${mc.inducted?'<span class="tag f">명예의 전당 헌액</span>':''}${(()=>{const t=tierOf(mc.score);return t.next?`<span class="muted small">${t.next.n}까지 ${t.next.at-mc.score}점</span>`:'';})()}</div>
@@ -3371,7 +3450,7 @@ function homeOff(){
          <div><div class="eyebrow">시상</div><dl class="kv" style="margin-top:6px">${rv.awards.map(([k,v])=>`<dt>${k}</dt><dd style="font-family:var(--f-body)">${esc(v)}</dd>`).join('')}</dl></div>
          <div><div class="eyebrow">포스트시즌</div><ul class="news">${rv.results.map(r=>`<li><span class="t">${r.name}: ${T(r.w).short} ${r.wins[0]}-${r.wins[1]} ${T(r.l).short}</span></li>`).join('')}</ul></div>
        </div>
-       ${rv.newAch&&rv.newAch.length?`<div class="note" style="margin-top:12px"><b>새 업적 달성!</b> ${rv.newAch.map(a=>`${a.ic} ${esc(a.n)} <span class="muted small">+${a.pt}</span>`).join(' · ')}</div>`:''}
+       ${rv.newAch&&rv.newAch.length?`<div class="note" style="margin-top:12px"><b>새 업적 달성!</b> ${rv.newAch.map(a=>`${a.ic} ${esc(a.n)} <span class="muted small">+${a.pt}</span>`).join(' · ')}<div class="small muted" style="margin-top:4px">${achNextTxt(rv.newAch).map(esc).join('<br>')}</div></div>`:''}
        <div class="note" style="margin-top:10px">단장 점수 <b>${careerSummary().score}점</b> ${tierBadge(careerSummary().score)}</div>
        <div class="row" style="margin-top:12px"><button class="btn sm" data-act="shareCard">내 성적 공유하기</button><button class="btn sm" data-act="tab" data-arg="rank">랭킹 보기</button><button class="btn sm" data-act="cerReplay">🏆 시상식 다시 보기</button><span class="muted small">${cloud.db?'시즌 기록이 랭킹에 자동으로 올라갑니다.':''}</span></div>
        ${rv.earn?`<p class="small muted" style="margin:10px 0 0">이번 시즌 단장 수입 ${won(rv.earn)} (연봉${rv.earn>S.gmc.sal?' + 보너스':''}) · 누적 ${won(S.gmEarn||0)}</p>`:''}

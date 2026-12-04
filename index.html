@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796377197"></script>
-<script src="firebase-adapter.js?v=1796377197"></script>
-<script src="analytics.js?v=1796377197"></script>
+<script src="config.js?v=1796377511"></script>
+<script src="firebase-adapter.js?v=1796377511"></script>
+<script src="analytics.js?v=1796377511"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -493,6 +493,8 @@ function newPlayer(pos,q,o={}){
   resetStats(p);
   return p;
 }
+function legendCand(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=7&&p.age<=37&&(ovr(p)>=58||(p.awards||[]).length>=2);}
+function legendTag(p){return legendCand(p)?'<span class="tag f" title="원클럽에서 오래 뛴 상징적인 선수. 놓치면 팬과 구단주가 크게 실망합니다.">🏛️ 영구결번 후보</span>':'';}
 function isFranchise(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=6&&ovr(p)>=63;}
 function fanEv(text,tone){(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='season'?S.day:999,text,tone});if(S.fanEv.length>12)S.fanEv.length=12;}
 const FAN_MOODS=[[80,'열광','#16a34a'],[65,'만족','#22a06b'],[45,'보통','#a17d00'],[30,'불만','#e0701f'],[0,'분노','#c62828']];
@@ -1051,7 +1053,7 @@ function userGameEffects(res,post){
     let att=(6000+S.fans*120+(pct-.5)*14000+Math.min(3,fsN)*600)*[1.15,1,0.82][S.ticket]*(0.9+rand()*0.2);
     if(S.champBoostYear===S.year)att*=1.1;
     att=post?24000:Math.round(clamp(att,2500,24000));
-    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1);
+    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.78;
     S.cash+=rev;S.fin.ticket+=rev;
     if(!post){S.fin.att+=att;S.fin.homeG++;S.fans=clamp(S.fans+[0.15,0,-0.2][S.ticket],0,100);}
   }
@@ -1109,7 +1111,7 @@ function simDay(){
   if(S.day>=DEADLINE-1)S.offers=[];
   else if(S.day>3&&rand()<0.05&&tryOffer())S._offer=true;
   const pay=cashPay(T(S.user))/144;
-  S.cash-=pay+0.3;S.fin.pay+=pay;S.fin.ops+=0.3;
+  S.cash-=pay+0.36;S.fin.pay+=pay;S.fin.ops+=0.36;
   if(S.day===45||S.day===100){try{parentEvent();}catch(e){}}
   try{evalTrades();}catch(e){}
   S.fanAcc=S.fanAcc||{y:S.year,sum:0,n:0};if(S.fanAcc.y!==S.year)S.fanAcc={y:S.year,sum:0,n:0};S.fanAcc.sum+=S.fans;S.fanAcc.n++;
@@ -1176,7 +1178,7 @@ function onChampion(w,l,se){
   (ct.titles=ct.titles||[]).push(S.year);(S.champs=S.champs||[]).unshift({y:S.year,t:w,opp:l,integ});
   news(`${tname(ct)}, ${S.year} 한국시리즈 우승!${integ?' 정규시즌 1위에 이은 통합 우승입니다.':''}`,w===S.user?'good':'');
   if(w!==S.user)return;
-  const prize=20;S.cash+=prize;if(S.fin)S.fin.prize=(S.fin.prize||0)+prize;
+  const prize=12;S.cash+=prize;if(S.fin)S.fin.prize=(S.fin.prize||0)+prize;
   S.fans=clamp(S.fans+15,0,100);S.champBoostYear=S.year+1;
   const ks=po.ks||{},mvpId=Object.keys(ks).filter(id=>P(+id)).sort((a,b)=>ks[b].sc-ks[a].sc)[0];
   const mine=se.hi===w?se.wins[0]:se.wins[1],theirs=se.hi===w?se.wins[1]:se.wins[0];
@@ -1341,24 +1343,26 @@ function enterReview(){
   if(tax>0){S.cash-=tax;S.fin.tax+=tax;}
   let optPaid=0;for(const p of ut.roster.map(P))if(p.k&&p.k.opt>0&&optEarned(p))optPaid+=p.k.opt;
   if(optPaid){optPaid=sr(optPaid);S.cash-=optPaid;S.fin.opt=(S.fin.opt||0)+optPaid;news(`옵션 조건을 채운 선수들에게 옵션 ${won(optPaid)}을 지급했습니다.`);}
-  let delta=(S.target-ur)*5,lines=[];
+  let delta=(S.target-ur)*(S.target>=ur?3:7),lines=[];
   lines.push(`목표 ${S.target}위 · 결과 ${ur}위 → ${delta>=0?'+':''}${delta}`);
+  {const yr=gmYear(),dc=yr>=4?-8:yr>=2?-5:-2;delta+=dc;lines.push(`해가 갈수록 높아지는 구단주 기대치 ${dc}`);}
   if(ur<=5){delta+=3;lines.push('가을야구 진출 +3');}
   if(ur>=9){delta-=4;lines.push('최하위권 추락 -4');}
   const sw=po.results.filter(r=>r.w===S.user).length;if(sw){delta+=sw*4;lines.push(`포스트시즌 시리즈 ${sw}승 +${sw*4}`);}
   if(po.champion===S.user){delta+=12;lines.push('우승 +12');}
   {const fa=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans,fd=fa<30?-6:fa<40?-3:fa>=75?4:fa>=62?2:0;if(fd){delta+=fd;lines.push(`시즌 평균 팬 여론 '${fanMood(fa)[1]}' (${Math.round(fa)}) ${fd>0?'+':''}${fd}`);}}
-  if(S.cash<0){delta-=10;lines.push('운영 자금 적자 -10');}else if(S.cash>60){delta+=3;lines.push('흑자 운영 +3');}
+  if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}else if(S.cash>60){delta+=2;lines.push('흑자 운영 +2');}
+  if(delta>18){lines.push(`한 시즌 신뢰 상승 한도 +18 (원래 +${delta})`);delta=18;}
   if(tax>0){delta-=3;lines.push(`샐러리캡 ${S.capViol}회 연속 초과: 제재금 ${won(tax)} (초과분의 ${rate*100}%)${S.pickPenalty?', 다음 드래프트 1라운드 9단계 하락':''} -3`);}
   S.owner=clamp(S.owner+delta,0,100);
   const fa_=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
-  let fired=S.owner<20,fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
-  if(!fired&&S.owner<35&&fa_<30){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
-  if(!fired&&(S.strikes||0)>=2&&S.owner<30){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  let fired=S.owner<(gmYear()===1?20:30),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
+  if(!fired&&S.owner<45&&fa_<35){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
+  if(!fired&&(S.strikes||0)>=2&&S.owner<42){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
   const g=S.gmc;let gmEnd=null,earn=0;
   if(g){earn=g.sal+(ur<=5||po.seeds.includes(S.user)?0.5:0)+(po.champion===S.user?g.winBonus:0);S.gmEarn=(S.gmEarn||0)+earn;
-    if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=50;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
+    if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=58;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
   S.review={gmEnd,earn,year:S.year,rank:ur,champ:po.champion,results:po.results,awards:computeAwards(),delta,lines,owner:S.owner,fired,fireWhy,record:`${ut.w}승 ${ut.l}패 ${ut.d}무`,fin:{...S.fin},cash:S.cash};
   S.history.unshift({y:S.year,rank:ur,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
   try{const gg=computeGG(),rk=computeRookie(),aw=S.review.awards,mv=Object.values(S.players).find(p=>p.team!=null&&aw[0]&&aw[0][1]===`${p.name} (${T(p.team).short})`);
@@ -1509,6 +1513,8 @@ function doOffseason(){
       else if(m.yrs<=0)m.yrs=ri(1,3);}
     S.mgrPool=S.mgrPool.filter(m=>m.age<70).slice(-6);while(S.mgrPool.length<6)S.mgrPool.push(mkMgr());}
   try{S.devReport=buildDevReport(devBefore);}catch(e){console.warn(e);}
+  {const lg=S.fa.map(P).filter(p=>p&&p.prev===S.user&&p.faGrade&&legendCand(p));S.legendAsk=lg.map(p=>p.id);
+    if(lg.length)news(`🏛️ 구단주: "${lg.map(p=>p.name).join(', ')}은(는) 우리 구단의 상징입니다. 영구결번 후보이니 FA로 놓치면 안 됩니다. 꼭 잡아주세요."`,'bad');}
   S.lastExpired=expired;S.lastAbroad=abroad;S.salLog=salLog;S.compLog=[];S.faExt={};
   if(retired.length)news(`은퇴: ${retired.join(', ')}`);
   if(expired.length)news(`FA를 신청한 우리 선수: ${expired.join(', ')}`);
@@ -1664,6 +1670,9 @@ function fieldReqHtml(){
 }
 function signPlayer(p,t,sal,yrs,br,optR){
   try{reqOnSign(p,t);}catch(e){}
+  if(p.prev===S.user&&p.faGrade&&legendCand(p)&&S.phase==='off'){
+    if(t.id===S.user){S.fans=clamp(S.fans+3,0,100);S.owner=clamp(S.owner+3,0,100);news(`🏛️ 영구결번 후보 ${p.name}을(를) 잡았습니다! 팬과 구단주가 안도했습니다 (팬 +3, 구단주 신뢰 +3).`,'good');fanEv(`${p.name} 잔류 확정! 이 팀에서 은퇴하자`,'good');}
+    else{S.fans=clamp(S.fans-10,0,100);S.owner=clamp(S.owner-8,0,100);news(`🏛️ 영구결번 후보 ${p.name}이(가) ${T(t.id).short}로 떠났습니다. 팬들이 분노하고 구단주가 강하게 질책했습니다 (팬 -10, 구단주 신뢰 -8).`,'bad');fanEv(`${p.name}을 놓치다니… 프런트 정신 차려라`,'bad');}}
   if(t.id===S.user&&ovr(p)>=63&&p.prev!==S.user){fanEv(`${p.name} 영입 대박! 올해 기대된다`,'good');S.fans=clamp(S.fans+(ovr(p)>=70?6:4),0,100);}
   S.fa=S.fa.filter(x=>x!==p.id);
   if(S.phase==='off'){(S.faLog=S.faLog||[]).push({t:t.id,id:p.id,sal,yrs,br,from:p.prev??null});}
@@ -1759,7 +1768,7 @@ function aiBids(){
       if(rand()>(keep?0.9:isF(p)?0.5:clamp(0.38+(ovr(p)-55)*0.05,0.25,0.9)))continue;
       const sal=sr(Math.min(askSalary(p)*(1+rand()*0.22),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
-      if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal>CAP*1.02)continue;
+      if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal>Math.min(CAP*1.02,aiBudget(t)))continue;
       (p.bids=p.bids||[]).push({t:t.id,sal,yrs:Math.min(5,wantYears(p)+(faPref(p)==='total'&&rand()<0.4?1:0)),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
       committed+=sal;if(isF(p))slotsF--;else slotsD--;pend.push(p);
     }
@@ -1772,7 +1781,7 @@ function aiRaise(){
     for(const x of rb){
       if(x.b.t===S.user)continue;
       const t=T(x.b.t),dom=!p.foreign&&!p.asia;
-      const ok=ns=>!(dom&&capPayroll(t)+ns>CAP*1.05)&&!foreignRule(t,p,ns)&&!bidRule(t,p,ns);
+      const ok=ns=>!(dom&&capPayroll(t)+ns>Math.min(CAP*1.05,aiBudget(t)+3))&&!foreignRule(t,p,ns)&&!bidRule(t,p,ns);
       if(x===top){
         if(rb.length>1&&rand()<0.25){const ns=sr(Math.min(cap,x.b.sal*(1.01+rand()*0.04)));if(ns>x.b.sal&&ok(ns))x.b.sal=ns;}
         continue;
@@ -1937,7 +1946,7 @@ function closeFA(){
     });
     if(!fits.length)continue;
     const t=fits.sort((a,b)=>payroll(a)-payroll(b)+(rand()-.5)*20)[0];
-    if(!p.foreign&&!p.asia&&capPayroll(t)+askSalary(p)>CAP*1.03)continue;
+    if(!p.foreign&&!p.asia&&capPayroll(t)+askSalary(p)>Math.min(CAP*1.03,aiBudget(t)))continue;
     signPlayer(p,t,askSalary(p),wantYears(p));
     if(ovr(p)>=62)news(`FA ${p.name}, ${tname(t)}와 계약`);
   }
@@ -2000,7 +2009,11 @@ const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 
   {n:'실적 부진',ic:'📉',bc:-12,d:'모기업 실적이 좋지 않아 지원금이 줄었습니다. 씀씀이를 조심하세요.'},
   {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
   {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
-const BC_BASE=56;
+const BC_BASE=46;
+function aiBudget(t){if(t.budget==null){t.plv=t.plv??2;t.budget=78+PARENT[t.plv].bc;}return t.budget;}
+function aiParentShift(){for(const t of S.teams){if(t.id===S.user)continue;const r=rand();t.plv=t.plv??2;
+  if(t.plv===0)t.plv=r<0.45?1:0;else if(t.plv===3)t.plv=r<0.35?2:3;else t.plv=clamp(t.plv+(r<0.24?-1:r>0.8?1:0),0,3);
+  t.budget=Math.round(78+PARENT[t.plv].bc+(rand()*8-4));}}
 function par(){if(!S.parent)S.parent={lv:2};return S.parent;}
 function parentShift(){
   const pp=par(),old=pp.lv,r=rand();
@@ -2074,25 +2087,30 @@ function startSeason(first){
   for(const p of pool.slice(40)){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   const srk=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
-  {let tg=Math.max(2,srk.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}S.target=clamp(tg,1,9);}
+  {let tg=Math.max(2,srk.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}
+    const lr=!first&&S.history&&S.history[0]&&S.history[0].rank,easy=g&&g.mod>0&&(S.year-g.start)<(g.modYears||0);
+    if(lr&&!easy&&lr+1<tg){tg=lr+1;news(`지난 시즌 ${lr}위를 했으니 구단주의 기대치도 올라갔습니다. 올해 목표는 ${tg}위 이내입니다.`,'bad');}
+    S.target=clamp(tg,1,9);}
   if(!first)for(const t of S.teams){if(t.id===S.user)continue;let n=0;
     while(capPayroll(t)>CAP&&n<3){const inLu=new Set(t.lineup.map(e=>e.id));
       const c=t.roster.map(P).filter(p=>!p.foreign&&!p.asia&&!isFranchise(p)&&!inLu.has(p.id)&&p.id!==t.cl&&p.sal>=1.5).sort((a,b)=>(ovr(a)-a.sal*0.8)-(ovr(b)-b.sal*0.8))[0];
       if(!c)break;c.tyrs=0;c.home=false;c.ct=null;c.faGrade=null;toFA(c);n++;
       news(`[타 구단] ${t.short}, 샐러리캡을 맞추려고 ${c.name}(연봉 ${won(c.sal)}) 방출`);}
     autoLineup(t);}
+  if(!first)aiParentShift();
   const bc=first?BC_BASE:parentShift();S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
+  S.lastStrike=-99;
   S.phase='season';
   news(`${S.year} 시즌 개막! 구단주 목표는 정규시즌 ${S.target}위 이내입니다.`,'good');
 }
 function buildLeague(){
   const prev=S;
   S={v:1,v2:true,year:2027,user:null,gm:'',phase:'pre',offStage:null,day:0,schedule:[],teams:[],players:{},nextId:1,fa:[],news:[],lastBox:null,post:null,draft:null,review:null,
-     owner:50,target:5,ticket:1,fans:50,cash:30,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
+     owner:50,target:5,ticket:1,fans:50,cash:25,cashCut2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
   for(let i=0;i<10;i++)S.teams.push(genTeam(i));
   for(const t of S.teams){const cp=capPayroll(t),tg=CAP*(0.72+rand()*0.2);if(cp>tg)for(const id of t.roster){const p=P(id);if(!p.foreign&&!p.asia){p.sal=Math.max(0.3,sr(p.sal*tg/cp));refreshK(p);}}}
   for(let k=0;k<16;k++){const p=newPlayer(pick(['SP','RP','RP','1B','3B','LF','RF','C','2B']),norm(49,4),{age:ri(27,35)});S.players[p.id]=p;S.fa.push(p.id);}
@@ -2688,6 +2706,10 @@ function secItems(){
   if(cp>CAP)add('urgent',`샐러리캡을 ${won(cp-CAP)} 넘었어요. 시즌이 끝날 때도 넘으면 제재금을 내요.`,'tab','office','재정 보기');
   else if(cp>CAP*0.95)add('info',`샐러리캡까지 ${won(CAP-cp)} 남았어요.`,'tab','office','재정 보기');
   if(S.cash<0)add('urgent',`운영 자금이 ${won(S.cash)}로 적자예요.`,'tab','office','재정 보기');
+  if(S.teams){
+    if(S.phase==='off')S.fa.map(P).filter(p=>p&&p.prev===S.user&&p.faGrade&&legendCand(p)).forEach(p=>add('urgent',`영구결번 후보 ${p.name} 선수가 FA로 나왔어요. 꼭 잡아야 해요! 다른 팀에 뺏기면 팬 -10, 구단주 신뢰 -8이에요.`,'player',p.id,'협상하기'));
+    if(S.phase==='season')T(S.user).roster.map(P).filter(p=>legendCand(p)&&((p.ct==='fa'&&!p.ext&&p.yrs<=1&&S.year-(p.faYear||0)>=3)||(p.ct==='res'&&!p.faYear&&(p.svc||0)>=(p.hs?8:7)-1))).forEach(p=>add('todo',`영구결번 후보 ${p.name} 선수가 올겨울 FA가 될 수 있어요. 다년계약이나 FA 재계약을 준비해 두세요.`,'player',p.id,'선수 보기'));
+  }
   if(S.teams&&par().lv<=1)add(par().lv===0?'urgent':'todo',`모기업이 '${PARENT[par().lv].n}' 상태예요. 지원금이 줄었으니 연봉 지출을 조심하세요.`,'tab','office','모기업 사정');
   if(S.owner<30)add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. 15 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
   const o={urgent:0,todo:1,info:2};return it.sort((a,b)=>o[a.lv]-o[b.lv]);
@@ -2845,30 +2867,31 @@ function newsHtml(){return `<ul class="news">${S.news.slice(0,10).map(n=>`<li cl
 /* ---------- 경질 위기 ---------- */
 function hotSeat(){
   const ut=T(S.user),rs=[];let sc=0;
-  if(S.owner<45){const v=(45-S.owner)*1.1;sc+=v;rs.push(`구단주 신뢰 ${Math.round(S.owner)}`);}
-  if(S.fans<40){const v=(40-S.fans)*0.7;sc+=v;rs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
-  if(S.phase==='season'&&S.day>=20){const gap=standings().indexOf(ut)+1-S.target;if(gap>0){sc+=gap*4;rs.push(`목표보다 ${gap}계단 아래`);}}
-  if(S.cash<0){sc+=8;rs.push('운영 자금 적자');}
+  if(S.owner<55){const v=(55-S.owner)*1.2;sc+=v;rs.push(`구단주 신뢰 ${Math.round(S.owner)}`);}
+  if(S.fans<45){const v=(45-S.fans)*0.8;sc+=v;rs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
+  if(S.phase==='season'&&S.day>=20){const gap=standings().indexOf(ut)+1-S.target;if(gap>0){sc+=gap*5;rs.push(`목표보다 ${gap}계단 아래`);}}
+  if(S.cash<0){sc+=12;rs.push('운영 자금 적자');}
+  if(capPayroll(ut)>CAP){sc+=6;rs.push('샐러리캡 초과');}
   const bad=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='out')===(x.flag==='hot'))).length;
-  if(bad>=2){sc+=bad*2;rs.push(`실패한 트레이드 ${bad}건`);}
-  sc+=(S.strikes||0)*6;
-  const lv=sc<12?0:sc<26?1:sc<42?2:3;
+  if(bad>=1){sc+=bad*4;rs.push(`실패한 트레이드 ${bad}건`);}
+  sc+=(S.strikes||0)*5;
+  const lv=sc<10?0:sc<22?1:sc<36?2:3;
   return {sc:Math.round(sc),lv,rs,name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
 }
 function hotSeatCheck(){
   if(S.phase!=='season'||S.firedMid||S.day<20)return;
   const ut=T(S.user),gap=standings().indexOf(ut)+1-S.target;
-  const pd=gap>=5?-3:gap>=3?-2:gap>=2?-1:gap<=-3?1.5:gap<=-1?0.5:0;
+  const pd=gap>=5?-3:gap>=3?-2:gap>=2?-1.2:gap>=1?-0.5:gap<=-3?1:gap<=-1?0.3:0;
   if(pd){S.owner=clamp(S.owner+pd,0,100);if(pd<=-2)news(`구단주가 성적 부진에 불만을 드러냈습니다. 목표 ${S.target}위인데 현재 ${S.target+gap}위입니다 (구단주 신뢰 ${pd}).`,'bad');}
   const h=hotSeat();S.strikes=S.strikes||0;
-  if(h.lv>=2){
-    S.strikes++;
+  if(h.lv>=2&&S.day-(S.lastStrike??-99)>=30){
+    S.strikes++;S.lastStrike=S.day;
     if(S.strikes===1)news(`구단주가 단장에게 공식 경고를 보냈습니다: "${h.rs.slice(0,2).join(', ')}. 이대로면 곤란합니다."`,'bad');
     else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
-    else if(S.day>=40&&(h.lv===3||S.owner<12)&&!(gmYear()===1&&S.owner>=15))return fireMid(h);
+    else if(S.day>=40&&((h.lv===3&&S.owner<35)||S.owner<18)&&!(gmYear()===1&&S.owner>=22))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
   }else if(h.lv===0&&S.strikes>0){S.strikes--;news('성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.','good');}
-  if(S.owner<6&&S.fans<25&&S.day>=30)return fireMid(h);
+  if(S.owner<12&&S.fans<30&&S.day>=30)return fireMid(h);
 }
 function fireMid(h){
   const ut=T(S.user),rank=standings().indexOf(ut)+1;
@@ -3544,11 +3567,11 @@ function renderMgr(){
 function capLeagueHtml(){
   const rows=[...S.teams].map(t=>({t,cp:capPayroll(t)})).sort((a,b)=>b.cp-a.cp);
   return `<div class="card span2"><div class="card-h"><h2>구단별 샐러리캡 현황</h2><span class="muted small">상한 ${CAP}억 · 10개 구단 모두 같은 규정 적용</span></div>
-   <div class="tw"><table class="tbl"><thead><tr><th class="l">구단</th><th class="l" style="min-width:160px">캡 대상 연봉</th><th>합계</th><th>여유 / 초과</th><th class="l">최근 제재</th></tr></thead><tbody>
+   <div class="tw"><table class="tbl"><thead><tr><th class="l">구단</th><th class="l" style="min-width:160px">캡 대상 연봉</th><th>합계</th><th>여유 / 초과</th><th class="l">모기업 · 예산</th><th class="l">최근 제재</th></tr></thead><tbody>
    ${rows.map(({t,cp})=>{const me=t.id===S.user,cv=me?(S.capViol||0):(t.capViol||0),tx=me?((S.fin&&S.fin.tax)||0):(t.capTax||0);
-     return `<tr class="${me?'me':''}"><td class="l name">${chip(t)} ${esc(t.name)}</td><td class="l"><div class="meter ${cp>CAP?'bad':cp>CAP*.9?'warn':''}" style="margin:0"><i style="width:${clamp(cp/CAP*100,0,100)}%"></i></div></td><td>${won(cp)}</td><td class="${cp>CAP?'txt-bad':''}">${cp>CAP?'초과 '+won(cp-CAP):'여유 '+won(CAP-cp)}</td><td class="l small">${cv?`${cv}회 연속 초과${tx?' · 제재금 '+won(tx):''}`:'<span class="muted">없음</span>'}</td></tr>`;}).join('')}
+     return `<tr class="${me?'me':''}"><td class="l name">${chip(t)} ${esc(t.name)}</td><td class="l"><div class="meter ${cp>CAP?'bad':cp>CAP*.9?'warn':''}" style="margin:0"><i style="width:${clamp(cp/CAP*100,0,100)}%"></i></div></td><td>${won(cp)}</td><td class="${cp>CAP?'txt-bad':''}">${cp>CAP?'초과 '+won(cp-CAP):'여유 '+won(CAP-cp)}</td><td class="l small">${me?`${PARENT[par().lv].ic} ${PARENT[par().lv].n} · 운영자금 ${won(S.cash)}`:`${PARENT[t.plv??2].ic} ${PARENT[t.plv??2].n} · 연봉 예산 ${won(aiBudget(t))}`}</td><td class="l small">${cv?`${cv}회 연속 초과${tx?' · 제재금 '+won(tx):''}`:'<span class="muted">없음</span>'}</td></tr>`;}).join('')}
    </tbody></table></div>
-   <p class="muted small" style="margin:8px 0 0">AI 구단도 FA 입찰 때 샐러리캡을 넘지 않도록 하고, 시즌이 끝났을 때 넘으면 같은 제재금과 드래프트 불이익을 받습니다. 캡을 넘은 AI 구단은 개막 전에 고액 연봉 선수를 정리합니다.</p></div>`;
+   <p class="muted small" style="margin:8px 0 0">AI 구단도 모기업 사정에 따라 매년 연봉 예산이 정해지고, 예산과 샐러리캡 중 낮은 금액을 넘겨서 FA 입찰을 하지 않습니다. 또 시즌이 끝났을 때 넘으면 같은 제재금과 드래프트 불이익을 받습니다. 캡을 넘은 AI 구단은 개막 전에 고액 연봉 선수를 정리합니다.</p></div>`;
 }
 function renderOffice(){
   const ut=T(S.user),f=S.fin||{ticket:0,bc:0,pay:0,ops:0,tax:0,release:0,att:0,homeG:0},pr=capPayroll(ut);
@@ -3656,6 +3679,7 @@ function renderModal(){
       <div class="muted small">${hb(p)} · ${p.age}세 · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
       <span class="btn-group" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm ${(ui.cmp||[]).includes(p.id)?'primary':''}" data-act="cmpAdd" data-arg="${p.id}">${(ui.cmp||[]).includes(p.id)?'비교 목록에서 빼기':'비교하기'}</button><button class="btn sm ${p.fav?'primary':''}" data-act="fav" data-arg="${p.id}" aria-pressed="${!!p.fav}">${p.fav?'★ 관심 선수':'☆ 관심 선수'}</button><button class="btn sm" data-act="closeModal" aria-label="닫기">닫기</button></span></div>
     ${awardBadges(p)}
+    ${legendCand(p)?`<div style="margin:-2px 0 8px">${legendTag(p)}</div>`:''}
     ${isNewImport(p)?`<div class="note" style="margin:0 0 8px"><b>🔭 ${esc(scout().name)} 스카우트:</b> ${esc(scoutView(p).full)}</div>`:''}
     ${p.bigInj&&p.inj?`<div class="warn-box" style="margin:0 0 8px">🚑 ${esc(p.bigInj.n)} — 복귀까지 약 ${p.inj}경기</div>`:''}
     ${(roleMap()[p.id]||[]).length?`<div style="margin:-4px 0 8px">${roleTagsHtml(p,5)}</div>`:''}
@@ -3927,6 +3951,7 @@ function boot(data){
   if(S){if(S.faDay==null)S.faDay=0;if(!S.faLog)S.faLog=[];if(S.phase==='off'&&S.offStage==='fa'){try{sanitizeBids();}catch(e){}}
     if(!S.v2){for(const p of Object.values(S.players)){if(p.ct==null){p.ct=p.foreign||p.asia?'for':'res';p.svc=p.svc??clamp(p.age-22,0,12);p.hs=p.hs??true;p.svcDays=0;}}
       S.teams.forEach(t=>{autoActive(t,false);fixTeam(t);});S.v2=true;}}
+  if(S&&S.teams&&!S.cashCut2){S.cashCut2=true;if(S.cash>25){const c=sr((S.cash-25)*0.4);S.cash-=c;news(`💸 모기업 감사 결과 야구단 예산이 조정됐습니다. 운영 자금 ${won(c)} 회수. 리그 전체 구단의 예산이 함께 줄었습니다.`,'bad');}for(const t of S.teams)if(t.id!==S.user)aiBudget(t);try{save();}catch(e){}}
   if(S&&S.teams&&S.phase==='off'&&!S.offStage&&!S.draft){try{S.cash-=BC_BASE;startSeason(true);news('새 시즌을 시작하다 멈췄던 게임을 복구했습니다.','good');save();}catch(e){console.warn(e);}}
   if(!S)ui.preview=buildLeague();
   render();

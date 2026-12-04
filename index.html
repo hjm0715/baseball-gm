@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796367885"></script>
-<script src="firebase-adapter.js?v=1796367885"></script>
-<script src="analytics.js?v=1796367885"></script>
+<script src="config.js?v=1796369201"></script>
+<script src="firebase-adapter.js?v=1796369201"></script>
+<script src="analytics.js?v=1796369201"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3133,6 +3133,15 @@ function renderTrade(){
     if(so!=='pos'){const tot=ps.reduce((a,p)=>a+p.sal,0);out+=`<div class="pick-grp">${{salD:'연봉 높은 순',salA:'연봉 낮은 순',ovr:'OVR 높은 순',age:'나이 어린 순'}[so]} · ${ps.length}명 · 연봉 합계 ${won(tot)}</div>`;for(const p of ps)out+=pickRow(p,sel,act);}
     else for(const p of ps){if(p.pos!==cur){cur=p.pos;out+=`<div class="pick-grp">${POS_KO[cur]} ${ps.filter(x=>x.pos===cur).length}명</div>`;}out+=pickRow(p,sel,act);}
     return `<div class="pick-list">${out}</div>`;};
+  const lv=ui.trView==='league',lim=ui.trMore||60;
+  const leagueList=()=>{const ps=Object.values(S.players).filter(p=>p.team!=null&&p.team!==S.user&&(posOk(p)||ui.get.includes(p.id))).sort((a,b)=>(ui.get.includes(b.id)?1:0)-(ui.get.includes(a.id)?1:0)||(SORTF[so]||SORTF.pos)(a,b));
+    if(!ps.length)return '<div class="pick-list"><div class="pick-grp">이 포지션 선수가 없습니다.</div></div>';
+    const row=p=>pickRow(p,ui.get,'tgetL').replace('<div class="meta">',`<div class="meta">${chip(T(p.team))} · `);
+    let out=`<div class="pick-grp">리그 전체 · ${{pos:'포지션순',salD:'연봉 높은 순',salA:'연봉 낮은 순',ovr:'OVR 높은 순',age:'나이 어린 순'}[so]} · ${ps.length}명 중 ${Math.min(lim,ps.length)}명</div>`;
+    let cur=null;for(const p of ps.slice(0,lim)){if(so==='pos'&&!ui.get.includes(p.id)&&p.pos!==cur){cur=p.pos;out+=`<div class="pick-grp">${POS_KO[cur]}</div>`;}out+=row(p);}
+    if(ps.length>lim)out+=`<div style="padding:8px;text-align:center"><button class="btn sm" data-act="trMore">더 보기 (+60명)</button></div>`;
+    return `<div class="pick-list">${out}</div>`;};
+  const viewBtns=`<div class="btn-group" style="margin-bottom:8px"><button class="btn sm ${lv?'':'primary'}" data-act="trView" data-arg="team" aria-pressed="${!lv}">🏟️ 상대 구단만</button><button class="btn sm ${lv?'primary':''}" data-act="trView" data-arg="league" aria-pressed="${lv}">🌐 리그 전체 선수</button></div>${lv?'<p class="small muted" style="margin:0 0 8px">다른 구단 선수를 고르면 그 구단으로 협상 상대가 바뀝니다. (보낼 선수는 그대로 유지)</p>':''}`;
   const cnt=(t,f)=>t.roster.map(P).filter(f).length;
   const chipBtn=(k,l,f)=>`<button class="btn sm ${tp===k?'primary':''}" data-act="trPos" data-arg="${k}" aria-pressed="${tp===k}">${l} <span class="muted small">${cnt(ut,f)}·${cnt(ot,f)}</span></button>`;
   const posBar=`<div class="card span2"><div class="card-h"><h2>포지션·정렬로 고르기</h2><span class="muted small">숫자는 우리 팀·상대 팀 선수 수</span></div>
@@ -3156,7 +3165,7 @@ function renderTrade(){
    ${tradeNeedsCard(ot)}
    ${posBar}
    <div class="card"><div class="card-h"><h2>보낼 선수</h2><span class="muted small">${chip(ut)} ${ev.give.length}명</span></div>${list(ut,ui.give,'tgive')}</div>
-   <div class="card"><div class="card-h"><h2>받을 선수</h2><span class="muted small">${chip(ot)} ${ev.get.length}명</span></div>${list(ot,ui.get,'tget')}</div>
+   <div class="card"><div class="card-h"><h2>받을 선수</h2><span class="muted small">${chip(ot)} ${ev.get.length}명</span></div>${viewBtns}${lv?leagueList():list(ot,ui.get,'tget')}</div>
    ${tradeLeagueNeeds()}
   </div>`;
 }
@@ -3622,8 +3631,14 @@ function act(a,v,el,e){
     case 'shareCard':{const txt=shareText();const fb=()=>{const pre=document.querySelector('.share-pre');if(pre){const r=document.createRange();r.selectNodeContents(pre);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}toast('글을 선택해 두었어요. 직접 복사해 주세요.');};
       if(!document.querySelector('.share-pre')){ui.tab='rank';render();window.scrollTo(0,0);}
       try{navigator.clipboard.writeText(txt).then(()=>toast('내 성적을 복사했어요. 카톡이나 커뮤니티에 붙여넣으세요.'),fb);}catch(e){fb();}return;}
-    case 'trPos':ui.trPos=v;render();return;
-    case 'trSort':ui.trSort=v;render();return;
+    case 'trPos':ui.trPos=v;ui.trMore=0;render();return;
+    case 'trSort':ui.trSort=v;ui.trMore=0;render();return;
+    case 'trView':ui.trView=v;ui.trMore=0;if(v==='league'&&!ui.trSort)ui.trSort='ovr';render();return;
+    case 'trMore':ui.trMore=(ui.trMore||60)+60;render();return;
+    case 'tgetL':{const p=P(+v);if(!p||p.team==null||p.team===S.user)return;
+      if(p.team!==ui.tradeTeam){ui.tradeTeam=p.team;ui.get=[p.id];ui.msg=`협상 상대를 ${tname(T(p.team))}(으)로 바꿨어요.`;}
+      else{ui.get=ui.get.includes(p.id)?ui.get.filter(x=>x!==p.id):[...ui.get,p.id];}
+      render();return;}
     case 'trSel':ui.tradeTeam=+v;ui.get=[];ui.msg='';render();window.scrollTo(0,0);return;
     case 'tradeRec':{const r=getTradeRecs(false)[+v];if(!r)return;ui.tradeTeam=r.team;ui.give=[...r.give];ui.get=[...r.get];ui.tab='trade';ui.modal=null;render();ui.msg='운영팀장이 추천한 조합을 불러왔어요. 확인하고 제안하세요.';render();window.scrollTo(0,0);return;}
     case 'tradeRecRefresh':getTradeRecs(true);render();toast('운영팀장이 다른 조합을 찾아봤어요.');return;

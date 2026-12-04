@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796376779"></script>
-<script src="firebase-adapter.js?v=1796376779"></script>
-<script src="analytics.js?v=1796376779"></script>
+<script src="config.js?v=1796377197"></script>
+<script src="firebase-adapter.js?v=1796377197"></script>
+<script src="analytics.js?v=1796377197"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -436,6 +436,27 @@ function ovr(p){
   return Math.round(p.con*.3+p.pow*.25+p.eye*.15+p.def*.15+p.spd*.15);
 }
 function resetStats(p){p.st={g:0,pa:0,ab:0,h:0,d:0,t:0,hr:0,bb:0,so:0,rbi:0,r:0,sb:0};p.ps={g:0,gs:0,outs:0,h:0,er:0,bb:0,so:0,hr:0,w:0,l:0,sv:0};}
+/* ---------- 성적 기반 가치 (WAR) ---------- */
+const POS_WAR={C:1.5,SS:1.2,'2B':0.8,CF:0.8,'3B':0.5,LF:0,RF:0,'1B':-0.8,DH:-1.2};
+function warOf(pos,h){
+  if(h.st){const x=h.st;if(!x.pa)return 0;return r1((opsV(x)-0.7)*x.pa/45+x.pa/600*(2+(POS_WAR[pos]??0))+((x.sb||0)*0.02));}
+  if(h.ps){const q=h.ps;if(!q.outs)return 0;const ipv=q.outs/3;return r1((5.5-eraV(q))*ipv/90*(pos==='RP'?1.5:1)+(q.sv||0)*0.02);}
+  return 0;
+}
+function recentWar(p){
+  const H=(p.hist||[]).filter(h=>(h.st||h.ps));if(!H.length)return null;
+  const Y=H[0].y,L=H.filter(h=>h.y>Y-3).slice(0,3),W=[3,2,1];let a=0,w=0;
+  for(const h of L){const i=Y-h.y;a+=warOf(p.pos,h)*W[i];w+=W[i];}
+  const pt=L.reduce((x,h)=>x+((h.st&&h.st.pa)||0)+((h.ps&&h.ps.outs)||0)*1.5,0);
+  if(pt<150)return null;
+  return {w:r1(a/w),list:L.map(h=>({y:h.y,w:warOf(p.pos,h)}))};
+}
+function warPay(w){return w>0?2.2*Math.pow(w,1.5):0.3;}
+function faMarket(p){
+  if(p.foreign||p.asia)return null;const r=recentWar(p);if(!r)return null;
+  const am=p.age<=29?1.05:p.age<=31?1:p.age<=33?0.85:0.85;
+  return {war:r.w,list:r.list,val:Math.max(0.3,r1(warPay(r.w)*am))};
+}
 function askSalary(p){
   const o=ovr(p)-(p.pos==='RP'?4:0);
   let s=Math.max(0.3,Math.pow(Math.max(0,o-44)/40,2)*70);
@@ -443,6 +464,7 @@ function askSalary(p){
   else if(p.asia)s=clamp(s,0.8,ASIA_SAL);
   else if(p.age<=23)s=Math.min(s,0.3+Math.max(0,o-40)*0.05);
   if(p.age>=34)s*=0.75;
+  if(p.faGrade&&!p.foreign&&!p.asia){const m=faMarket(p);if(m)s=0.6*m.val+0.4*s;}
   return Math.max(0.3,r1(s));
 }
 function wantYears(p){return p.foreign||p.asia?1:p.faGrade?(p.age<=30?4:p.age<=33?3:2):p.age>=34?1:p.age>=31?2:ovr(p)>=68?4:3;}
@@ -586,10 +608,23 @@ function renegotiate(p){
   const old=p.sal;let perf=0;
   if(isP(p)){const q=p.ps;if(q.outs>=60)perf=clamp((4.6-eraV(q))*0.12,-0.3,0.4)*Math.min(1,q.outs/360)+(q.sv>=20?0.15:0)+(q.w>=12?0.1:0);}
   else{const x=p.st;if(x.pa>=100)perf=clamp((opsV(x)-0.72)*1.2,-0.3,0.5)*Math.min(1,x.pa/500);}
-  const tgt=resSalary(p)*(1+perf),cut=old>=2?0.4:old>=1?0.3:0.25;
+  const lw=(p.hist&&p.hist[0]&&p.hist[0].y===S.year)?warOf(p.pos,p.hist[0]):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.25+(p.svc||0)*0.05,0.3,0.6):0;
+  const tgt=Math.max(resSalary(p)*(1+perf),wp),cut=old>=2?0.4:old>=1?0.3:0.25;
   let ns=tgt<old?Math.max(tgt,old*(1-cut)):Math.min(tgt,old*3+0.2);
   if(((isP(p)?p.ps.g:p.st.g)||0)<5&&ns>old)ns=old;
   return Math.max(0.3,sr(ns));
+}
+/* ---------- 비FA 다년계약 ---------- */
+function extOk(p){return p&&p.team===S.user&&!p.foreign&&!p.asia&&p.ct==='res'&&(p.svc||0)>=3&&p.age<=34&&S.phase!=='post'&&ovr(p)>=52;}
+function extBase(p){const m=faMarket(p),req=p.hs?8:7,left=Math.max(0,req-(p.svc||0));const proj=m?0.6*m.val+0.4*askSalary(p):askSalary(p);
+  return Math.max(p.sal*1.15,sr(proj*(left>=3?0.75:left>=1?0.85:0.95)));}
+function extChance(p,y){return clamp(0.55+(y-3)*0.1+(faPref(p)==='total'?0.15:faPref(p)==='aav'?-0.1:0)+(isFranchise(p)?0.1:0)-(((p.hs?8:7)-(p.svc||0))<=1?0.1:0),0.2,0.95);}
+function extHtml(p){
+  if(!extOk(p))return '';
+  if(p.extNo===S.year)return `<p class="small muted" style="margin:8px 0 0">비FA 다년계약: 올해는 이미 거절당했어요. 다음 시즌에 다시 제안할 수 있어요.</p>`;
+  const b=extBase(p),left=Math.max(0,(p.hs?8:7)-(p.svc||0));
+  return `<div class="note" style="margin-top:10px"><b>✍️ 비FA 다년계약</b> — FA 자격(${left?`${left}시즌 뒤`:'올겨울'}) 전에 장기 계약으로 묶어 둘 수 있어요. 계약금 30% · 즉시 적용.
+   <div class="btn-group" style="margin-top:8px;flex-wrap:wrap">${[2,3,4,5].filter(y=>p.age+y<=38&&(y>2||p.age>=31)).map(y=>{const aav=sr(b*(1+(y-3)*0.03));return `<button class="btn sm" data-act="extOffer" data-arg="${p.id}:${y}">${y}년 총액 ${won(sr(aav*y))} <span class="muted small">(연 ${won(aav)} · 수락 ${Math.round(extChance(p,y)*100)}%)</span></button>`;}).join('')}</div></div>`;
 }
 function releaseCost(p){
   const remain=S.phase==='season'?Math.max(0,(144-S.day)/144):0,base=p.k?p.k.sal:p.sal;
@@ -1445,7 +1480,7 @@ function doOffseason(){
     if(p.team!==null&&!p.foreign&&!p.asia){
       if((p.svcDays||0)>=SVC_DAYS)p.svc=(p.svc||0)+1;p.svcDays=0;
       const req=p.hs?8:7;let declare=false;
-      if(p.ct==='fa'){p.yrs--;if(p.yrs<=0){if(S.year-(p.faYear||0)>=4)declare=true;else{p.ct='res';p.yrs=1;}}}
+      if(p.ct==='fa'){p.yrs--;if(p.yrs<=0){if(p.ext){p.ext=false;if((p.svc||0)>=req&&!p.faYear)declare=true;else{p.ct='res';p.yrs=1;}}else if(S.year-(p.faYear||0)>=4)declare=true;else{p.ct='res';p.yrs=1;}}}
       else if((p.svc||0)>=req&&!p.faYear)declare=true;
       if(declare&&(o>=50||rand()<0.4)){p.faGrade=gradeOf(p);p.faPrevSal=p.sal;if(p.team===S.user)expired.push(`${p.name}(${p.faGrade}등급)`);toFA(p);resetStats(p);continue;}
       if(p.ct==='res'){const old=p.sal;p.sal=renegotiate(p);refreshK(p);if(p.team===S.user&&Math.abs(p.sal-old)>=0.05)salLog.push({n:p.name,id:p.id,o:old,s:p.sal});}
@@ -3312,8 +3347,9 @@ function renderTrade(){
 function histBrief(p){
   const h=p.hist&&p.hist[0];
   if(!h)return '<span class="muted">기록 없음</span>';
-  if(h.st){const x=h.st;return `${h.y} 타율 ${avg(x)} · ${x.hr}홈런 · OPS ${x.ab?f3(opsV(x)):'-'}`;}
-  if(h.ps){const q=h.ps;return `${h.y} ERA ${era(q)} · ${q.w}승${q.sv?' '+q.sv+'세':''} · ${ip(q.outs)}이닝`;}
+  const wt=!p.foreign&&!p.asia?` · WAR ${warOf(p.pos,h).toFixed(1)}`:'';
+  if(h.st){const x=h.st;return `${h.y} 타율 ${avg(x)} · ${x.hr}홈런 · OPS ${x.ab?f3(opsV(x)):'-'}${wt}`;}
+  if(h.ps){const q=h.ps;return `${h.y} ERA ${era(q)} · ${q.w}승${q.sv?' '+q.sv+'세':''} · ${ip(q.outs)}이닝${wt}`;}
   return esc(h.line||'');
 }
 function faStatus(p){
@@ -3559,7 +3595,7 @@ function renderOffice(){
     <div class="rule-grid">
      <div><div class="eyebrow">정규시즌·포스트시즌</div><ul class="rule-list"><li>144경기, 상대 팀마다 16경기</li><li>연장 11회까지, 그래도 같으면 무승부 (승률 계산에서 빠짐)</li><li>1위·5위 승률이 같으면 단판 순위 결정전</li><li>와일드카드 (4위 1승 어드밴티지) → 준플레이오프 5전3선승 → 플레이오프 5전3선승 → 한국시리즈 7전4선승. 연장 15회, 무승부는 승패에 들어가지 않음</li><li>트레이드 마감 7월 31일 (100경기)</li></ul></div>
      <div><div class="eyebrow">선수 등록</div><ul class="rule-list"><li>정식선수 65명, 1군 엔트리 28명</li><li>말소 후 10일 동안 재등록 불가</li><li>부상 선수는 부상자 명단에 올라 엔트리에서 빠짐</li><li>방출해도 남은 연봉은 모두 지급</li><li>신인 드래프트 11라운드, 직전 시즌 순위 역순</li><li>최저 연봉 3,000만 원</li></ul></div>
-     <div><div class="eyebrow">연봉·FA</div><ul class="rule-list"><li>FA 자격: 1군 등록일수를 채운 시즌 (게임에서는 ${SVC_DAYS}일)이 고졸 8시즌, 대졸 7시즌</li><li>FA 계약 후 4년이 지나면 다시 FA 자격</li><li>FA가 아닌 선수는 매년 성적에 따라 연봉 재계약. 삭감 한도: 2억 이상 40%, 1억 이상 30%, 1억 미만 25%</li><li>FA 등급: A (연봉 상위 30위 안), B (31~60위), C (그 밖, 35세 이상)</li><li>보상: A 200% + 보호선수 20인 외 1명 (또는 300%), B 100% + 25인 외 1명 (또는 200%), C 150%</li><li>다른 구단 FA는 오프시즌에 2명까지</li><li>FA 계약은 총액(계약금 + 연봉 + 옵션)으로 맺습니다. 계약금은 계약할 때 한 번에, 연봉은 시즌 동안, 옵션은 조건(타자 100경기, 투수 120이닝·45경기·15세이브)을 채우면 시즌 뒤에 지급합니다. 샐러리캡에는 연평균 금액이 들어갑니다</li><li>프랜차이즈 스타: 한 팀에서 데뷔해 6년 이상 뛴 OVR 63 이상 국내 선수. 홈 관중이 늘고, FA 때 원소속팀을 더 선호합니다. 트레이드·방출하거나 FA로 놓치면 팬과 구단주가 크게 실망하고, 은퇴하면 영구결번됩니다</li><li>신인은 연봉 3,000만원에 계약금을 따로 받습니다 (1라운드 약 2억 5,000만원부터 라운드가 내려갈수록 적어짐)</li></ul></div>
+     <div><div class="eyebrow">연봉·FA</div><ul class="rule-list"><li>FA 자격: 1군 등록일수를 채운 시즌 (게임에서는 ${SVC_DAYS}일)이 고졸 8시즌, 대졸 7시즌</li><li>FA 몸값: 최근 3년 성적(WAR, 최근 시즌 가중치 3·2·1)을 60%, 능력치를 40% 반영 · 나이가 많으면 할인</li><li>보류 선수 연봉: 지난 시즌 WAR와 연차로 인상, 감액은 최대 25~40%</li><li>비FA 다년계약: 연차 3년 이상 국내 선수와 FA 전에 2~5년 장기 계약 가능 (선수가 거절할 수도 있음)</li><li>FA 계약 후 4년이 지나면 다시 FA 자격</li><li>FA가 아닌 선수는 매년 성적에 따라 연봉 재계약. 삭감 한도: 2억 이상 40%, 1억 이상 30%, 1억 미만 25%</li><li>FA 등급: A (연봉 상위 30위 안), B (31~60위), C (그 밖, 35세 이상)</li><li>보상: A 200% + 보호선수 20인 외 1명 (또는 300%), B 100% + 25인 외 1명 (또는 200%), C 150%</li><li>다른 구단 FA는 오프시즌에 2명까지</li><li>FA 계약은 총액(계약금 + 연봉 + 옵션)으로 맺습니다. 계약금은 계약할 때 한 번에, 연봉은 시즌 동안, 옵션은 조건(타자 100경기, 투수 120이닝·45경기·15세이브)을 채우면 시즌 뒤에 지급합니다. 샐러리캡에는 연평균 금액이 들어갑니다</li><li>프랜차이즈 스타: 한 팀에서 데뷔해 6년 이상 뛴 OVR 63 이상 국내 선수. 홈 관중이 늘고, FA 때 원소속팀을 더 선호합니다. 트레이드·방출하거나 FA로 놓치면 팬과 구단주가 크게 실망하고, 은퇴하면 영구결번됩니다</li><li>신인은 연봉 3,000만원에 계약금을 따로 받습니다 (1라운드 약 2억 5,000만원부터 라운드가 내려갈수록 적어짐)</li></ul></div>
      <div><div class="eyebrow">샐러리캡·외국인</div><ul class="rule-list"><li>샐러리캡 ${CAP}억 (연봉 상위 40명, 외국인·아시아쿼터·신인 제외)</li><li>위반: 1회 50%, 2회 연속 100% + 1라운드 9단계 하락, 3회 연속 150%</li><li>외국인 3명 (같은 포지션 2명까지), 연봉 총액 400만 달러, 신규 선수 100만 달러</li><li>아시아쿼터 1명, 20만 달러</li><li>외국인 교체는 시즌 중 2회, 8월 15일까지</li></ul></div>
     </div>
     <p class="muted small" style="margin:10px 0 0">게임 진행을 위해 일부 수치는 단순하게 바꿨습니다. 등록일수 기준 (실제 145일)이 다르고, 군 복무, 2차 드래프트, 육성선수 제도는 아직 없습니다.</p></div>
@@ -3588,6 +3624,7 @@ function renderModal(){
     const cost=releaseCost(p);
     actions=`<div class="btn-group">${isP(p)?`<button class="btn" data-act="role" data-arg="${p.id}">${p.pos==='SP'?'불펜으로 전환':'선발로 전환'}</button>`:''}
       ${S.phase==='post'?'':ui.confirm==='release'?`<button class="btn danger" data-act="release" data-arg="${p.id}">방출 확정 (잔여 연봉 ${won(cost)})</button><button class="btn" data-act="cancel">취소</button>`:`<button class="btn danger" data-act="releaseAsk">방출하기 (지급액 ${won(cost)})</button>`}</div>
+      ${extHtml(p)}
       <p class="muted small" style="margin:8px 0 0">방출해도 남은 연봉은 모두 지급해야 합니다. 연봉 계약 선수는 이번 시즌 잔여분, FA 계약 선수는 남은 계약 기간 전액입니다. 오프시즌에 연봉 계약 선수를 방출하면 비용이 없습니다.</p>`;
   }else if(fa){
     const ask=faAsk(p),want=faWant(p),comp=faCompeting(),mine=(p.bids||[]).find(b=>b.t===S.user);
@@ -3600,7 +3637,8 @@ function renderModal(){
         compHtml=`<div class="eyebrow">영입 경쟁 현황 · ${S.faDay||0}/${FA_DAYS}일차</div>${rb.length?`<div class="tw"><table class="tbl" style="margin:4px 0 10px"><thead><tr><th class="l">선호</th><th class="l">구단</th><th>총액</th><th>기간</th><th>연평균</th>${p.foreign||p.asia?'<th>옵션</th><th class="l">출전 기회</th>':'<th>계약금</th>'}<th class="l">어제 대비</th></tr></thead><tbody>${rb.map((x,i)=>{const pr=x.b.prevRank,mv=pr==null?'':!pr?'<span class="tag f">새로 참전</span>':pr>i+1?`<span class="txt-good">▲${pr-i-1}</span>`:pr<i+1?`<span class="txt-bad">▼${i+1-pr}</span>`:'-';const up=x.b.prevSal!=null&&x.b.sal>x.b.prevSal+1e-9?` <span class="small">+${won(x.b.sal-x.b.prevSal)}</span>`:'';return `<tr class="${x.b.t===S.user?'me':''}"><td class="l">${i+1}위</td><td class="l">${chip(T(x.b.t))} ${esc(T(x.b.t).name)}${x.b.t===p.prev?' <span class="tag cl">원소속</span>':''}</td><td>${p.foreign||p.asia?usdS(x.b.sal):won(x.b.sal*x.b.yrs)}</td><td>${x.b.yrs}년</td><td>${won(x.b.sal)}</td>${p.foreign||p.asia?`<td>${Math.round((x.b.opt??0.15)*100)}%</td><td class="l small">${(fitFor(p,T(x.b.t))||{}).label||'-'}</td>`:`<td>${Math.round((x.b.br??0.3)*100)}%</td>`}<td class="l">${mv}${up}</td></tr>`;}).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:4px 0 10px">아직 제안한 구단이 없습니다.</p>'}`;
       }
       const gN=p.faGrade&&p.prev!=null&&p.prev!==S.user?`<div class="note" style="margin-bottom:8px">FA <b>${p.faGrade}등급</b> · 영입하면 원소속 구단에 보상: ${p.faGrade==='A'?'직전 연봉 200% + 보호선수 20인 외 1명 (또는 300%)':p.faGrade==='B'?'직전 연봉 100% + 보호선수 25인 외 1명 (또는 200%)':'직전 연봉 150%'} · 직전 연봉 ${won(p.faPrevSal||p.sal)} · 다른 구단 FA는 오프시즌에 2명까지 영입할 수 있습니다 (우리 팀 ${(S.faExt||{})[S.user]||0}/2)</div>`:'';
-      actions=`${compHtml}${gN}<div class="note" style="margin-bottom:8px">우리 팀에서: ${fitTag(p,true)}</div>${faPref(p)?`<div class="note" style="margin-bottom:8px"><b>협상 성향: ${FA_PREF[faPref(p)].ic} ${FA_PREF[faPref(p)].n}</b> — ${FA_PREF[faPref(p)].d}</div>`:''}<div class="note">요구 조건: <b>${want}년 총액 ${p.foreign||p.asia?usdS(ask*want)+' (약 '+won(ask*want)+')':won(ask*want)}</b> · 연평균 ${won(ask)}${comp?' · 선호 순위는 '+(p.foreign||p.asia?'연평균 금액, 보장 금액(옵션이 적을수록 좋아함), 그 팀에서의 출전 기회, 구단 전력':(faPref(p)==='total'?'총액과 계약 기간(길수록 좋아함), 연평균 금액, 계약금 비중, 구단 전력, 원소속팀 여부':faPref(p)==='win'?'구단 전력(강팀일수록 좋아함), 연평균 금액, 계약 기간, 계약금 비중':faPref(p)==='home'?'원소속팀 여부, 연평균 금액, 계약 기간, 구단 전력':'연평균 금액, 계약금 비중, 계약 기간, 구단 전력, 원소속팀 여부'))+'로 정해집니다. 다른 구단은 하루마다 조건을 올리거나 철수합니다.':''}</div>
+      const mk=faMarket(p),mkN=mk&&p.faGrade?`<div class="note" style="margin-bottom:8px"><b>📊 성적 기반 시장가</b> — 최근 3년 가중 WAR <b>${mk.war.toFixed(1)}</b> (${mk.list.map(x=>`${x.y} ${x.w.toFixed(1)}`).join(' · ')}) → 성적 평가 연 ${won(mk.val)}, 능력치 평가 반영해 요구 연평균 <b>${won(ask)}</b>. KBO처럼 최근 시즌 성적을 가장 크게 봐요.</div>`:'';
+      actions=`${compHtml}${gN}${mkN}<div class="note" style="margin-bottom:8px">우리 팀에서: ${fitTag(p,true)}</div>${faPref(p)?`<div class="note" style="margin-bottom:8px"><b>협상 성향: ${FA_PREF[faPref(p)].ic} ${FA_PREF[faPref(p)].n}</b> — ${FA_PREF[faPref(p)].d}</div>`:''}<div class="note">요구 조건: <b>${want}년 총액 ${p.foreign||p.asia?usdS(ask*want)+' (약 '+won(ask*want)+')':won(ask*want)}</b> · 연평균 ${won(ask)}${comp?' · 선호 순위는 '+(p.foreign||p.asia?'연평균 금액, 보장 금액(옵션이 적을수록 좋아함), 그 팀에서의 출전 기회, 구단 전력':(faPref(p)==='total'?'총액과 계약 기간(길수록 좋아함), 연평균 금액, 계약금 비중, 구단 전력, 원소속팀 여부':faPref(p)==='win'?'구단 전력(강팀일수록 좋아함), 연평균 금액, 계약 기간, 계약금 비중':faPref(p)==='home'?'원소속팀 여부, 연평균 금액, 계약 기간, 구단 전력':'연평균 금액, 계약금 비중, 계약 기간, 구단 전력, 원소속팀 여부'))+'로 정해집니다. 다른 구단은 하루마다 조건을 올리거나 철수합니다.':''}</div>
       ${(()=>{const yrOpts=(p.foreign||p.asia)?[1]:[1,2,3,4,5],showOpt=!!(p.foreign||p.asia),optDef=mine?(mine.opt??0.15):0.15,showBr=!(p.foreign||p.asia)&&S.phase==='off',brDef=mine?(mine.br??0.3):showBr?0.35:0,yDef=mine?mine.yrs:want,totDef=sr(mine?mine.sal*mine.yrs:ask*want);
        return `<div class="row" style="margin-top:10px;align-items:flex-end"><div class="field" style="flex:1;min-width:120px"><label for="offerTot">계약 총액 (억)</label><input id="offerTot" class="inp" type="number" step="0.1" min="0.3" value="${totDef}"></div>
        <div class="field" style="width:90px"><label for="offerYrs">기간</label><select id="offerYrs" class="sel">${yrOpts.map(y=>`<option value="${y}" ${y===yDef?'selected':''}>${y}년</option>`).join('')}</select></div>
@@ -3774,6 +3812,12 @@ function act(a,v,el,e){
     case 'tsort':{const [w,k]=v.split(':');const o=w==='bat'?(ui.tsBat=ui.tsBat||{k:'pa',d:-1}):(ui.tsPit=ui.tsPit||{k:'outs',d:-1});
       if(o.k===k)o.d*=-1;else{o.k=k;o.d=['era','whip','name','pos'].includes(k)?1:-1;}render();return;}
     case 'intlPos':ui.intlPos=v;render();return;
+    case 'extOffer':{const [id,yy]=String(v).split(':').map(Number),p=P(id);if(!extOk(p)||p.extNo===S.year)return;
+      const aav=sr(extBase(p)*(1+(yy-3)*0.03));
+      if(rand()<extChance(p,yy)){p.ct='fa';p.ext=true;p.yrs=yy;p.sal=aav;p.k=makeK(p,aav,yy,0.3);S.cash-=p.k.bonus;if(S.fin)S.fin.bonus=(S.fin.bonus||0)+p.k.bonus;
+        news(`${p.name}와(과) 비FA 다년계약 체결: ${yy}년 총액 ${won(p.k.total)} (계약금 ${won(p.k.bonus)})`,'good');fanEv(`${p.name} 장기계약 잘했다! 오래 보자`,'good');S.fans=clamp(S.fans+2,0,100);toast('다년계약 체결!');}
+      else{p.extNo=S.year;news(`${p.name}, 비FA 다년계약 제안을 거절했습니다. FA 시장에서 평가받고 싶어 합니다.`,'bad');toast('제안이 거절됐어요');}
+      commit();return;}
     case 'scoutOpen':ui.scoutOpen=!ui.scoutOpen;render();return;
     case 'scoutHire':{const L=scoutPool(),x=L[+v];if(!x)return;const c=scout(),cost=x.sal+Math.round(c.sal*c.yrs*5)/10;
       S.cash-=cost;if(S.fin)S.fin.scout=(S.fin.scout||0)+cost;L.splice(+v,1);S.scout=x;ui.scoutOpen=false;

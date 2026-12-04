@@ -1848,7 +1848,7 @@ function bidScore(p,b){
 function bidWhy(p,mine,top){
   const base=bidScore(p,mine),out=[],want=wantYears(p),pf=faPref(p),f=x=>x>0.004,dom=!p.foreign&&!p.asia,tt=T(top.t);
   const g=o=>bidScore(p,{...mine,...o})-base;
-  let d=g({sal:top.sal});if(f(d))out.push({d,t:`연평균 금액: ${tt.short} ${won(top.sal)} vs 우리 ${won(mine.sal)}${pf==='aav'?' (연평균 중시 성향이라 더 크게 봐요)':''}`});
+  let d=g({sal:top.sal});if(f(d))out.push({d,t:`${dom?'연평균 금액':'몸값'}: ${tt.short} ${(dom?won:usdS)(top.sal)} vs 우리 ${(dom?won:usdS)(mine.sal)}${pf==='aav'?' (연평균 중시 성향이라 더 크게 봐요)':''}`});
   d=g({yrs:top.yrs});if(f(d))out.push({d,t:`계약 기간: ${tt.short} ${top.yrs}년 vs 우리 ${mine.yrs}년 (선수 희망 ${want}년${pf==='total'?', 장기 계약 선호':''})`});
   if(dom){d=g({br:top.br});if(f(d))out.push({d,t:`계약금 비중: ${tt.short} ${Math.round((top.br??0.3)*100)}% vs 우리 ${Math.round((mine.br??0.3)*100)}% (계약금이 많을수록 좋아해요)`});}
   else{d=g({opt:top.opt});if(f(d))out.push({d,t:`옵션 비중: ${tt.short} ${Math.round((top.opt??0.15)*100)}% vs 우리 ${Math.round((mine.opt??0.15)*100)}% (보장 금액이 클수록 좋아해요)`});}

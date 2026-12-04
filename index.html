@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796386025"></script>
-<script src="firebase-adapter.js?v=1796386025"></script>
-<script src="analytics.js?v=1796386025"></script>
+<script src="config.js?v=1796386257"></script>
+<script src="firebase-adapter.js?v=1796386257"></script>
+<script src="analytics.js?v=1796386257"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1165,7 +1165,7 @@ function simDay(){
   S.offers=(S.offers||[]).filter(o=>o.exp==null||o.exp>S.day);
   if(S.day===DEADLINE-2){try{aiDeadlineDeals();}catch(e){console.warn(e);}}
   if(S.day>=DEADLINE-1)S.offers=[];
-  else if(S.day>3&&rand()<0.05&&tryOffer())S._offer=true;
+  else{if(S.day>3&&rand()<0.05&&tryOffer())S._offer=true;try{blockTick(0.13);}catch(e){console.warn(e);}}
   const pay=cashPay(T(S.user))/144;
   S.cash-=pay+0.36;S.fin.pay+=pay;S.fin.ops+=0.36;
   if(S.day===45||S.day===100){try{parentEvent();}catch(e){}}
@@ -1596,7 +1596,7 @@ function doOffseason(){
   S.offStage='fa';S.faDay=0;S.faLog=[];S.myOffers=[];S.faOpenAll=false;_sr=null;
   for(const id of S.fa)P(id).bids=[];
   aiBids();sanitizeBids();genFieldReqs();
-  S.offers=[];if(rand()<0.7)tryOffer();
+  S.offers=[];if(rand()<0.7)tryOffer();try{blockTick(0.5);}catch(e){}
   const hot=S.fa.filter(id=>(P(id).bids||[]).length).length;
   news(`FA 시장이 열렸습니다. 첫날부터 ${hot}명에게 영입 제안이 들어갔습니다.`,'good');
 }
@@ -2004,6 +2004,7 @@ function faAdvance(){
   faDecide();
   faReportEnd(rb0,S.faDay,feed.filter(x=>x.me&&x.mePrev&&x.me!==x.mePrev));
   if(rand()<0.3)tryOffer();
+  try{blockTick(0.35);}catch(e){console.warn(e);}
   return S.faLog.length-n0;
 }
 function myOffersHtml(){
@@ -2531,6 +2532,51 @@ function tryOffer(){
     }
   }
   return false;
+}
+function blockList(){S.block=(S.block||[]).filter(id=>P(id)&&P(id).team===S.user);return S.block;}
+function blockInterest(ai,p){
+  const nm=needMatch(ai,p),md=teamMode(ai);let sc=0,why='';
+  if(nm.need){sc+=2;why=`${POS_KO[p.pos]} 자리가 약해서`;}
+  if(nm.strong){sc-=1.5;}
+  if(md==='rebuild'){if(p.age<=26){sc+=1.2;why=why||'젊은 선수를 모으는 중이라';}else sc-=1.5;}
+  else if(md==='contend'){if(ovr(p)>=65){sc+=1;why=why||'우승을 노리는 중이라 즉시 전력이 필요해서';}}
+  if(p.sal>8&&aiBudget(ai)<capPayroll(ai)*1.02+p.sal){sc-=1.5;}
+  return {sc:sc+rand()*1.2,why:why||'전력 보강 차원에서'};
+}
+function blockTick(chance){
+  if(tradeOpen())return;
+  const bl=blockList();if(!bl.length)return;
+  S.offers=S.offers||[];S.blockInt=S.blockInt||{};
+  const ut=T(S.user),userNeed=teamNeeds(ut)[0];
+  for(const id of bl){
+    if(S.offers.length>=6)return;
+    if(rand()>chance)continue;
+    const p=P(id);if(!p||p.inj)continue;
+    _an=null;
+    const teams=S.teams.filter(t=>t.id!==S.user&&!S.offers.some(o=>o.from===t.id&&o.get.includes(id))).map(t=>({t,...blockInterest(t,p)})).filter(x=>x.sc>0.9).sort((a,b)=>b.sc-a.sc);
+    if(!teams.length)continue;
+    const x=teams[Math.floor(rand()*Math.min(3,teams.length))],ai=x.t;
+    const log=S.blockInt[id]=S.blockInt[id]||[];
+    const pkg=buildPackage(ai,tval(p)*(0.9+rand()*0.2),userNeed),ids=pkg?pkg.map(q=>q.id):null;
+    if(!pkg||tradeCheck(ai.id,[id],ids).block){
+      if(!log.some(l=>l.t===ai.id))log.push({t:ai.id,ok:0});
+      news(`${tname(ai)}이(가) 트레이드 시장에 나온 ${p.name}에 대해 문의했지만, 맞는 카드를 찾지 못했습니다.`);continue;}
+    const e=log.find(l=>l.t===ai.id);if(e)e.ok=1;else log.push({t:ai.id,ok:1});
+    S.offerSeq=(S.offerSeq||0)+1;
+    S.offers.push({id:S.offerSeq,from:ai.id,give:ids,get:[id],why:`📢 트레이드 블록의 ${p.name}에 관심 — ${x.why}`,block:1,exp:S.phase==='season'?S.day+7:null});
+    news(`📢 ${tname(ai)}이(가) 트레이드 시장에 나온 ${p.name}에게 연락해 왔습니다: ${pkg.map(q=>q.name).join(', ')} 제시`,'good');
+    S._offer=true;
+  }
+}
+function blockHtml(){
+  const bl=blockList();
+  const rows=bl.map(P).map(p=>{const lg=(S.blockInt||{})[p.id]||[],of=(S.offers||[]).filter(o=>o.get.includes(p.id)).length;
+    const days=p.blockD!=null?(S.phase==='season'?`${Math.max(0,S.day-p.blockD)}일째`:''):'';
+    const intr=lg.length?`문의 ${lg.length}팀: ${lg.map(l=>`${chip(T(l.t))}${l.ok?'':'<span class="muted small">(문의만)</span>'}`).join(' ')}`:'<span class="muted small">아직 연락 온 팀이 없습니다</span>';
+    return `<div class="offer"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">${pLine(p)}<button class="btn sm" data-act="blockTog" data-arg="${p.id}">내리기</button></div><div class="small" style="margin-top:4px">${intr}${of?` · <b class="txt-good">제안 ${of}건 대기 중</b>`:''} ${days?`<span class="muted small">· ${days}</span>`:''}</div></div>`;}).join('');
+  return `<div class="card span2"><div class="card-h"><h2>📢 트레이드 블록 ${bl.length}명</h2><span class="muted small">내놓은 선수에 관심 있는 구단이 먼저 연락해 옵니다</span></div>
+   ${bl.length?`<div class="stack" style="gap:8px">${rows}</div>`:'<p class="muted small" style="margin:0">아직 내놓은 선수가 없습니다. 아래 우리 팀 목록에서 선수 이름을 눌러 상세 창의 「📢 트레이드 시장에 내놓기」를 누르세요.</p>'}
+   <p class="muted small" style="margin:8px 0 0">시즌 중에는 매일, 오프시즌에는 FA 일정을 진행할 때마다 관심 구단이 생길 수 있습니다. 필요한 포지션이 맞는 팀, 리빌딩 팀(젊은 선수), 우승 경쟁 팀(즉시 전력)이 주로 연락합니다. 시장에 나온 선수라 상대가 조금 낮게 부르는 경우가 많습니다. 프랜차이즈 스타를 내놓으면 팬 여론이 나빠집니다.</p></div>`;
 }
 function pLine(p){return `<div class="pl"><button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button>${tagsOf(p)} <span class="muted small num">${POS_KO[p.pos]} · ${p.age}세 · OVR ${ovr(p)} · ${won(p.sal)}</span></div>`;}
 function offersHtml(){
@@ -3567,6 +3613,7 @@ function renderTrade(){
   return `<div class="grid two">
    ${sqh}
    ${offersHtml()}
+   ${blockHtml()}
    ${tradeRecHtml(true)}
    <div class="card span2"><div class="card-h"><h2>트레이드 협상</h2>${S.phase==='season'?`<span class="muted small">마감까지 ${DEADLINE-S.day}경기</span>`:''}</div>
     <div class="row"><div class="field" style="flex:1;min-width:200px"><label for="tradeTeam">상대 구단</label><select id="tradeTeam" class="sel" data-chg="tradeTeam">${others.map(t=>`<option value="${t.id}" ${t.id===ui.tradeTeam?'selected':''}>${esc(tname(t))} (${t.w}-${t.l})</option>`).join('')}</select></div></div>
@@ -3867,6 +3914,7 @@ function renderModal(){
     const cost=releaseCost(p);
     actions=`<div class="btn-group">${isP(p)?`<button class="btn" data-act="role" data-arg="${p.id}">${p.pos==='SP'?'불펜으로 전환':'선발로 전환'}</button>`:''}
       ${S.phase==='post'?'':ui.confirm==='release'?`<button class="btn danger" data-act="release" data-arg="${p.id}">방출 확정 (잔여 연봉 ${won(cost)})</button><button class="btn" data-act="cancel">취소</button>`:`<button class="btn danger" data-act="releaseAsk">방출하기 (지급액 ${won(cost)})</button>`}</div>
+      ${S.phase==='post'?'':`<div style="margin-top:8px"><button class="btn ${blockList().includes(p.id)?'':'primary'}" data-act="blockTog" data-arg="${p.id}">${blockList().includes(p.id)?'📢 트레이드 시장에서 내리기':'📢 트레이드 시장에 내놓기'}</button>${blockList().includes(p.id)?` <span class="muted small">문의 ${((S.blockInt||{})[p.id]||[]).length}팀</span>`:''}</div>`}
       ${extHtml(p)}
       <p class="muted small" style="margin:8px 0 0">방출해도 남은 연봉은 모두 지급해야 합니다. 연봉 계약 선수는 이번 시즌 잔여분, FA 계약 선수는 남은 계약 기간 전액입니다. 오프시즌에 연봉 계약 선수를 방출하면 비용이 없습니다.</p>`;
   }else if(fa){
@@ -3965,6 +4013,14 @@ function act(a,v,el,e){
     case 'player':ui.modal=+v;ui.modalView=null;ui.confirm=null;render();return;
     case 'backdrop':if(e.target!==el)return;ui.modal=null;ui.confirm=null;render();return;
     case 'closeModal':ui.modal=null;ui.confirm=null;render();return;
+    case 'blockTog':{const p=P(+v);if(!p||p.team!==S.user)return;const bl=blockList();
+      if(bl.includes(p.id)){S.block=bl.filter(x=>x!==p.id);delete p.blockD;toast(`${p.name}을(를) 트레이드 시장에서 내렸습니다.`);}
+      else{bl.push(p.id);p.blockD=S.day;S.blockInt=S.blockInt||{};S.blockInt[p.id]=[];
+        news(`📢 ${tname(T(S.user))}이(가) ${p.name}을(를) 트레이드 시장에 내놓았습니다.`);
+        const lc=typeof legendCand==='function'&&legendCand(p);
+        if(lc||isFranchise(p)){S.fans=clamp(S.fans-3,0,100);toast(`프랜차이즈 스타를 시장에 내놓자 팬들이 술렁입니다.`);}else toast(`${p.name}을(를) 트레이드 시장에 내놓았습니다. 관심 구단이 연락해 올 겁니다.`);
+        try{if(!tradeOpen())blockTick(0.6);}catch(e){}}
+      commit();return;}
     case 'releaseAsk':ui.confirm='release';render();return;
     case 'cancel':ui.confirm=null;render();return;
     case 'relAsk':ui.confirm='rel'+v;render();return;

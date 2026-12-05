@@ -512,9 +512,10 @@ function legendCand(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=7
 function peakOf(p){return Math.max(p.peak||0,ovr(p),p.peak==null?ovr(p)+Math.max(0,p.age-31)*2:0);}
 function retCand(p){if(!p||p.team!==S.user||p.foreign||p.asia||p.age<33)return false;const leg=(p.home&&(p.tyrs||0)>=7)||(p.awards||[]).length>=2||peakOf(p)>=65;if(!leg)return false;return peakOf(p)-ovr(p)>=5||ovr(p)<55;}
 function clubCareer(p){const sh=T(S.user).short;if(p.cc&&p.ccT===S.user)return p.cc;const c={n:0,war:0,st:{},ps:{}};for(const h of (p.hist||[]).filter(h=>h.t===sh)){c.n++;c.war=r1(c.war+warOf(p.pos,h));for(const k in (h.st||{}))c.st[k]=(c.st[k]||0)+h.st[k];for(const k in (h.ps||{}))c.ps[k]=(c.ps[k]||0)+h.ps[k];}return c;}
-function retNumber(p){if(!p||p.foreign||p.asia||!p.home||(p.tyrs||0)<12)return false;const pk=peakOf(p),aw=(p.awards||[]).length,w=clubCareer(p).war;return pk>=68||(pk>=65&&aw>=2)||aw>=4||w>=35;}
+function awN(p,n){return (p.awards||[]).filter(a=>a.n===n).length;}
+function retNumber(p){if(!p||p.foreign||p.asia||!p.home||(p.tyrs||0)<10)return false;const pk=peakOf(p);return awN(p,'MVP')>=1||pk>=72||(pk>=69&&awN(p,'골든글러브')>=3);}
 function ccLine(p,c){if(isP(p)){const q=c.ps;if(!q.outs)return '-';return `${q.g||0}경기 ${q.w||0}승 ${q.l||0}패 ${q.sv||0}세이브 · ERA ${(q.er*27/q.outs).toFixed(2)} · ${q.so||0}탈삼진`;}const x=c.st;if(!x.ab)return '-';return `${x.g||0}경기 타율 ${(x.h/x.ab).toFixed(3).replace(/^0/,'')} · ${x.hr||0}홈런 · ${x.rbi||0}타점 · ${x.h||0}안타`;}
-function numSupport(p,c){const pk=peakOf(p),aw=(p.awards||[]).length;return Math.round(clamp(20+(pk-62)*5+aw*7+Math.min(25,(c.war||0)*0.6)+((p.tyrs||0)-12)*3+(S.fans-50)*0.2,5,98));}
+function numSupport(p,c){const pk=peakOf(p),aw=(p.awards||[]).length+awN(p,'MVP')*2;return Math.round(clamp(20+(pk-62)*5+aw*7+Math.min(25,(c.war||0)*0.6)+((p.tyrs||0)-12)*3+(S.fans-50)*0.2,5,98));}
 function retNumAsk(p,how){const c=clubCareer(p),aw=(p.awards||[]);(S.retNumAsk=S.retNumAsk||[]).push({name:p.name,pos:p.pos,age:p.age,tyrs:p.tyrs||0,peak:peakOf(p),aw:aw.map(a=>`${a.y} ${a.n}`).slice(-6),awN:aw.length,war:c.war||0,line:ccLine(p,c),sup:numSupport(p,c),how,y:S.year});}
 function retNumPopHtml(){const x=(S.retNumAsk||[])[0];if(!x)return '';const t=T(S.user),sup=x.sup,col=sup>=70?'#2e9e5b':sup>=40?'#d4a400':'#c33';
   const voice=sup>=80?'"영구결번 안 하면 구단 앞에서 트럭 시위 합니다." · "이 번호는 이 선수 거예요."':sup>=55?'"충분히 자격 있죠." · "솔직히 영구결번감이에요."':sup>=35?'"좋은 선수였지만 영구결번까진 글쎄요…" · "의견이 갈리네요."':'"영구결번은 좀 과한 것 같아요." · "은퇴식이면 충분하죠."';
@@ -535,7 +536,7 @@ function retireHtml(){
   const L=T(S.user).roster.map(P).filter(retCand);if(!L.length)return '';
   const lv=c=>c>=0.65?['높음','var(--good,#2a7)']:c>=0.4?['보통','inherit']:['낮음','var(--bad,#c33)'];
   return `<div class="card span2" style="margin-top:14px"><div class="card-h"><h2>🎗️ 레전드 은퇴 권유</h2><span class="muted small">기량이 떨어진 팀의 상징 선수</span></div>
-   <p class="small muted" style="margin:0 0 8px">명예롭게 은퇴하도록 권유할 수 있어요. 받아들이면 은퇴식을 열고${'(원클럽 12년 이상 + 압도적인 성적이면 영구결번 결정)'} 남은 연봉 부담이 사라지며 팬들이 기뻐해요. 코치직을 함께 제안하면 받아들일 가능성이 올라가고, 2군 유망주 성장에 도움이 돼요 (계약금 1억). 거절하면 올겨울에는 다시 제안할 수 없어요. ${retOpen()?'':'<b>제안은 시즌 결산이 끝난 오프시즌에 할 수 있어요.</b>'}</p>
+   <p class="small muted" style="margin:0 0 8px">명예롭게 은퇴하도록 권유할 수 있어요. 받아들이면 은퇴식을 열고${'(원클럽 10년 이상 + MVP급 활약이면 영구결번 결정)'} 남은 연봉 부담이 사라지며 팬들이 기뻐해요. 코치직을 함께 제안하면 받아들일 가능성이 올라가고, 2군 유망주 성장에 도움이 돼요 (계약금 1억). 거절하면 올겨울에는 다시 제안할 수 없어요. ${retOpen()?'':'<b>제안은 시즌 결산이 끝난 오프시즌에 할 수 있어요.</b>'}</p>
    <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th>나이</th><th>OVR</th><th>전성기</th><th>팀 재적</th><th class="l">수락 가능성</th><th></th></tr></thead><tbody>
    ${L.map(p=>{const a=lv(retChance(p,false)),b=lv(retChance(p,true)),no=p.retNo===S.year;return `<tr><td class="l name">${nameBtn(p)} ${retNumber(p)?'<span class="tag f" title="은퇴하면 영구결번 여부를 결정할 수 있어요">영구결번 후보</span>':''}</td><td>${p.age}</td><td><span class="ovr">${ovr(p)}</span></td><td>${peakOf(p)}</td><td>${p.tyrs||0}년</td>
      <td class="l small">그냥 권유 <b style="color:${a[1]}">${a[0]}</b> · 코치 제안 시 <b style="color:${b[1]}">${b[0]}</b></td>
@@ -5449,8 +5450,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-43';
+const APP_VER='2026.12.05-44';
 const CHANGELOG=[
+ {v:'2026.12.05-44',d:'12월 5일',t:'영구결번 기준',items:['영구결번 후보를 MVP급 선수로 한정']},
  {v:'2026.12.05-43',d:'12월 5일',t:'서버 안정화',items:['동시 접속자가 많아도 저장·랭킹이 안정적으로 동작하도록 개선']},
  {v:'2026.12.05-42',d:'12월 5일',t:'저장 안정화',items:['장기 플레이 저장 용량 문제 해결','은행 대출 제거']},
  {v:'2026.12.05-41',d:'12월 5일',t:'대형 업데이트',items:['구단 역대 기록실 추가','라이벌 구단 신구장 건설 추가','한국시리즈 우승 순간 중계 연출 추가','새 기능 안내 추가','신구장 공사 중 적자 부담 완화','첫 시즌 해임 기준 완화']},

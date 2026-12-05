@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796452161"></script>
-<script src="firebase-adapter.js?v=1796452161"></script>
-<script src="analytics.js?v=1796452161"></script>
+<script src="config.js?v=1796452279"></script>
+<script src="firebase-adapter.js?v=1796452279"></script>
+<script src="analytics.js?v=1796452279"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3428,8 +3428,12 @@ const ACH_CH=[
 ];
 ACH_CH.forEach(ch=>ch.st.forEach((a,i)=>{a.ch=ch.k;a.lv=i+1;a.chn=ch.n;a.of=ch.st.length;}));
 const ACH=ACH_CH.flatMap(ch=>ch.st);
-const TIERS=[[0,'루키','#8a8f98'],[100,'브론즈','#b5712f'],[250,'실버','#9aa4ad'],[450,'골드','#d4a400'],[700,'플래티넘','#3fb5a3'],[1000,'다이아몬드','#4f8cff'],[1500,'레전드','#c2185b']];
-function tierOf(sc){let t=TIERS[0],nx=null;for(let i=0;i<TIERS.length;i++){if(sc>=TIERS[i][0]){t=TIERS[i];nx=TIERS[i+1]||null;}}return {n:t[1],c:t[2],min:t[0],next:nx?{n:nx[1],at:nx[0]}:null};}
+// [점수, 이름, 색, 필요 우승, 필요 시즌]
+const TIERS=[[0,'루키','#8a8f98',0,0],[150,'브론즈','#b5712f',0,0],[400,'실버','#9aa4ad',0,0],[800,'골드','#d4a400',0,3],[1400,'플래티넘','#3fb5a3',1,5],[2200,'다이아몬드','#4f8cff',2,7],[3500,'레전드','#c2185b',5,10]];
+function tierOf(sc,x){const ti=x&&x.titles!=null?x.titles:null,se=x&&x.seasons!=null?x.seasons:null;const ok=T0=>(ti==null||ti>=T0[3])&&(se==null||se>=T0[4]);
+  let i0=0;for(let i=0;i<TIERS.length;i++){if(sc>=TIERS[i][0]&&ok(TIERS[i]))i0=i;else break;}
+  const t=TIERS[i0],nx=TIERS[i0+1]||null;const need=nx?[nx[3]&&ti!=null&&ti<nx[3]?`우승 ${nx[3]}회`:'',nx[4]&&se!=null&&se<nx[4]?`${nx[4]}시즌`:''].filter(Boolean):[];
+  return {n:t[1],c:t[2],min:t[0],next:nx?{n:nx[1],at:nx[0],need}:null};}
 function achCtx(){const H=(S.history||[]).slice().reverse(),t=T(S.user);let w=0;for(const h of H)w+=recW(h);
   return {H,w,titles:(t.titles||[]).filter(y=>H.some(h=>h.y===y)).length,cnt:S.achCnt||{}};}
 function achList(){const c=achCtx(),seen=S.achSeen||[],out=[];
@@ -3443,21 +3447,21 @@ function gmScore(c){
   for(const h of (c.H||c.hist||[])){if(h.post==='시즌 중 경질')continue;sc+=5;if(h.rank<=5)sc+=15;if(h.rank===1)sc+=10;sc+=(h.sw||0)*10;}
   sc+=(c.achPts||0);return Math.round(sc);
 }
-function isInducted(x){return (x.titles||0)>=3||((x.score||0)>=900&&(x.seasons||0)>=5);}
+function isInducted(x){return (x.titles||0)>=5||((x.score||0)>=2500&&(x.seasons||0)>=10&&(x.titles||0)>=2);}
 function boardScore(x){return x.score!=null?x.score:gmScore({titles:x.titles,w:x.w,l:x.l,hist:x.hist});}
-function tierBadge(sc,sm){const t=tierOf(sc);return `<span class="tier${sm?' sm':''}" style="--tc:${t.c}">${t.n}</span>`;}
+function tierBadge(sc,sm,x){const t=tierOf(sc,x);return `<span class="tier${sm?' sm':''}" style="--tc:${t.c}">${t.n}</span>`;}
 function hofMini(){
-  const al=achList(),pts=al.reduce((a,x)=>a+x.pt,0),c=careerSummary(),t=tierOf(c.score);
+  const al=achList(),pts=al.reduce((a,x)=>a+x.pt,0),c=careerSummary(),t=tierOf(c.score,c);
   const b=(cloud.board||[]).filter(x=>x&&x.gm).map(x=>x.id===cloud.uid?{...x,score:c.score}:x);
   if(cloud.uid&&!b.some(x=>x.id===cloud.uid)&&c.seasons)b.push({id:cloud.uid,gm:c.gm,score:c.score});
   const srt=b.sort((a,d)=>boardScore(d)-boardScore(a)),my=srt.findIndex(x=>x.id===cloud.uid),above=my>0?srt[my-1]:null;
-  return `<div class="card hof-mini"><div class="card-h"><h2>명예의 전당</h2>${tierBadge(c.score)}</div>
+  return `<div class="card hof-mini"><div class="card-h"><h2>명예의 전당</h2>${tierBadge(c.score,false,c)}</div>
    <div class="row" style="justify-content:space-between;align-items:baseline"><span><b class="big-num">${c.score}</b> <span class="muted small">단장 점수</span></span><span class="small">${my>=0?`종합 <b>${my+1}위</b> / ${srt.length}명`:'<span class="muted">시즌을 마치면 순위가 생겨요</span>'}</span></div>
    ${t.next?`<div class="meter" style="margin-top:6px"><i style="width:${clamp((c.score-t.min)/(t.next.at-t.min)*100,2,100)}%"></i></div><p class="muted small" style="margin:4px 0 0">${t.next.n}까지 ${t.next.at-c.score}점${above?` · 바로 위 ${esc(gmName(above))} 단장까지 ${boardScore(above)-c.score}점`:''}</p>`:'<p class="small" style="margin:4px 0 0">최고 등급 달성!</p>'}
    <p class="small" style="margin:8px 0 0">업적 ${al.length}/${ACH.length} <span class="ach-row">${al.slice(-8).map(a=>`<span title="${esc(a.n)}">${a.ic}</span>`).join('')}</span></p>
    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="tab" data-arg="rank">랭킹·업적 보기</button></div></div>`;
 }
-function careerSummary(){const c=careerSummary0();c.score=gmScore({...c,H:S.history||[]});c.tier=tierOf(c.score).n;c.inducted=isInducted(c);return c;}
+function careerSummary(){const c=careerSummary0();c.score=gmScore({...c,H:S.history||[]});c.tier=tierOf(c.score,c).n;c.inducted=isInducted(c);return c;}
 function careerSummary0(){
   const t=T(S.user),hs=S.history||[];let w=0,l=0,d=0,best=null;
   for(const h of hs){const [a,b,c]=String(h.rec).split('-').map(Number);w+=a||0;l+=b||0;d+=c||0;const pct=(a+b)?a/(a+b):0;if(!best||pct>best.pct)best={y:h.y,rec:h.rec,pct,rank:h.rank,post:h.post};}
@@ -3512,14 +3516,15 @@ function renderRank(){
   const allB=b.map(x=>x.id===me?{...x,...mc,id:me}:x);if(me&&!allB.some(x=>x.id===me)&&mc.seasons)allB.push({...mc,id:me,mine:true});
   const ov=allB.slice().sort((a,c)=>boardScore(c)-boardScore(a)),ind=ov.filter(isInducted),myI=ov.findIndex(x=>x.id===me);
   const overall=`<div class="card"><div class="card-h"><h2>종합 랭킹 · 단장 점수</h2><span class="muted small">우승 100 · 가을야구 15 · 시리즈 승리 10 · 시즌 완주 5 · 업적 점수 · 승패 마진</span></div>
-    ${ov.length?`<ol class="rank-list big">${ov.slice(0,20).map((x,i)=>`<li class="${x.id===me?'me':''}"><span class="rk">${i+1}</span><span class="tchip" style="--tc:${esc(x.color||'#555')};--tx:${inkFor(x.color||'#555')}">${esc(x.short||'')}</span><span class="nm"><b>${esc(gmName(x))}</b> ${tierBadge(boardScore(x),1)}${isInducted(x)?' 🏛️':''} <span class="muted small">${esc(x.team||'')} · ${x.seasons||0}시즌 · 우승 ${x.titles||0} · 업적 ${x.achN??(x.ach||[]).length}${x.fired?' · 해임':''}</span></span><span class="num"><b>${boardScore(x)}</b>점</span></li>`).join('')}</ol>`:'<p class="muted small" style="margin:0">아직 기록이 없어요.</p>'}
+    ${ov.length?`<ol class="rank-list big">${ov.slice(0,20).map((x,i)=>`<li class="${x.id===me?'me':''}"><span class="rk">${i+1}</span><span class="tchip" style="--tc:${esc(x.color||'#555')};--tx:${inkFor(x.color||'#555')}">${esc(x.short||'')}</span><span class="nm"><b>${esc(gmName(x))}</b> ${tierBadge(boardScore(x),1,x)}${isInducted(x)?' 🏛️':''} <span class="muted small">${esc(x.team||'')} · ${x.seasons||0}시즌 · 우승 ${x.titles||0} · 업적 ${x.achN??(x.ach||[]).length}${x.fired?' · 해임':''}</span></span><span class="num"><b>${boardScore(x)}</b>점</span></li>`).join('')}</ol>`:'<p class="muted small" style="margin:0">아직 기록이 없어요.</p>'}
     ${myI>0?`<p class="small" style="margin:8px 0 0">내 순위 <b>${myI+1}위</b> · 바로 위 <b>${esc(gmName(ov[myI-1]))}</b> 단장까지 <b>${boardScore(ov[myI-1])-boardScore(ov[myI])}점</b></p>`:myI===0&&ov.length>1?'<p class="small" style="margin:8px 0 0">👑 지금 종합 1위예요! 다른 단장들이 쫓아오고 있어요.</p>':''}</div>`;
-  const wall=`<div class="card hof-wall"><div class="card-h"><h2>🏛️ 명예의 전당 헌액</h2><span class="muted small">우승 3회 이상, 또는 5시즌 이상 재임하고 단장 점수 900점 이상</span></div>
+  const wall=`<div class="card hof-wall"><div class="card-h"><h2>🏛️ 명예의 전당 헌액</h2><span class="muted small">우승 5회 이상, 또는 10시즌 이상 재임 · 우승 2회 · 단장 점수 2,500점 이상</span></div>
+   <p class="muted small" style="margin:0 0 8px">등급 기준: 브론즈 150 · 실버 400 · 골드 800(3시즌) · 플래티넘 1,400(우승 1회 · 5시즌) · 다이아몬드 2,200(우승 2회 · 7시즌) · <b>레전드 3,500(우승 5회 · 10시즌)</b></p>
     ${ind.length?`<div class="hof-grid">${ind.map(x=>`<div class="hof-plaque${x.id===me?' me':''}"><div class="hof-ic">🏛️</div><b>${esc(gmName(x))}</b><span class="small">${esc(x.team||'')}</span><span class="small muted">${x.seasons}시즌 · 우승 ${x.titles}회 · ${boardScore(x)}점</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">아직 헌액된 단장이 없어요. 첫 번째 주인공이 되어 보세요.</p>'}</div>`;
   const achCard=achCardHtml(allB);
   return `<div class="stack">
    <div class="card"><div class="card-h"><h2>명예의 전당</h2><span class="muted small">이 게임을 함께 하는 단장 ${b.length}명</span></div>
-    <div class="row" style="margin-bottom:10px;gap:10px"><span>내 단장 점수 <b class="big-num">${mc.score}</b></span>${tierBadge(mc.score)}${mc.inducted?'<span class="tag f">명예의 전당 헌액</span>':''}${(()=>{const t=tierOf(mc.score);return t.next?`<span class="muted small">${t.next.n}까지 ${t.next.at-mc.score}점</span>`:'';})()}</div>
+    <div class="row" style="margin-bottom:10px;gap:10px"><span>내 단장 점수 <b class="big-num">${mc.score}</b></span>${tierBadge(mc.score,false,mc)}${mc.inducted?'<span class="tag f">명예의 전당 헌액</span>':''}${(()=>{const t=tierOf(mc.score,mc);return t.next?`<span class="muted small">${t.next.n}까지 ${Math.max(0,t.next.at-mc.score)}점${t.next.need.length?` + ${t.next.need.join(' · ')}`:''}</span>`:'';})()}</div>
     <p class="small muted" style="margin:0 0 10px">시즌이 끝날 때마다 내 기록이 자동으로 올라가요. 다른 단장의 이름은 익명 보호를 위해 일부를 가려서 보여요 (예: 김*철). 내 이름만 그대로 보여요.</p>
     <div class="row"><button class="btn sm primary" data-act="boardPost">지금 내 기록 올리기</button>
      <label class="row small" style="gap:6px;cursor:pointer"><input type="checkbox" data-act="autoBoard" ${S.autoBoard!==false?'checked':''}> 시즌 끝나면 자동 등록</label>
@@ -4108,7 +4113,7 @@ function homeOff(){
        </div>
        ${milHtml()}
        ${rv.newAch&&rv.newAch.length?`<div class="note" style="margin-top:12px"><b>새 업적 달성!</b> ${rv.newAch.map(a=>`${a.ic} ${esc(a.n)} <span class="muted small">+${a.pt}</span>`).join(' · ')}<div class="small muted" style="margin-top:4px">${achNextTxt(rv.newAch).map(esc).join('<br>')}</div></div>`:''}
-       <div class="note" style="margin-top:10px">단장 점수 <b>${careerSummary().score}점</b> ${tierBadge(careerSummary().score)}</div>
+       <div class="note" style="margin-top:10px">단장 점수 <b>${careerSummary().score}점</b> ${tierBadge(careerSummary().score,false,careerSummary())}</div>
        <div class="row" style="margin-top:12px"><button class="btn sm" data-act="shareCard">내 성적 공유하기</button><button class="btn sm" data-act="tab" data-arg="rank">랭킹 보기</button><button class="btn sm" data-act="cerReplay">🏆 시상식 다시 보기</button><span class="muted small">${cloud.db?'시즌 기록이 랭킹에 자동으로 올라갑니다.':''}</span></div>
        ${rv.earn?`<p class="small muted" style="margin:10px 0 0">이번 시즌 단장 수입 ${won(rv.earn)} (연봉${rv.earn>S.gmc.sal?' + 보너스':''}) · 누적 ${won(S.gmEarn||0)}</p>`:''}
        ${rv.gmEnd&&rv.gmEnd.renew&&!rv.gmEnd.accepted?`<div class="note" style="margin-top:12px"><b>단장 계약이 끝났습니다.</b> 구단주가 재계약을 제안합니다: <b>${rv.gmEnd.offer.years}년, 연봉 ${won(rv.gmEnd.offer.sal)}</b></div>
@@ -5168,8 +5173,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-29';
+const APP_VER='2026.12.05-30';
 const CHANGELOG=[
+ {v:'2026.12.05-30',d:'12월 5일',t:'랭킹 등급',items:['단장 등급 · 명예의 전당 기준 강화']},
  {v:'2026.12.05-29',d:'12월 5일',t:'재계약 · 아시아쿼터',items:['감독 · 스카우트 계약 만료 시 재계약 여부 확인','아시아쿼터 선수 유형 · 국적 다양화']},
  {v:'2026.12.05-28',d:'12월 5일',t:'멀티 포지션',items:['멀티 포지션 선수 표시 및 반영']},
  {v:'2026.12.05-27',d:'12월 5일',t:'시즌 중 FA 보상',items:['시즌 중 FA 이적에도 보상선수 · 보호명단 절차 적용']},

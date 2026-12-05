@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796453232"></script>
-<script src="firebase-adapter.js?v=1796453232"></script>
-<script src="analytics.js?v=1796453232"></script>
+<script src="config.js?v=1796453612"></script>
+<script src="firebase-adapter.js?v=1796453612"></script>
+<script src="analytics.js?v=1796453612"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -973,17 +973,27 @@ const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:0.5,fm:0,inj:1,d:'비용은 �
 const STAD={board:{n:'대형 전광판 교체',i:'📺',c:6,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:12,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:15,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:8,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:5,d:'팬 여론 +2, 구단주 신뢰 +2'}};
 const LEASE=0.07;
 function inv(){return S.inv=S.inv||{ana:0,camp:null,stad:{}};}
-function stadMult(k){const st=inv().stad;return k==='att'?(st.board?1.03:1)*(st.seat?1.06:1)*(st.food?1.03:1):k==='rev'?(st.sky?1.08:1):k==='merch'?(st.food?1.1:1):1;}
-function stadMaint(){return r1(Object.keys(inv().stad).reduce((a,k)=>a+STAD[k].c*0.08,0));}
+const NS={req:8,own:65,down:60,inst:[70,70],maint:3};
+function nsOpen(){const n=inv().ns;return !!(n&&n.done);}
+function nsLock(){const y=tenY(),r=[];if(y<NS.req)r.push(`재임 ${y}/${NS.req}시즌`);if(S.owner<NS.own)r.push(`구단주 신뢰 ${Math.round(S.owner)}/${NS.own}`);if(S.cash<NS.down)r.push(`착공금 ${won(NS.down)} 필요`);if(S.phase!=='off')r.push('오프시즌에만 착공');return r;}
+function nsHtml(){const n=inv().ns,tot=NS.down+NS.inst.reduce((a,x)=>a+x,0);
+  if(n&&n.done)return `<div class="row small" style="gap:8px;margin:8px 0"><span>🏟️ <b>신구장</b> <span class="muted">${n.done}년 개장 · 관중 +15%, 최대 3만 명, 입장 +12%, 굿즈 +15%, 구장 사용료 면제 · 유지비 연 ${won(NS.maint)}</span></span><span class="tag f">개장</span></div>`;
+  if(n)return `<div class="row small" style="gap:8px;margin:8px 0"><span>🏗️ <b>신구장 공사 중</b> <span class="muted">남은 분할금 ${n.left.map(won).join(' + ')} (매 시즌 시작 때) · ${n.left.length}시즌 뒤 개장</span></span><span class="tag">공사 중</span></div>`;
+  const lk=nsLock();return `<div class="row small" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px;border:1px dashed var(--line);border-radius:8px"><span>🏟️ <b>신구장 건설</b> <span class="muted">총 ${won(tot)} (착공 ${won(NS.down)} + 2시즌 분할 ${NS.inst.map(won).join('·')}) · 2시즌 뒤 개장 (분할금 낼 돈이 없으면 적자) · 관중 +15%, 최대 3만 명, 입장 +12%, 굿즈 +15%, 사용료 면제${lk.length?`<br>🔒 ${lk.join(' · ')}`:''}</span></span><button class="btn sm ${lk.length?'':'primary'}" data-act="invNS" ${lk.length?'disabled':''}>착공 ${won(NS.down)}</button></div>`;}
+function stadMult(k){const ns=nsOpen();return stadMult0(k)*(ns?(k==='att'?1.15:k==='rev'?1.12:k==='merch'?1.15:1):1);}
+function stadMult0(k){const st=inv().stad;return k==='att'?(st.board?1.03:1)*(st.seat?1.06:1)*(st.food?1.03:1):k==='rev'?(st.sky?1.08:1):k==='merch'?(st.food?1.1:1):1;}
+function stadMaint(){return r1(Object.keys(inv().stad).reduce((a,k)=>a+STAD[k].c*0.08,0)+(nsOpen()?NS.maint:0));}
 function campOf(){const c=inv().camp;return c&&c.y===S.year?CAMP.find(x=>x.k===c.k)||CAMP[0]:null;}
 function invSeasonStart(first){
   const I=inv();let tot=0;const parts=[];
   if(I.ana){const c=ANA[I.ana].c;tot+=c;parts.push(`전력분석 ${won(c)}`);}
   const mt=stadMaint();if(mt){tot+=mt;parts.push(`구장 시설 유지비 ${won(mt)}`);}
+  if(I.ns&&!I.ns.done&&I.ns.left.length){const c=I.ns.left.shift();tot+=c;parts.push(`신구장 분할금 ${won(c)}`);if(!I.ns.left.length){I.ns.done=S.year;S.fans=clamp(S.fans+10,0,100);S.owner=clamp(S.owner+5,0,100);news(`🎉 신구장 개장! 팬 여론 +10, 구단주 신뢰 +5.`,'good');}}
   const ck=I.campPick||'dom',cp=CAMP.find(x=>x.k===ck)||CAMP[0];I.camp={y:S.year,k:cp.k};I.campPick=null;tot+=cp.c;parts.push(`스프링캠프(${cp.n}) ${won(cp.c)}`);
   if(cp.fm)for(const p of T(S.user).roster.map(P))if(p)p.fm=clamp((p.fm||0)+cp.fm,-1,1);
   if(cp.k==='us')for(const p of T(S.user).roster.map(P))if(p&&p.age<=25&&rand()<0.3){for(const k of (isP(p)?['stf','ctl']:['con','pow','eye']))p[k]=clamp(p[k]+1,20,95);}
   S.cash-=tot;if(S.fin)S.fin.inv=(S.fin.inv||0)+tot;
+  {const fc=fixedCosts();S.cash-=fc.tot;if(S.fin)S.fin.fix=(S.fin.fix||0)+fc.tot;news(`🧾 고정 지출 ${won(fc.tot)}: 선수단 보험·의료 ${won(fc.ins)}, 구장 노후 보수 ${won(fc.fac)}, 원정 이동·숙박 ${won(fc.trv)}.`,'');}
   news(`💸 시즌 준비 비용 ${won(tot)}: ${parts.join(', ')}.${cp.fm?` 스프링캠프 효과로 선수단 컨디션이 올라왔어요.`:''}`,'');
 }
 function invHtml(){
@@ -996,7 +1006,8 @@ function invHtml(){
    ${off?`<div class="stack" style="gap:4px;margin:6px 0 10px">${CAMP.map(c=>`<label class="row small" style="gap:8px;cursor:pointer"><input type="radio" name="camp" data-act="invCamp" data-arg="${c.k}" ${cp===c.k?'checked':''}> <b>${c.n}</b> <span class="muted">${won(c.c)} · ${c.d}</span></label>`).join('')}</div>`:'<p class="muted small" style="margin:4px 0 10px">캠프지는 오프시즌에 고를 수 있어요.</p>'}
    <div class="eyebrow">🏗️ 구장 시설 <span class="muted small">· 한 번 공사 · 매년 유지비 8% · 공사는 오프시즌에만</span></div>
    <div class="stack" style="gap:6px;margin-top:6px">${Object.entries(STAD).map(([k,x])=>`<div class="row small" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${x.i} <b>${x.n}</b> <span class="muted">${x.d}</span></span>${I.stad[k]?'<span class="tag f">완공</span>':`<button class="btn sm" data-act="invStad" data-arg="${k}" ${off?'':'disabled'}>공사 ${won(x.c)} (유지 연 ${won(r1(x.c*0.08))})</button>`}</div>`).join('')}</div>
-   <p class="muted small" style="margin:10px 0 0">구장 사용료: 홈경기마다 ${won(LEASE)} (시즌 약 ${won(r1(LEASE*72))})를 지자체에 냅니다.</p></div>`;
+   ${nsHtml()}
+   <p class="muted small" style="margin:10px 0 0">${nsOpen()?'구장 사용료: 신구장이라 면제.':`구장 사용료: 홈경기마다 ${won(LEASE)} (시즌 약 ${won(r1(LEASE*72))})를 지자체에 냅니다.`}<br>고정 지출(보험·구장 보수·원정 이동, 다음 시즌 약 ${(()=>{const fc=fixedCosts();return won(r1(fc.tot+0.7+0.25))})()})과 운영비는 단장 재임이 길어질수록 매년 늘어납니다.</p></div>`;
 }
 function farmPay(){const f=farmOf(T(S.user)),c=farmYearCost(f);if(c>0){S.cash-=c;S.fin.farm=(S.fin.farm||0)+c;}return c;}
 function eduOk(p){return p&&p.team===S.user&&p.age<=25&&!p.foreign&&!p.asia;}
@@ -1388,8 +1399,8 @@ function userGameEffects(res,post){
     if(!post&&S.day>=20){const rk=standings().indexOf(t)+1;att*=rk<=3?1.05:rk>=8?0.94:1;}
     if(S.boycott>S.day)att*=0.75;if(S.sellout>S.day)att=Math.max(att,23000+rand()*1000);
     att*=stadMult('att');
-    att=post?24000:Math.round(clamp(att,2500,24000));
-    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.6*stadMult('rev');if(!post){S.cash-=LEASE;S.fin.lease=(S.fin.lease||0)+LEASE;}
+    {const cap=nsOpen()?30000:24000;att=post?cap:Math.round(clamp(att,2500,cap));}
+    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.6*stadMult('rev');if(!post&&!nsOpen()){S.cash-=LEASE;S.fin.lease=(S.fin.lease||0)+LEASE;}
     S.cash+=rev;S.fin.ticket+=rev;
     if(!post){S.fin.att+=att;S.fin.homeG++;S.fans=clamp(S.fans+[0.15,0,-0.2][S.ticket],0,100);}
   }
@@ -1971,7 +1982,7 @@ function enterReview(){
     else if(rr>=3&&rr<=5&&!sw&&S.target<=3)add(-2,'가을야구 첫판 탈락');
     const ha=S.fin.homeG?S.fin.att/S.fin.homeG:null;if(ha&&S.prevAtt){const r=ha/S.prevAtt-1;add(r<=-0.1?-2:r>=0.1?1:0,`평균 관중 ${r>=0?'+':''}${Math.round(r*100)}%`);}
   }
-  if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}else if(S.cash>60){delta+=2;lines.push('흑자 운영 +2');}
+  if(S.cash<-30){delta-=22;lines.push('운영 자금 대규모 적자 -22');}else if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}else if(S.cash>60){delta+=2;lines.push('흑자 운영 +2');}
   if(delta>18){lines.push(`한 시즌 신뢰 상승 한도 +18 (원래 +${delta})`);delta=18;}
   {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot'&&!x.reb).length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
     const md=ig*2+oc-og*3-ib*2;if(mv.length&&md){delta+=md;lines.push(`선수 이동 평가 (영입 성공 ${ig} · 잘 보냄 ${oc} · 놓친 선수 활약 ${og} · 영입 실패 ${ib}) ${md>0?'+':''}${md}`);}}
@@ -2959,7 +2970,9 @@ const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 
   {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
   {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
 const BC_BASE=46;
-function opsDay(){return 0.42+Math.min(0.06,(S.history||[]).length*0.01);}
+function opsDay(){return 0.42+Math.min(0.30,(S.history||[]).length*0.02);}
+function tenY(){return (S.history||[]).length;}
+function fixedCosts(){const y=tenY(),pay=cashPay(T(S.user));const ins=r1(1+pay*0.05),fac=r1(Math.min(12,y*0.7)),trv=r1(Math.min(5,1.5+y*0.25));return {ins,fac,trv,tot:r1(ins+fac+trv)};}
 const BC_RANK=[6,4,3,2,1,0,-1,-2,-3,-4];
 function aiBudget(t){if(t.budget==null){t.plv=t.plv??2;t.budget=84+PARENT[t.plv].bc;}return t.budget;}
 function aiParentShift(){for(const t of S.teams){if(t.id===S.user)continue;const r=rand();t.plv=t.plv??2;
@@ -4785,7 +4798,7 @@ function capLeagueHtml(){
 }
 function renderOffice(){
   const ut=T(S.user),f=S.fin||{ticket:0,bc:0,pay:0,ops:0,tax:0,release:0,att:0,homeG:0},pr=capPayroll(ut);
-  const rev=f.ticket+f.bc+(f.merch||0)+(f.spon||0)+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0)+(f.inv||0)+(f.lease||0)+(f.merchCost||0)+(f.farm||0);
+  const rev=f.ticket+f.bc+(f.merch||0)+(f.spon||0)+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0)+(f.inv||0)+(f.fix||0)+(f.lease||0)+(f.merchCost||0)+(f.farm||0);
   const g=S.gmc;
   return `<div class="grid">
    ${g?`<div class="card"><div class="card-h"><h2>단장 계약</h2><span class="muted small">${esc(S.gm||'')} 단장</span></div>
@@ -4793,7 +4806,7 @@ function renderOffice(){
     <p class="muted small" style="margin:10px 0 0">계약 마지막 시즌이 끝났을 때 구단주 신뢰가 50 이상이면 재계약을 제안받습니다.</p></div>`:''}
    <div class="card"><div class="card-h"><h2>재정 (${S.year})</h2><span class="muted small">운영 자금 ${won(S.cash)}</span></div>
     <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.spon?`<dt>메인 스폰서</dt><dd>${won(f.spon)}</dd>`:''}${f.merch?`<dt>굿즈 매출</dt><dd>${won(f.merch)}</dd>`:''}${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}${f.parent>0?`<dt>모기업 특별 지원</dt><dd>${won(f.parent)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
-     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}${f.merchCost?`<dt>굿즈 제작비</dt><dd>-${won(f.merchCost)}</dd>`:''}${f.inv?`<dt>구단 투자 (분석·캠프·시설)</dt><dd>-${won(f.inv)}</dd>`:''}${f.lease?`<dt>구장 사용료</dt><dd>-${won(f.lease)}</dd>`:''}${f.farm?`<dt>2군 육성 투자</dt><dd>-${won(f.farm)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
+     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}${f.merchCost?`<dt>굿즈 제작비</dt><dd>-${won(f.merchCost)}</dd>`:''}${f.inv?`<dt>구단 투자 (분석·캠프·시설)</dt><dd>-${won(f.inv)}</dd>`:''}${f.fix?`<dt>고정 지출 (보험·보수·이동)</dt><dd>-${won(f.fix)}</dd>`:''}${f.lease?`<dt>구장 사용료</dt><dd>-${won(f.lease)}</dd>`:''}${f.farm?`<dt>2군 육성 투자</dt><dd>-${won(f.farm)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
      <dt>평균 관중</dt><dd>${f.homeG?Math.round(f.att/f.homeG).toLocaleString('ko-KR'):'-'}명</dd></dl></div>
    ${bizHtml()}
    ${invHtml()}
@@ -5135,6 +5148,7 @@ function act(a,v,el,e){
       news(`${c.name} 감독과 ${c.want}년 연봉 ${won(c.sal)}에 계약했습니다 (${MGR_STYLES[c.style].n}).`,'good');toast(`${c.name} 감독 취임`);commit();return;}
     case 'invAna':{const I=inv(),n=+v,o=I.ana||0;if(S.phase==='post')return;if(n>o&&S.phase==='season'){const c=r1((ANA[n].c-ANA[o].c)*Math.max(0,(144-S.day)/144));S.cash-=c;if(S.fin)S.fin.inv=(S.fin.inv||0)+c;toast(`전력분석팀 강화 · ${won(c)} 지급`);}I.ana=n;news(`📊 전력분석팀: ${ANA[n].n}${ANA[n].c?` (연 ${won(ANA[n].c)})`:''}`);commit();return;}
     case 'invCamp':inv().campPick=v;commit();return;
+    case 'invNS':{const I=inv();if(I.ns||nsLock().length)return;S.cash-=NS.down;if(S.fin)S.fin.inv=(S.fin.inv||0)+NS.down;I.ns={y:S.year,left:[...NS.inst]};S.owner=clamp(S.owner+3,0,100);news(`🏗️ 신구장 착공! 착공금 ${won(NS.down)}를 냈어요. 앞으로 두 시즌 동안 ${NS.inst.map(won).join(', ')}를 나눠 냅니다.`,'good');toast('신구장 착공');commit();return;}
     case 'invStad':{const I=inv(),x=STAD[v];if(!x||I.stad[v]||S.phase!=='off')return;S.cash-=x.c;if(S.fin)S.fin.inv=(S.fin.inv||0)+x.c;I.stad[v]=S.year;if(v==='board')S.fans=clamp(S.fans+3,0,100);if(v==='museum'){S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+2,0,100);}news(`🏗️ ${x.n} 공사 완료 (${won(x.c)}). ${x.d}.`,'good');toast(`${x.n} 완공`);commit();return;}
     case 'retOffer':{const [a,b]=String(v).split(':').map(Number);retOffer(a,!!b);commit();return;}
     case 'rnLater':(S.renewAsk||[]).shift();commit();return;
@@ -5254,8 +5268,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-34';
+const APP_VER='2026.12.05-35';
 const CHANGELOG=[
+ {v:'2026.12.05-35',d:'12월 5일',t:'신구장 · 고정 지출',items:['장기 재임 단장 전용 신구장 건설 추가','재임 기간에 따라 늘어나는 고정 지출 추가']},
  {v:'2026.12.05-34',d:'12월 5일',t:'구단 투자',items:['전력분석팀 · 스프링캠프 · 구장 시설 투자 추가','구장 사용료 추가']},
  {v:'2026.12.05-33',d:'12월 5일',t:'멀티 포지션 표시',items:['주 포지션과 가능 포지션 구분 표시']},
  {v:'2026.12.05-32',d:'12월 5일',t:'레전드 은퇴 권유',items:['기량이 떨어진 레전드 선수 은퇴 권유 기능 추가']},

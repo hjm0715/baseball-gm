@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796446250"></script>
-<script src="firebase-adapter.js?v=1796446250"></script>
-<script src="analytics.js?v=1796446250"></script>
+<script src="config.js?v=1796450249"></script>
+<script src="firebase-adapter.js?v=1796450249"></script>
+<script src="analytics.js?v=1796450249"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1466,6 +1466,39 @@ function evtResolve(i){
     case 'slump':if(!ok)break;if(i===0){outFor(p,10,'조정');p.fm=0.4;news(`${jos(p.name,'을','를')} 2군에서 재정비하게 했어요.`);}else news(`${jos(p.name,'을','를')} 믿고 계속 기용해요.`);break;
   }
   ensureLineup(ut);
+}
+/* ---------- 컨디션 관리 (백업 기용) ---------- */
+function condList(){
+  if(S.phase!=='season')return [];const t=T(S.user),sk=S.condSkip||{},out=[];
+  t.lineup.forEach((e,i)=>{const p=P(e.id);if(p&&p.act&&!p.inj&&(p.fm||0)<=-0.4&&!((sk[p.id]||0)>S.day))out.push({p,sl:{type:'lu',i,pos:e.pos}});});
+  t.rot.forEach((id,i)=>{const p=P(id);if(p&&p.act&&!p.inj&&(p.fm||0)<=-0.4&&!((sk[p.id]||0)>S.day))out.push({p,sl:{type:'rot',i}});});
+  return out;
+}
+function condCands(sl){
+  const t=T(S.user),inL=new Set(t.lineup.map(e=>e.id)),room=activeCount(t)<ACT_MAX+1;
+  let c=t.roster.map(P).filter(q=>q&&!q.inj&&(q.act||room)&&q.id!==t.cl);
+  if(sl.type==='lu')c=c.filter(q=>!isP(q)&&!inL.has(q.id)).map(q=>({q,sc:ovr(q)+(q.fm||0)*10+(q.pos===sl.pos?8:sl.pos==='C'?-25:sl.pos==='DH'?0:-6)-(q.act?0:2)}));
+  else c=c.filter(q=>isP(q)&&!t.rot.includes(q.id)).map(q=>({q,sc:ovr(q)+(q.fm||0)*10+(q.pos==='SP'?6:-4)+(q.sta-50)*0.1-(q.act?0:2)}));
+  return c.sort((a,b)=>b.sc-a.sc).slice(0,3).map(x=>x.q);
+}
+function condHtml(){
+  const L=condList();if(!L.length)return '';
+  return `<div class="card span2"><div class="card-h"><h2>🩺 컨디션 관리</h2><span class="muted small">컨디션이 떨어진 주전 · 백업 기용 선택</span></div>
+   <p class="muted small" style="margin:0 0 8px">쉬게 하면 컨디션이 회복되지만 그동안 백업이 뛰어요. 타자는 3경기, 선발투수는 한 턴(5경기) 쉽니다.</p>
+   ${L.map(({p,sl})=>{const cs=condCands(sl);return `<div style="padding:8px 0;border-top:1px solid var(--line)">
+     <div><b>${esc(p.name)}</b> <span class="muted small">${slotText(sl)} · OVR ${ovr(p)}</span> ${(p.fm||0)<=-0.5?'<span class="tag" title="슬럼프">🥶 슬럼프</span>':'<span class="tag">컨디션 저하</span>'}</div>
+     <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">${cs.map(q=>`<button class="btn small" data-act="condSub" data-arg="${p.id}:${q.id}">${esc(q.name)} 기용 <span class="muted">${POS_KO[q.pos]} · OVR ${ovr(q)}${q.act?'':' · 2군'}${(q.fm||0)>=0.5?' 🔥':''}</span></button>`).join('')||'<span class="muted small">쓸 수 있는 백업이 없어요.</span>'}
+     <button class="btn small" data-act="condKeep" data-arg="${p.id}">그대로 기용</button></div></div>`;}).join('')}</div>`;
+}
+function condSub(pid,qid){
+  const t=T(S.user),p=P(pid),q=P(qid);if(!p||!q||p.team!==S.user||q.team!==S.user)return;
+  const sl=slotOf(t,p);if(!sl)return;
+  outFor(p,sl.type==='rot'?5:3,'휴식');p.fm=Math.max(p.fm||0,0)+0.1;
+  if(!q.act)q.act=true;
+  if(sl.type==='lu'){const j=t.lineup.findIndex(e=>e.id===p.id);if(j>=0)t.lineup[j]={id:q.id,pos:sl.pos};}
+  else if(sl.type==='rot'){t.rot[sl.i]=q.id;}
+  ensureLineup(t);
+  news(`🔄 ${jos(p.name,'을','를')} 쉬게 하고 ${jos(q.name,'을','를')} ${sl.type==='rot'?'대체 선발로':'대신'} 기용합니다.`);
 }
 function absHtml(){
   if(S.phase!=='season')return '';const ut=T(S.user);
@@ -3909,7 +3942,7 @@ function renderHome(){
   const left=144-S.day;
   return `<div class="grid">
     ${evtHtml()}
-    ${absHtml()}
+    ${condHtml()}${absHtml()}
     <div class="card span2"><div class="card-h"><h2>${S.day+1}일차 경기</h2><span class="muted small">남은 경기 ${left} · 트레이드 마감 ${S.day<DEADLINE?`D-${DEADLINE-S.day}`:'지남'}</span></div>
       ${match}
       <div class="btn-group" style="margin-top:14px">
@@ -4851,6 +4884,8 @@ function act(a,v,el,e){
     case 'milAll':ui.milAll=!ui.milAll;render();return;
     case 'milApp':{const id=+v,a=S.milApp=S.milApp||[],i=a.indexOf(id);if(i>=0)a.splice(i,1);else{const p=P(id);if(!p||p.age>28||p.age<21){toast('상무는 21~28세만 지원할 수 있어요.');return;}if(a.length>=3){toast('상무 지원은 한 해 3명까지예요.');return;}a.push(id);}commit();return;}
     case 'evtPick':evtResolve(+v);commit();return;
+    case 'condSub':{const [a,b]=String(v).split(':').map(Number);condSub(a,b);commit();return;}
+    case 'condKeep':(S.condSkip=S.condSkip||{})[+v]=S.day+7;commit();return;
     case 'rgY':ui.rgY=+v;render();return;
     case 'compPopOk':(S.compLost||[]).forEach(c=>c.pop=0);commit();return;
     case 'compLostOk':(S.compLost||[]).forEach(c=>c.seen=1);commit();return;
@@ -5021,8 +5056,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-24';
+const APP_VER='2026.12.05-25';
 const CHANGELOG=[
+ {v:'2026.12.05-25',d:'12월 5일',t:'컨디션 관리',items:['컨디션이 떨어진 주전 대신 백업 기용 기능 추가']},
  {v:'2026.12.05-24',d:'12월 5일',t:'KBO 흐름 반영 · 재정',items:['시즌마다 바뀌는 공인구(타고투저 · 투고타저) 추가','장기 플레이 시 선수 능력치 인플레이션 완화','포스트시즌 정규시즌 1위 이점 강화','구단 운영자금 압박 강화']},
  {v:'2026.12.05-23',d:'12월 5일',t:'밸런스 패치',items:['구단 간 전력 차이 · 경기 변수 조정','단장 해임 기준 강화','우승 경쟁팀과의 트레이드 조건 강화','타격 · 선수 성장 밸런스 조정']},
  {v:'2026.12.05-22',d:'12월 5일',t:'병역 알림',items:['병역 면제 · 전역 선수 알림 추가']},

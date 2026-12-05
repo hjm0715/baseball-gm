@@ -1014,6 +1014,10 @@ function ensureLineup(t){
   if(t.id===S.user)minActive(t);
   const on=new Set(t.roster);
   t.lineup=t.lineup.filter(e=>on.has(e.id)&&!isP(P(e.id))&&(P(e.id).act||P(e.id).il));
+  {const ids=new Set();t.lineup=t.lineup.filter(e=>!ids.has(e.id)&&ids.add(e.id));
+   for(const pos of POS){const d=t.lineup.filter(e=>e.pos===pos);if(d.length<2)continue;
+     d.sort((a,b)=>((P(b.id).pos===pos)-(P(a.id).pos===pos))||ovr(P(b.id))-ovr(P(a.id)));
+     for(const e of d.slice(1)){const taken=new Set(t.lineup.map(x=>x.pos)),miss=POS.filter(x=>!taken.has(x)),np=P(e.id).pos;e.pos=miss.includes(np)?np:miss.includes('DH')?'DH':(miss[0]||e.pos);}}}
   const inL=new Set(t.lineup.map(e=>e.id));
   const bench=hitters(t).filter(p=>!inL.has(p.id)&&p.act).sort((a,b)=>ovr(b)-ovr(a));
   while(t.lineup.length<9&&bench.length){
@@ -1435,7 +1439,7 @@ const OUT_LBL={휴식:['휴식','cl','휴식을 마치고 복귀'],징계:['출�
 function outLbl(p){return p.outWhy&&OUT_LBL[p.outWhy]?OUT_LBL[p.outWhy][0]:'부상';}
 function returnFromIL(t,p,why){
   const rt=why&&OUT_LBL[why]?OUT_LBL[why][2]:'부상에서 복귀';
-  const sl=p.injSlot,auto=S.autoReturn!==false;p.injSlot=null;let down=null;
+  const sl=p.injSlot,auto=S.autoReturn!==false;p.injSlot=null;let down=null,placed=true;
   if(activeCount(t)>=ACT_MAX){
     if(!auto||!sl){news(`${p.name} ${rt}. 1군 엔트리가 꽉 차 2군에서 대기합니다.`);return;}
     const inL=new Set(t.lineup.map(e=>e.id));
@@ -1445,14 +1449,15 @@ function returnFromIL(t,p,why){
   }
   p.act=true;
   if(auto&&sl){
-    if(sl.type==='lu'){const cur=t.lineup.findIndex(e=>e.id===p.id);
-      if(cur<0){const i=Math.min(sl.i,t.lineup.length-1);if(i>=0)t.lineup[i]={id:p.id,pos:sl.pos};else t.lineup.push({id:p.id,pos:sl.pos});}
-      else if(cur!==sl.i&&sl.i<t.lineup.length){[t.lineup[cur],t.lineup[sl.i]]=[t.lineup[sl.i],t.lineup[cur]];t.lineup[sl.i].pos=sl.pos;}}
+    if(sl.type==='lu'){let cur=t.lineup.findIndex(e=>e.id===p.id);
+      if(cur<0){const j=t.lineup.findIndex(e=>e.pos===sl.pos);
+        if(j>=0){t.lineup[j]={id:p.id,pos:sl.pos};cur=j;}else if(t.lineup.length<9){t.lineup.push({id:p.id,pos:sl.pos});cur=t.lineup.length-1;}else placed=false;}
+      if(cur>=0&&cur!==sl.i&&sl.i<t.lineup.length){[t.lineup[cur],t.lineup[sl.i]]=[t.lineup[sl.i],t.lineup[cur]];}}
     else if(sl.type==='rot'){if(!t.rot.includes(p.id)){if(sl.i<t.rot.length)t.rot[sl.i]=p.id;else t.rot.push(p.id);}if(t.cl===p.id)t.cl=null;}
     else if(sl.type==='cl'){t.rot=t.rot.filter(x=>x!==p.id);t.cl=p.id;}
   }
   ensureLineup(t);
-  news(`${p.name} ${rt}, 1군 등록${auto&&sl?` · ${slotText(sl)}로 다시 나섭니다`:''}${down?` (자리를 비우려고 ${down.name} 말소)`:''}`,'good');
+  news(`${p.name} ${rt}, 1군 등록${auto&&sl&&placed?` · ${slotText(sl)}로 다시 나섭니다`:auto&&sl?' · 라인업 자리는 직접 정해 주세요':''}${down?` (자리를 비우려고 ${down.name} 말소)`:''}`,'good');
 }
 function simDay(){
   if(S.phase!=='season')return;
@@ -4951,8 +4956,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-19';
+const APP_VER='2026.12.05-20';
 const CHANGELOG=[
+ {v:'2026.12.05-20',d:'12월 5일',t:'오류 수정',items:['부상 선수 복귀 시 포지션이 겹치던 오류 수정']},
  {v:'2026.12.05-19',d:'12월 5일',t:'오류 수정',items:['두 번째 시즌부터 돌발 상황이 나오지 않던 오류 수정']},
  {v:'2026.12.05-18',d:'12월 5일',t:'현실감 리뉴얼',items:['유망주 성장 속도 조정 · 성장 정체 추가','부상 빈도 · 노쇠화 조정','팀 분위기 흐름 추가','선수 컨디션 영향 확대']},
  {v:'2026.12.05-17',d:'12월 5일',t:'오류 수정',items:['일부 화면이 열리지 않던 오류 수정']},

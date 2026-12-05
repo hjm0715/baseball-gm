@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796453055"></script>
-<script src="firebase-adapter.js?v=1796453055"></script>
-<script src="analytics.js?v=1796453055"></script>
+<script src="config.js?v=1796453232"></script>
+<script src="firebase-adapter.js?v=1796453232"></script>
+<script src="analytics.js?v=1796453232"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -745,7 +745,7 @@ function merchWhyNot(k,pid){
   if(S.phase==='season'&&S.day>=136&&d.days)return '시즌이 얼마 안 남음';
   return '';
 }
-function merchEst(k,pid){const d=MERCH[k],dm=d.ph==='off'?clamp(0.5+S.fans/100,0.4,1.5):merchDem();let g=d.base*dm;if(k==='star')g*=0.5+popOf(P(pid))*0.45;const m=mz();return g*0.8*Math.max(0.6,1-0.1*(m.done.length+m.run.length));}
+function merchEst(k,pid){const d=MERCH[k],dm=d.ph==='off'?clamp(0.5+S.fans/100,0.4,1.5):merchDem();let g=d.base*dm;if(k==='star')g*=0.5+popOf(P(pid))*0.45;const m=mz();return g*0.8*stadMult('merch')*Math.max(0.6,1-0.1*(m.done.length+m.run.length));}
 function merchLaunch(k,pid){
   const d=MERCH[k],m=mz();const wn=merchWhyNot(k,pid);if(wn)return wn;
   S.cash-=d.cost;S.fin.merchCost=(S.fin.merchCost||0)+d.cost;
@@ -966,6 +966,37 @@ function aiFarmPlan(){
     if(room<-3){f.c=Math.max(0,f.c-1);f.s=Math.max(0,f.s-1);}
     while(f.c+f.f+f.s>5){const k=['c','f','s'].filter(k=>f[k]>0).sort((a,b)=>f[b]-f[a])[0];f[k]--;}
     if(rand()<0.25){const k=pick(['c','f','s']);f[k]=Math.max(0,f[k]-1);}}
+}
+/* ---------- 구단 투자: 전력분석 · 스프링캠프 · 구장 시설 ---------- */
+const ANA=[{n:'없음',c:0},{n:'데이터 분석원 2명',c:2},{n:'트래킹 데이터 도입',c:4},{n:'전력분석 센터',c:7}];
+const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:0.5,fm:0,inj:1,d:'비용은 싸지만 효과는 없어요.'},{k:'tw',n:'대만 가오슝',c:2.5,fm:0.1,inj:0.9,d:'따뜻한 날씨로 컨디션 소폭 상승.'},{k:'jp',n:'일본 오키나와',c:4.5,fm:0.2,inj:0.85,d:'연습경기 상대가 많아 개막 컨디션과 초반 부상 예방에 좋아요.'},{k:'us',n:'미국 애리조나',c:7,fm:0.25,inj:0.8,d:'최고 시설. 25세 이하 선수가 성장할 기회도 생겨요.'}];
+const STAD={board:{n:'대형 전광판 교체',i:'📺',c:6,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:12,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:15,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:8,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:5,d:'팬 여론 +2, 구단주 신뢰 +2'}};
+const LEASE=0.07;
+function inv(){return S.inv=S.inv||{ana:0,camp:null,stad:{}};}
+function stadMult(k){const st=inv().stad;return k==='att'?(st.board?1.03:1)*(st.seat?1.06:1)*(st.food?1.03:1):k==='rev'?(st.sky?1.08:1):k==='merch'?(st.food?1.1:1):1;}
+function stadMaint(){return r1(Object.keys(inv().stad).reduce((a,k)=>a+STAD[k].c*0.08,0));}
+function campOf(){const c=inv().camp;return c&&c.y===S.year?CAMP.find(x=>x.k===c.k)||CAMP[0]:null;}
+function invSeasonStart(first){
+  const I=inv();let tot=0;const parts=[];
+  if(I.ana){const c=ANA[I.ana].c;tot+=c;parts.push(`전력분석 ${won(c)}`);}
+  const mt=stadMaint();if(mt){tot+=mt;parts.push(`구장 시설 유지비 ${won(mt)}`);}
+  const ck=I.campPick||'dom',cp=CAMP.find(x=>x.k===ck)||CAMP[0];I.camp={y:S.year,k:cp.k};I.campPick=null;tot+=cp.c;parts.push(`스프링캠프(${cp.n}) ${won(cp.c)}`);
+  if(cp.fm)for(const p of T(S.user).roster.map(P))if(p)p.fm=clamp((p.fm||0)+cp.fm,-1,1);
+  if(cp.k==='us')for(const p of T(S.user).roster.map(P))if(p&&p.age<=25&&rand()<0.3){for(const k of (isP(p)?['stf','ctl']:['con','pow','eye']))p[k]=clamp(p[k]+1,20,95);}
+  S.cash-=tot;if(S.fin)S.fin.inv=(S.fin.inv||0)+tot;
+  news(`💸 시즌 준비 비용 ${won(tot)}: ${parts.join(', ')}.${cp.fm?` 스프링캠프 효과로 선수단 컨디션이 올라왔어요.`:''}`,'');
+}
+function invHtml(){
+  const I=inv(),off=S.phase==='off',cp=I.campPick||'dom',lc=campOf();
+  return `<div class="card span2"><div class="card-h"><h2>🏟️ 구단 투자</h2><span class="muted small">운영 자금 ${won(S.cash)} · 매 시즌 시작 때 정산</span></div>
+   <div class="eyebrow">📊 전력분석팀 <span class="muted small">· 매년 비용 · 우리 타선 집중력 상승, 상대 타자 공략</span></div>
+   <div class="btn-group" style="margin:6px 0 4px;flex-wrap:wrap">${ANA.map((a,i)=>`<button class="btn sm ${I.ana===i?'primary':''}" data-act="invAna" data-arg="${i}" ${S.phase==='post'?'disabled':''}>${a.n}${a.c?` · 연 ${won(a.c)}`:''}</button>`).join('')}</div>
+   <p class="muted small" style="margin:0 0 10px">시즌 중에 올리면 남은 경기 비율만큼 바로 냅니다. 내리면 다음 시즌부터 절약돼요.</p>
+   <div class="eyebrow">✈️ 스프링캠프 <span class="muted small">· ${off?'다음 시즌 캠프지를 고르세요':`올해: ${lc?lc.n:'-'}`}</span></div>
+   ${off?`<div class="stack" style="gap:4px;margin:6px 0 10px">${CAMP.map(c=>`<label class="row small" style="gap:8px;cursor:pointer"><input type="radio" name="camp" data-act="invCamp" data-arg="${c.k}" ${cp===c.k?'checked':''}> <b>${c.n}</b> <span class="muted">${won(c.c)} · ${c.d}</span></label>`).join('')}</div>`:'<p class="muted small" style="margin:4px 0 10px">캠프지는 오프시즌에 고를 수 있어요.</p>'}
+   <div class="eyebrow">🏗️ 구장 시설 <span class="muted small">· 한 번 공사 · 매년 유지비 8% · 공사는 오프시즌에만</span></div>
+   <div class="stack" style="gap:6px;margin-top:6px">${Object.entries(STAD).map(([k,x])=>`<div class="row small" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${x.i} <b>${x.n}</b> <span class="muted">${x.d}</span></span>${I.stad[k]?'<span class="tag f">완공</span>':`<button class="btn sm" data-act="invStad" data-arg="${k}" ${off?'':'disabled'}>공사 ${won(x.c)} (유지 연 ${won(r1(x.c*0.08))})</button>`}</div>`).join('')}</div>
+   <p class="muted small" style="margin:10px 0 0">구장 사용료: 홈경기마다 ${won(LEASE)} (시즌 약 ${won(r1(LEASE*72))})를 지자체에 냅니다.</p></div>`;
 }
 function farmPay(){const f=farmOf(T(S.user)),c=farmYearCost(f);if(c>0){S.cash-=c;S.fin.farm=(S.fin.farm||0)+c;}return c;}
 function eduOk(p){return p&&p.team===S.user&&p.age<=25&&!p.foreign&&!p.asia;}
@@ -1202,7 +1233,7 @@ function simGame(hId,aId,rec,post){
   const maxInn=post?15:11;
   const M=tm.map(mgrOf);
   const dayC=tm.map(t=>{let c=clamp(norm(0,0.017),-0.04,0.04);if(!post&&S.phase==='season'&&S.day>=30&&t.w+t.l>0){const pc=t.w/(t.w+t.l);c-=(pc-0.5)*0.12;}if(!post&&S.day>=110&&raceOn(t))c+=0.004;return c;});
-  const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.016+(S.post&&S.post.seeds&&S.post.seeds[0]===tm[i].id?0.024:0):0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)}));
+  const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.016+(S.post&&S.post.seeds&&S.post.seeds[0]===tm[i].id?0.024:0):0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)+(tm[i].id===S.user?(inv().ana||0)*0.0015:0)-(tm[1-i].id===S.user?(inv().ana||0)*0.001:0)}));
   const spAdj=M.map(m=>(m.style==='starter'?12:m.style==='bullpen'?-15:0)+(m.pit-60)*0.15);
   const limit=(d,p)=>{const si=g.indexOf(d);return d.used[0]===p.id?55+p.sta*0.55+spAdj[si]:12+p.sta*0.35;};
 
@@ -1356,8 +1387,9 @@ function userGameEffects(res,post){
     if(S.champBoostYear===S.year)att*=1.1;
     if(!post&&S.day>=20){const rk=standings().indexOf(t)+1;att*=rk<=3?1.05:rk>=8?0.94:1;}
     if(S.boycott>S.day)att*=0.75;if(S.sellout>S.day)att=Math.max(att,23000+rand()*1000);
+    att*=stadMult('att');
     att=post?24000:Math.round(clamp(att,2500,24000));
-    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.6;
+    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.6*stadMult('rev');if(!post){S.cash-=LEASE;S.fin.lease=(S.fin.lease||0)+LEASE;}
     S.cash+=rev;S.fin.ticket+=rev;
     if(!post){S.fin.att+=att;S.fin.homeG++;S.fans=clamp(S.fans+[0.15,0,-0.2][S.ticket],0,100);}
   }
@@ -1662,7 +1694,7 @@ function simDay(){
       const p=P(id);
       if(p.act||p.il)p.svcDays=(p.svcDays||0)+1;
       if(p.inj>0){p.inj--;if(p.inj===0){p.il=false;const why=p.outWhy;p.outWhy=null;if(t.id===S.user)returnFromIL(t,p,why);}}
-      else if(p.act&&rand()<0.0021*(p.frag??(p.frag=0.6+rand()*0.9))*(p.age>=33?1.4:p.age>=30?1.15:1)*((p.injRisk||0)>S.day?4:1)){if(rand()<0.065){bigInjury(t,p);continue;}if(t.id===S.user)p.injSlot=slotOf(t,p);p.inj=injCut(t,ri(5,30));p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
+      else if(p.act&&rand()<0.0021*(t.id===S.user&&S.day<35&&campOf()?campOf().inj:1)*(p.frag??(p.frag=0.6+rand()*0.9))*(p.age>=33?1.4:p.age>=30?1.15:1)*((p.injRisk||0)>S.day?4:1)){if(rand()<0.065){bigInjury(t,p);continue;}if(t.id===S.user)p.injSlot=slotOf(t,p);p.inj=injCut(t,ri(5,30));p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
     }
     if(t.id!==S.user)autoLineup(t);
   }
@@ -3034,6 +3066,8 @@ function startSeason(first){
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.prevAtt=S.fin&&S.fin.homeG?S.fin.att/S.fin.homeG:null;
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
+  if(!first){const fc=farmYearCost(farmOf(T(S.user)));if(fc)S.fin.farm=fc;S.fin.scout=scout().sal;}
+  if(!first)try{invSeasonStart();}catch(e){console.warn(e);}
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
   try{spStart();}catch(e){console.warn(e);}
   try{aiFarmPlan();const fc=farmPay();if(fc>0)news(`🌱 2군 육성 투자 유지비 ${won(fc)}을 지급했습니다.`);}catch(e){console.warn(e);}
@@ -4751,7 +4785,7 @@ function capLeagueHtml(){
 }
 function renderOffice(){
   const ut=T(S.user),f=S.fin||{ticket:0,bc:0,pay:0,ops:0,tax:0,release:0,att:0,homeG:0},pr=capPayroll(ut);
-  const rev=f.ticket+f.bc+(f.merch||0)+(f.spon||0)+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0)+(f.merchCost||0)+(f.farm||0);
+  const rev=f.ticket+f.bc+(f.merch||0)+(f.spon||0)+(f.compIn||0)+(f.prize||0)+Math.max(0,f.parent||0),exp=Math.max(0,-(f.parent||0))+(f.scout||0)+(f.mgr||0)+f.pay+f.ops+f.tax+f.release+(f.comp||0)+(f.bonus||0)+(f.opt||0)+(f.inv||0)+(f.lease||0)+(f.merchCost||0)+(f.farm||0);
   const g=S.gmc;
   return `<div class="grid">
    ${g?`<div class="card"><div class="card-h"><h2>단장 계약</h2><span class="muted small">${esc(S.gm||'')} 단장</span></div>
@@ -4759,9 +4793,10 @@ function renderOffice(){
     <p class="muted small" style="margin:10px 0 0">계약 마지막 시즌이 끝났을 때 구단주 신뢰가 50 이상이면 재계약을 제안받습니다.</p></div>`:''}
    <div class="card"><div class="card-h"><h2>재정 (${S.year})</h2><span class="muted small">운영 자금 ${won(S.cash)}</span></div>
     <dl class="kv"><dt>입장 수입</dt><dd>${won(f.ticket)}</dd><dt>중계권·모기업 지원</dt><dd>${won(f.bc)}</dd>${f.spon?`<dt>메인 스폰서</dt><dd>${won(f.spon)}</dd>`:''}${f.merch?`<dt>굿즈 매출</dt><dd>${won(f.merch)}</dd>`:''}${f.prize?`<dt>우승 상금</dt><dd>${won(f.prize)}</dd>`:''}${f.parent>0?`<dt>모기업 특별 지원</dt><dd>${won(f.parent)}</dd>`:''}<dt><b>수입 합계</b></dt><dd><b>${won(rev)}</b></dd>
-     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}${f.merchCost?`<dt>굿즈 제작비</dt><dd>-${won(f.merchCost)}</dd>`:''}${f.farm?`<dt>2군 육성 투자</dt><dd>-${won(f.farm)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
+     ${f.parent<0?`<dt>모기업 예산 회수</dt><dd>-${won(-f.parent)}</dd>`:''}${f.merchCost?`<dt>굿즈 제작비</dt><dd>-${won(f.merchCost)}</dd>`:''}${f.inv?`<dt>구단 투자 (분석·캠프·시설)</dt><dd>-${won(f.inv)}</dd>`:''}${f.lease?`<dt>구장 사용료</dt><dd>-${won(f.lease)}</dd>`:''}${f.farm?`<dt>2군 육성 투자</dt><dd>-${won(f.farm)}</dd>`:''}<dt>감독 연봉</dt><dd>-${won(f.mgr||0)}</dd>${f.scout?`<dt>스카우트 연봉</dt><dd>-${won(f.scout)}</dd>`:''}<dt>선수단 연봉</dt><dd>-${won(f.pay)}</dd><dt>구단 운영비</dt><dd>-${won(f.ops)}</dd><dt>방출 위약금</dt><dd>-${won(f.release)}</dd><dt>계약금 지급</dt><dd>-${won(f.bonus||0)}</dd><dt>옵션 지급</dt><dd>-${won(f.opt||0)}</dd><dt>FA 보상금 지급</dt><dd>-${won(f.comp||0)}</dd><dt>FA 보상금 수령</dt><dd>${won(f.compIn||0)}</dd><dt>캡 초과 제재금</dt><dd>-${won(f.tax)}</dd><dt><b>지출 합계</b></dt><dd><b>-${won(exp)}</b></dd>
      <dt>평균 관중</dt><dd>${f.homeG?Math.round(f.att/f.homeG).toLocaleString('ko-KR'):'-'}명</dd></dl></div>
    ${bizHtml()}
+   ${invHtml()}
    ${farmHtml()}
    ${capLeagueHtml()}
    ${frExHtml()}
@@ -5098,6 +5133,9 @@ function act(a,v,el,e){
       if(old&&old.yrs>0){const owed=sr(old.sal*(S.phase==='season'?(Math.max(0,(144-S.day)/144)+old.yrs-1):old.yrs));S.cash-=owed;if(S.fin)S.fin.release=(S.fin.release||0)+owed;old.yrs=0;S.mgrPool.push(old);news(`${old.name} 감독과 결별했습니다 (잔여 연봉 ${won(owed)} 지급).`);}
       c.yrs=c.want;c.w=0;c.l=0;c.hiredY=S.phase==='season'?S.year:S.year+1;t.mgr=c;S.cash-=c.sal;if(S.fin)S.fin.mgr=(S.fin.mgr||0)+c.sal;ui.confirm=null;
       news(`${c.name} 감독과 ${c.want}년 연봉 ${won(c.sal)}에 계약했습니다 (${MGR_STYLES[c.style].n}).`,'good');toast(`${c.name} 감독 취임`);commit();return;}
+    case 'invAna':{const I=inv(),n=+v,o=I.ana||0;if(S.phase==='post')return;if(n>o&&S.phase==='season'){const c=r1((ANA[n].c-ANA[o].c)*Math.max(0,(144-S.day)/144));S.cash-=c;if(S.fin)S.fin.inv=(S.fin.inv||0)+c;toast(`전력분석팀 강화 · ${won(c)} 지급`);}I.ana=n;news(`📊 전력분석팀: ${ANA[n].n}${ANA[n].c?` (연 ${won(ANA[n].c)})`:''}`);commit();return;}
+    case 'invCamp':inv().campPick=v;commit();return;
+    case 'invStad':{const I=inv(),x=STAD[v];if(!x||I.stad[v]||S.phase!=='off')return;S.cash-=x.c;if(S.fin)S.fin.inv=(S.fin.inv||0)+x.c;I.stad[v]=S.year;if(v==='board')S.fans=clamp(S.fans+3,0,100);if(v==='museum'){S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+2,0,100);}news(`🏗️ ${x.n} 공사 완료 (${won(x.c)}). ${x.d}.`,'good');toast(`${x.n} 완공`);commit();return;}
     case 'retOffer':{const [a,b]=String(v).split(':').map(Number);retOffer(a,!!b);commit();return;}
     case 'rnLater':(S.renewAsk||[]).shift();commit();return;
     case 'rnMgrOk':{const m=T(S.user).mgr;if(!m)return;const R0=mgrRecap(m);m.sal=R0.ask;m.yrs=R0.yrs;S.renewAsk=(S.renewAsk||[]).filter(x=>x!=='mgr');news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');toast('감독 재계약 완료');commit();return;}
@@ -5216,8 +5254,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-33';
+const APP_VER='2026.12.05-34';
 const CHANGELOG=[
+ {v:'2026.12.05-34',d:'12월 5일',t:'구단 투자',items:['전력분석팀 · 스프링캠프 · 구장 시설 투자 추가','구장 사용료 추가']},
  {v:'2026.12.05-33',d:'12월 5일',t:'멀티 포지션 표시',items:['주 포지션과 가능 포지션 구분 표시']},
  {v:'2026.12.05-32',d:'12월 5일',t:'레전드 은퇴 권유',items:['기량이 떨어진 레전드 선수 은퇴 권유 기능 추가']},
  {v:'2026.12.05-31',d:'12월 5일',t:'순위 경쟁',items:['정규시즌 순위 경쟁 강화','홈 순위표에 가을야구 커트라인 · 순위 경쟁 현황 추가']},

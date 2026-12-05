@@ -896,9 +896,9 @@ function farmDev(p,g){
 function injCut(t,d){const s=farmOf(t).s;return Math.max(1,Math.round(d*(1-0.1*s)));}
 function aiFarmPlan(){
   for(const t of S.teams){if(t.id===S.user)continue;const f=farmOf(t),md=teamMode(t),room=aiBudget(t)-capPayroll(t);
-    if(md==='rebuild'){f.c=Math.min(3,f.c+(room>5?1:0)+(rand()<0.4?1:0));if(room>8&&rand()<0.5)f.f=Math.min(3,f.f+1);f.s=Math.max(0,f.s-(rand()<0.3?1:0));}
+    if(md==='rebuild'){f.c=Math.min(3,f.c+(room>3?1:0)+(rand()<0.6?1:0));if(room>5&&rand()<0.7)f.f=Math.min(3,f.f+1);f.s=Math.max(0,f.s-(rand()<0.3?1:0));}
     else if(md==='contend'){f.s=Math.min(3,f.s+(room>3&&rand()<0.6?1:0));f.c=Math.max(0,f.c-(room<0&&rand()<0.5?1:0));}
-    else{if(rand()<0.3)f.c=clamp(f.c+(room>3?1:-1),0,2);}
+    else{if(rand()<0.5)f.c=clamp(f.c+(room>3?1:-1),0,room>6?3:2);if(room>6&&rand()<0.35)f.f=Math.min(2,f.f+1);}
     if(room<-3){f.c=Math.max(0,f.c-1);f.s=Math.max(0,f.s-1);}}
 }
 function farmPay(){const f=farmOf(T(S.user)),c=farmYearCost(f);if(c>0){S.cash-=c;S.fin.farm=(S.fin.farm||0)+c;}return c;}
@@ -1271,11 +1271,12 @@ function userGameEffects(res,post){
   if(us===1){
     const t=T(S.user),pct=t.w+t.l?t.w/(t.w+t.l):.5;
     const fsN=t.roster.filter(id=>isFranchise(P(id))).length;
-    let att=(6000+S.fans*120+(pct-.5)*14000+Math.min(3,fsN)*600)*[1.15,1,0.82][S.ticket]*(0.9+rand()*0.2);
+    let att=(6000+S.fans*120+(pct-.5)*20000+Math.min(3,fsN)*600)*[1.15,1,0.82][S.ticket]*(0.9+rand()*0.2);
     if(S.champBoostYear===S.year)att*=1.1;
+    if(!post&&S.day>=20){const rk=standings().indexOf(t)+1;att*=rk<=3?1.05:rk>=8?0.94:1;}
     if(S.boycott>S.day)att*=0.75;if(S.sellout>S.day)att=Math.max(att,23000+rand()*1000);
     att=post?24000:Math.round(clamp(att,2500,24000));
-    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.78;
+    const rev=att*[9000,12000,15500][S.ticket]/1e8*(post?1.5:1)*0.66;
     S.cash+=rev;S.fin.ticket+=rev;
     if(!post){S.fin.att+=att;S.fin.homeG++;S.fans=clamp(S.fans+[0.15,0,-0.2][S.ticket],0,100);}
   }
@@ -1333,7 +1334,7 @@ function simDay(){
   if(S.day>=DEADLINE-1)S.offers=[];
   else{if(S.day>3&&rand()<0.05&&tryOffer())S._offer=true;try{blockTick(0.13);}catch(e){console.warn(e);}}
   const pay=cashPay(T(S.user))/144;
-  S.cash-=pay+0.36;S.fin.pay+=pay;S.fin.ops+=0.36;
+  const od=opsDay();S.cash-=pay+od;S.fin.pay+=pay;S.fin.ops+=od;
   try{merchTick();}catch(e){console.warn(e);}
   if(S.day===45||S.day===100){try{parentEvent();}catch(e){}}
   try{evalTrades();}catch(e){}
@@ -2207,8 +2208,8 @@ function aiBids(){
       if(hb===t.id&&p.foreign&&!aiFKeep(p))continue;
       const keep=(hb===t.id&&(p.foreign?true:ovr(p)>=58))||(p.prev===t.id&&!p.foreign&&!p.asia&&ovr(p)>=55);
       if(!keep&&!(t.roster.length<26||ovr(p)>bar+1))continue;
-      if(rand()>(keep?0.9:isF(p)?0.5:clamp(0.38+(ovr(p)-55)*0.05,0.25,0.9)))continue;
-      const sal=sr(Math.min(askSalary(p)*(1+rand()*0.22),capFor(p)));
+      if(rand()>(keep?0.9:isF(p)?0.5:clamp(0.45+(ovr(p)-55)*0.06,0.3,0.97)))continue;
+      const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
       (p.bids=p.bids||[]).push({t:t.id,sal,yrs:Math.min(5,wantYears(p)+(faPref(p)==='total'&&rand()<0.4?1:0)),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
@@ -2219,11 +2220,11 @@ function aiBids(){
 function aiRaise(){
   for(const p of S.fa.map(P)){
     const rb=rankedBids(p);if(!rb.length)continue;
-    const top=rb[0],ask=askSalary(p),cap=Math.min(ask*1.45,capFor(p));
+    const top=rb[0],ask=askSalary(p),cap=Math.min(ask*1.6,capFor(p));
     for(const x of rb){
       if(x.b.t===S.user)continue;
       const t=T(x.b.t),dom=!p.foreign&&!p.asia;
-      const ok=ns=>!(dom&&capPayroll(t)+ns>Math.min(CAP*1.05,aiBudget(t)+3))&&!foreignRule(t,p,ns)&&!bidRule(t,p,ns);
+      const ok=ns=>!(dom&&capPayroll(t)+ns>Math.min(CAP*1.05,aiBudget(t)+6))&&!foreignRule(t,p,ns)&&!bidRule(t,p,ns);
       if(x===top){
         if(rb.length>1&&rand()<0.25){const ns=sr(Math.min(cap,x.b.sal*(1.01+rand()*0.04)));if(ns>x.b.sal&&ok(ns))x.b.sal=ns;}
         continue;
@@ -2529,6 +2530,8 @@ const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 
   {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
   {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
 const BC_BASE=46;
+function opsDay(){return 0.42+Math.min(0.06,(S.history||[]).length*0.01);}
+const BC_RANK=[6,4,3,2,1,0,-1,-2,-3,-4];
 function aiBudget(t){if(t.budget==null){t.plv=t.plv??2;t.budget=78+PARENT[t.plv].bc;}return t.budget;}
 function aiParentShift(){for(const t of S.teams){if(t.id===S.user)continue;const r=rand();t.plv=t.plv??2;
   if(t.plv===0)t.plv=r<0.45?1:0;else if(t.plv===3)t.plv=r<0.35?2:3;else t.plv=clamp(t.plv+(r<0.24?-1:r>0.8?1:0),0,3);
@@ -2576,6 +2579,7 @@ function bigInjury(t,p){
   else if(ovr(p)>=64)news(`[타 구단] ${T(p.team).short} ${p.name}, ${x[0]}으로 장기 이탈`);
 }
 function startSeason(first){
+  const prevTg=S.target,prevRk=S.history&&S.history[0]?(S.history[0].rr??S.history[0].rank):null;
   if((S.protPend||[]).length)settleAllProt();
   for(const c of [...(S.compPick||[])])settleComp(c,autoCompPick(c));
   if(!first)S.year++;
@@ -2619,7 +2623,10 @@ function startSeason(first){
       news(`[타 구단] ${t.short}, 샐러리캡을 맞추려고 ${c.name}(연봉 ${won(c.sal)}) 방출`);}
     autoLineup(t);}
   if(!first)aiParentShift();
-  const bc=first?BC_BASE:parentShift();S.cash+=bc;
+  let bc=first?BC_BASE:parentShift();
+  if(!first&&S.history&&S.history[0]){const h0=S.history[0],lr=h0.rr??h0.rank;if(lr>=1&&lr<=10){const adj=BC_RANK[lr-1]-(lr>=8?2:0);bc=Math.max(10,bc+adj);
+    news(adj>=0?`📺 지난 시즌 ${lr}위 성적 덕분에 중계권·모기업 지원이 ${won(adj)} 늘었습니다 (올해 ${won(bc)}).`:`📺 지난 시즌 ${lr}위 성적으로 중계권 배분과 모기업 지원이 ${won(-adj)} 줄었습니다 (올해 ${won(bc)}).`,adj>=0?'good':'bad');}}
+  S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.prevAtt=S.fin&&S.fin.homeG?S.fin.att/S.fin.homeG:null;
   S.fin={ticket:0,bc,pay:0,ops:0,tax:0,release:0,att:0,homeG:0,prize:0,mgr:0,parent:0};
@@ -2628,8 +2635,10 @@ function startSeason(first){
   try{aiFarmPlan();const fc=farmPay();if(fc>0)news(`🌱 2군 육성 투자 유지비 ${won(fc)}을 지급했습니다.`);}catch(e){console.warn(e);}
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
   S.lastStrike=-99;S.lastRelief=-99;
-  if((S.strikes||0)>0&&!first){news(`새 시즌이 시작되면서 지난 시즌 구단주 경고 ${S.strikes}회가 모두 초기화됐습니다. 새로운 마음으로 시작하세요.`,'good');}
-  S.strikes=0;
+  if((S.strikes||0)>0&&!first){
+    if(prevRk!=null&&prevRk<=prevTg){news(`지난 시즌 목표를 달성해 구단주 경고 ${S.strikes}회가 모두 초기화됐습니다.`,'good');S.strikes=0;}
+    else{const k=Math.max(0,S.strikes-1);news(k?`지난 시즌 목표를 달성하지 못해 구단주 경고가 ${k}회 남은 채로 시즌을 시작합니다.`:`새 시즌을 맞아 구단주 경고 1회가 감면됐습니다.`,k?'bad':'good');S.strikes=k;}
+  }else S.strikes=0;
   {const um=T(S.user).mgr;if(!first&&S.mgrAsk&&um&&um.id===S.mgrAsk){S.owner=clamp(S.owner-3,0,100);S.fans=clamp(S.fans-3,0,100);S.mgrDemand=2;news(`팬들이 원했던 감독 교체 없이 시즌을 맞았습니다. 단장에 대한 실망이 커집니다 (팬 -3, 구단주 신뢰 -3).`,'bad');}S.mgrAsk=null;}
   S.phase='season';
   news(`${S.year} 시즌 개막! 구단주 목표는 정규시즌 ${S.target}위 이내입니다.`,'good');
@@ -2686,9 +2695,10 @@ function isUntouchable(t,p){
 function tradeCheck(otId,giveIds,getIds){
   const give=giveIds.map(P).filter(Boolean),get=getIds.map(P).filter(Boolean);
   const otT=otId!=null?T(otId):null,av=p=>otT?aiValue(otT,p):tval(p);
-  const PKW=[1,0.8,0.65,0.55,0.5];
-  const gv=give.map(av).sort((a,b)=>b-a).reduce((x,v,i)=>x+v*(PKW[i]??0.45),0),tv=get.reduce((x,p)=>x+av(p),0);
-  const ratio=tv?gv/(tv*1.3):0;
+  const useless=p=>{if(!otT||p.age<=24)return false;const same=otT.roster.map(P).filter(x=>x&&(isP(p)?x.pos===p.pos:!isP(x))).map(ovr).sort((a,b)=>b-a);return ovr(p)<(same[(p.pos==='SP'?5:p.pos==='RP'?6:9)-1]??0)-2;};
+  const PKW=[1,0.7,0.5,0.35,0.25];
+  const gv=give.map(p=>av(p)*(useless(p)?0.6:1)).sort((a,b)=>b-a).reduce((x,v,i)=>x+v*(PKW[i]??0.2),0),tv=get.reduce((x,p)=>x+av(p),0);
+  const ratio=tv?gv/(tv*1.4):0;
   const ut=T(S.user),ot=otId!=null?T(otId):null;
   let block='';
   if(ot){
@@ -3588,7 +3598,7 @@ function hotSeat(){
   }
   if(S.fans>=70){cut+=4;gs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
   const good=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='in')===(x.flag==='hot'))&&!x.reb).length;if(good){cut+=Math.min(6,good*3);gs.push(`성공한 선수 이동 ${good}건`);}
-  sc=Math.max(0,sc-cut);
+  cut=Math.min(15,cut*0.6);sc=Math.max(0,sc-cut);
   const lv=sc<10?0:sc<22?1:sc<36?2:3;
   return {sc:Math.round(sc),lv,rs,gs,cut:Math.round(cut),name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
 }
@@ -3608,8 +3618,8 @@ function hotSeatCheck(){
     else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
     else if(S.day>=40&&((h.lv===3&&S.owner<35)||S.owner<18)&&!(gmYear()===1&&S.owner>=22))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
-  }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
-  else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
+  }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=30))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
+  else if(h.cut>=10&&S.owner<50){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
   try{fanTick();}catch(e){}
   if(S.owner<12&&S.fans<30&&S.day>=30)return fireMid(h);
 }
@@ -4763,8 +4773,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-8';
+const APP_VER='2026.12.05-9';
 const CHANGELOG=[
+ {v:'2026.12.05-9',d:'12월 5일',t:'난이도 조정',items:['구단 수입이 성적에 더 영향을 받도록 변경','구단 운영비 조정','AI 구단 FA · 트레이드 · 육성 강화','구단주 평가 강화']},
  {v:'2026.12.05-8',d:'12월 5일',t:'드래프트 추천',items:['스카우트 드래프트 추천 방식 변경']},
  {v:'2026.12.05-7',d:'12월 5일',t:'FA 보상 선택',items:['FA 보상을 보상선수 · 보상금 중에서 선택 가능']},
  {v:'2026.12.05-6',d:'12월 5일',t:'보상선수 알림',items:['보상선수로 떠난 선수 알림 추가']},

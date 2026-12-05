@@ -39,4 +39,7 @@ head='''<!doctype html>
 '''
 s=s.replace('<title>야구 단장실</title>\n','',1)
 open(os.path.join(d,'index.html'),'w',encoding='utf-8').write(head+s+'\n</body>\n</html>\n')
+import re,json
+mv=re.search(r"const APP_VER='([^']+)'",s);mt=re.search(r"\{v:'[^']+',d:'[^']*',t:'([^']*)'",s)
+open(os.path.join(d,'version.json'),'w',encoding='utf-8').write(json.dumps({'v':mv.group(1) if mv else VER,'t':mt.group(1) if mt else ''},ensure_ascii=False))
 print("index.html 생성 완료",len(s))

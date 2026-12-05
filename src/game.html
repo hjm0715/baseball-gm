@@ -1184,6 +1184,13 @@ function autoLineup(t){
   t.lineup=L.length===9?[L[3],L[1],L[0],L[2],L[4],L[5],L[6],L[7],L[8]]:L;
   autoStaff(t);
 }
+function luAuto(){return S.luMode!=='manual';}
+function autoDaily(t){const old=t.rot.slice(),oc=t.cl;autoLineup(t);const best=t.rot.slice();
+  const res=old.map(id=>best.includes(id)?id:null);for(const id of best)if(!res.includes(id)){const k=res.indexOf(null);if(k>=0)res[k]=id;else res.push(id);}
+  t.rot=res.filter(x=>x!=null).slice(0,5);if(oc!=null&&t.cl!==oc){const o=P(oc),n=P(t.cl);if(o&&o.act&&!o.inj&&!t.rot.includes(oc)&&n&&ovr(n)-ovr(o)<3)t.cl=oc;}}
+function luManual(){if(S.luMode!=='manual'){S.luMode='manual';setTimeout(()=>toast('직접 편성한 라인업을 유지할게요. 자동 편성은 라인업 화면에서 다시 켤 수 있어요.'),0);}}
+function luModeHtml(){return luAuto()?`<div class="note" style="margin:0 0 10px">🤖 <b>자동 편성 중</b> · 매 경기 전에 컨디션·부상을 반영한 최적 라인업과 로테이션으로 내보내요. 직접 바꾸면 그 편성을 그대로 유지해요.</div>`
+  :`<div class="note" style="margin:0 0 10px;border-color:var(--accent)">✋ <b>직접 편성 유지 중</b> · 단장님이 짠 라인업으로 경기에 나가요. 부상·휴식 선수만 자동으로 메워요. <button class="btn sm primary" data-act="luAutoOn">매 경기 자동 편성으로 돌아가기</button></div>`;}
 function autoStaff(t){
   const ps=pitchers(t).filter(p=>!p.inj&&p.act);
   const sp=ps.filter(p=>p.pos==='SP').sort((a,b)=>ovr(b)-ovr(a)).slice(0,5);
@@ -1777,6 +1784,7 @@ function returnFromIL(t,p,why){
 }
 function simDay(){
   if(S.phase!=='season')return;
+  try{if(luAuto()&&S.schedule[S.day].some(([h,a])=>h===S.user||a===S.user))autoDaily(T(S.user));}catch(e){console.warn(e);}
   for(const [h,a] of S.schedule[S.day]){
     const res=simGame(h,a,true,false);
     if(h===S.user||a===S.user){S.lastBox=makeBox(res);userGameEffects(res,false);}
@@ -4526,6 +4534,7 @@ function renderRoster(){
   return `<div class="grid two">
    ${releaseRecHtml()}
    <div class="card"><div class="card-h"><h2>선발 라인업</h2><span class="btn-group"><button class="btn sm" data-act="autoAct">1군 자동 구성</button><button class="btn sm" data-act="autoLU">라인업 자동 편성</button></span></div>
+    ${luModeHtml()}
     <label class="row small" style="gap:8px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" id="autoRet" data-act="autoRet" ${S.autoReturn!==false?'checked':''}> 부상에서 돌아온 주전(라인업·선발·마무리)은 원래 자리로 자동 복귀</label>
     <div class="lu">${t.lineup.map((e,i)=>{const p=P(e.id);return `<div class="lu-row"><span class="ord">${i+1}</span>
       <select data-chg="lu-id" data-i="${i}" aria-label="${i+1}번 타자">${hOpts(e.id)}</select>
@@ -5397,12 +5406,14 @@ function act(a,v,el,e){
     case 'cloudSaveNow':clearTimeout(cloud.timer);cloud.lastStr='';cloudSave();toast('Claude 계정에 저장합니다.');return;
     case 'cloudDismiss':cloud.newer=false;render();cloudSave();return;
     case 'newgameGo':S=null;ui.confirm=null;ui.preview=buildLeague();ui.startTeam=null;ui.tab='home';try{localStorage.removeItem(LS_KEY);}catch(err){}render();return;
-    case 'autoLU':autoLineup(T(S.user));commit();return;
-    case 'lmove':{const [i,d]=v.split(':').map(Number),lu=T(S.user).lineup,j=i+d;if(j<0||j>=lu.length)return;[lu[i],lu[j]]=[lu[j],lu[i]];commit();return;}
+    case 'autoLU':S.luMode='auto';autoDaily(T(S.user));toast('최적 라인업으로 편성했어요. 이제 매 경기 자동으로 편성해요.');commit();return;
+    case 'luAutoOn':S.luMode='auto';autoDaily(T(S.user));toast('매 경기 자동 편성으로 돌아갔어요.');commit();return;
+    case 'lmove':{const [i,d]=v.split(':').map(Number),lu=T(S.user).lineup,j=i+d;if(j<0||j>=lu.length)return;luManual();[lu[i],lu[j]]=[lu[j],lu[i]];commit();return;}
   }
 }
 function chg(k,val,el){
   const t=S&&S.user!=null?T(S.user):null;
+  if(['lu-id','lu-pos','rot','cl'].includes(k))luManual();
   if(k==='lu-id'){const i=+el.dataset.i,id=+val,j=t.lineup.findIndex(e=>e.id===id);if(j>=0&&j!==i)t.lineup[j].id=t.lineup[i].id;t.lineup[i].id=id;}
   else if(k==='lu-pos'){t.lineup[+el.dataset.i].pos=val;}
   else if(k==='rot'){const i=+el.dataset.i,id=+val,j=t.rot.indexOf(id);if(j>=0&&j!==i)t.rot[j]=t.rot[i];t.rot[i]=id;if(t.cl===id)t.cl=null;ensureLineup(t);}
@@ -5458,8 +5469,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-46';
+const APP_VER='2026.12.05-47';
 const CHANGELOG=[
+ {v:'2026.12.05-47',d:'12월 5일',t:'자동 라인업',items:['매 경기 최적 라인업 자동 편성 (직접 편성 시 유지)']},
  {v:'2026.12.05-46',d:'12월 5일',t:'부상 복귀 자동화',items:['부상 회복 선수 1군 자동 등록 · 라인업 자동 반영 강화']},
  {v:'2026.12.05-45',d:'12월 5일',t:'영구결번 후보 정리',items:['기준 미달 선수의 영구결번 후보 표시 제거']},
  {v:'2026.12.05-44',d:'12월 5일',t:'영구결번 기준',items:['영구결번 후보를 MVP급 선수로 한정']},

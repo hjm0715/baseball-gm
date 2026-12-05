@@ -27,6 +27,7 @@
         get: async function(){return wrapDoc(await r.get());},
         set: function(d){return r.set(JSON.parse(JSON.stringify(d)));}
       };},
+      top: async function(field, n){var q=await c.orderBy(field,'desc').limit(n).get();return {docs:q.docs.map(wrapDoc)};},
       onSnapshot: function(next, err){return c.onSnapshot(function(s){next({docs:s.docs.map(wrapDoc)});}, function(e){if(err)err({code:(e&&e.code)||'error'});});}
     };
   }

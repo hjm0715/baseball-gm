@@ -1782,7 +1782,7 @@ function simDay(){
     if(t.id!==S.user)autoLineup(t);
   }
   try{formTick();agTick();evtTick();teamMoTick();aiSeasonFA();}catch(e){console.warn(e);}
-  if(S.day%15===1&&S.autoBoard!==false&&cloud.db)setTimeout(()=>boardPost('quiet'),200);
+  if(S.day%30===1&&S.autoBoard!==false&&cloud.db)setTimeout(()=>boardPost('quiet'),200);
   try{for(const c of [...(S.compPick||[])])if(c.d!=null&&S.day-c.d>=5){const pk=autoCompPick(c);news(`⏰ 기한이 지나 ${c.name} 보상을 스태프가 대신 정했어요.`,'');settleComp(c,pk);}
     for(const c of [...(S.protPend||[])])if(c.d!=null&&S.day-c.d>=5){news(`⏰ 기한이 지나 ${c.name} 보호선수 명단을 스태프가 대신 제출했어요.`,'');settleProt(c,c.sel);}}catch(e){console.warn(e);}
   ensureLineup(T(S.user));
@@ -3677,7 +3677,7 @@ function hofMini(){
   if(cloud.uid&&!b.some(x=>x.id===cloud.uid)&&c.seasons)b.push({id:cloud.uid,gm:c.gm,score:c.score});
   const srt=b.sort((a,d)=>boardScore(d)-boardScore(a)),my=srt.findIndex(x=>x.id===cloud.uid),above=my>0?srt[my-1]:null;
   return `<div class="card hof-mini"><div class="card-h"><h2>명예의 전당</h2>${tierBadge(c.score,false,c)}</div>
-   <div class="row" style="justify-content:space-between;align-items:baseline"><span><b class="big-num">${c.score}</b> <span class="muted small">단장 점수</span></span><span class="small">${my>=0?`종합 <b>${my+1}위</b> / ${srt.length}명`:'<span class="muted">시즌을 마치면 순위가 생겨요</span>'}</span></div>
+   <div class="row" style="justify-content:space-between;align-items:baseline"><span><b class="big-num">${c.score}</b> <span class="muted small">단장 점수</span></span><span class="small">${my>=0?(cloud.boardTop&&my>=BOARD_N?`종합 <b>${BOARD_N}위 밖</b>`:`종합 <b>${my+1}위</b>${cloud.boardTop?'':` / ${srt.length}명`}`):'<span class="muted">시즌을 마치면 순위가 생겨요</span>'}</span></div>
    ${t.next?`<div class="meter" style="margin-top:6px"><i style="width:${clamp((c.score-t.min)/(t.next.at-t.min)*100,2,100)}%"></i></div><p class="muted small" style="margin:4px 0 0">${t.next.n}까지 ${t.next.at-c.score}점${above?` · 바로 위 ${esc(gmName(above))} 단장까지 ${boardScore(above)-c.score}점`:''}</p>`:'<p class="small" style="margin:4px 0 0">최고 등급 달성!</p>'}
    <p class="small" style="margin:8px 0 0">업적 ${al.length}/${ACH.length} <span class="ach-row">${al.slice(-8).map(a=>`<span title="${esc(a.n)}">${a.ic}</span>`).join('')}</span></p>
    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="tab" data-arg="rank">랭킹·업적 보기</button></div></div>`;
@@ -3700,6 +3700,14 @@ function shareText(){
   if(c.seasons)lines.push(`통산 ${c.seasons}시즌 ${c.w}승 ${c.l}패 (승률 ${f3(c.pct)}) · 우승 ${c.titles}회 · 구단주 신뢰 ${c.owner}`);
   return lines.join('\n');
 }
+const BOARD_N=50;
+function boardLoad(force){if(!cloud.db||cloud.boardLoading)return;if(!force&&cloud.boardAt&&Date.now()-cloud.boardAt<6e5)return;if(force&&cloud.boardAt&&Date.now()-cloud.boardAt<6e4)return;
+  let c;try{c=cloud.db.collection('board');}catch(e){return;}
+  if(!c.top){boardSubscribe();return;}
+  cloud.boardLoading=true;cloud.boardAt=Date.now();
+  return c.top('score',BOARD_N).then(snap=>{cloud.board=snap.docs.map(d=>({id:d.id,...(d.data()||{})}));cloud.boardErr=null;cloud.boardTop=true;})
+   .catch(e=>{cloud.boardErr=e&&e.code||'error';cloud.boardAt=0;})
+   .finally(()=>{cloud.boardLoading=false;if((ui.tab==='rank'||ui.tab==='home')&&!ui.modal)render();});}
 function boardSubscribe(){
   if(!cloud.db||cloud.boardSub)return;
   const timer=setTimeout(()=>{if(!cloud.board){cloud.boardErr='timeout';if(ui.tab==='rank')render();}},10000);
@@ -3711,10 +3719,10 @@ function gmName(x){return x&&cloud.uid&&x.id===cloud.uid?(S&&S.gm||x.gm):maskNam
 async function boardPost(auto){
   if(!cloud.db||!cloud.uid||!S||S.user==null)return;
   const fresh=!(S.history||[]).length;if(fresh&&!(S.phase==='season'&&S.day>=1)){if(!auto)toast('첫 경기를 치르면 랭킹에 올릴 수 있어요.');return;}
-  try{const cs=careerSummary();await cloud.db.collection('board').doc(cloud.uid).set({...cs,gm:maskName(cs.gm)});S.boardAt=Date.now();
+  try{const cs=careerSummary();if(!cloud.board){try{await boardLoad(true);}catch(e){}}const doc={...cs,gm:maskName(cs.gm)};await cloud.db.collection('board').doc(cloud.uid).set(doc);S.boardAt=Date.now();if(cloud.board){cloud.board=cloud.board.filter(x=>x.id!==cloud.uid).concat([{...doc,id:cloud.uid}]);}
     const arr=(cloud.board||[]).filter(x=>x&&x.gm&&x.id!==cloud.uid).concat([{...cs,id:cloud.uid}]).sort((a,d)=>boardScore(d)-boardScore(a));const nr=arr.findIndex(x=>x.id===cloud.uid)+1,pr=S.boardRank;S.boardRank=nr;
     const up=pr&&nr<pr?` 종합 랭킹 ${pr}위 → ${nr}위로 올라섰어요!`:'';save();
-    if(!auto)toast('랭킹에 내 기록을 올렸어요.'+up);else if(auto!=='quiet')news(`이번 시즌 기록이 랭킹에 올라갔습니다 (종합 ${nr}위 / ${arr.length}명).${up}`,up?'good':undefined);if(ui.tab==='rank')render();}
+    if(!auto)toast('랭킹에 내 기록을 올렸어요.'+up);else if(auto!=='quiet')news(`이번 시즌 기록이 랭킹에 올라갔습니다 (종합 ${cloud.boardTop&&nr>BOARD_N?`${BOARD_N}위 밖`:`${nr}위`}${cloud.boardTop?'':` / ${arr.length}명`}).${up}`,up?'good':undefined);if(ui.tab==='rank')render();}
   catch(e){if(!auto)toast(e&&e.code==='not_granted'?'기록을 올릴 권한이 없어요. 게임을 공유받을 때 "보기만 가능"보다 높은 권한이 필요해요.':'랭킹 등록에 실패했어요. 잠시 후 다시 시도해 주세요.');}
 }
 function achCardHtml(allB){const myAch=achList().map(a=>a.id);
@@ -3726,6 +3734,7 @@ function achCardHtml(allB){const myAch=achList().map(a=>a.id);
        ${n?`<br><span class="small muted">달성: ${ch.st.filter(a=>got.has(a.id)).map(a=>`${a.ic} ${esc(a.n)}`).join(' · ')}</span>`:''}</span></div>`;}).join('')}</div></div>`;
 }
 function renderRank(){
+  if(cloud.db&&(!cloud.board||Date.now()-(cloud.boardAt||0)>6e5))setTimeout(()=>boardLoad(),0);
   const me=cloud.uid,b=(cloud.board||[]).filter(x=>x&&x.gm);
   const shareCard=`<div class="card"><div class="card-h"><h2>내 성적 공유하기</h2><span class="muted small">카카오톡이나 커뮤니티에 붙여넣으세요</span></div>
     <pre class="share-pre">${esc(shareText())}</pre><div class="row" style="margin-top:8px"><button class="btn primary" data-act="shareCard">복사하기</button></div></div>`;
@@ -3744,9 +3753,9 @@ function renderRank(){
     ${ind.length?`<div class="hof-grid">${ind.map(x=>`<div class="hof-plaque${x.id===me?' me':''}"><div class="hof-ic">🏛️</div><b>${esc(gmName(x))}</b><span class="small">${esc(x.team||'')}</span><span class="small muted">${x.seasons}시즌 · 우승 ${x.titles}회 · ${boardScore(x)}점</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">아직 헌액된 단장이 없어요. 첫 번째 주인공이 되어 보세요.</p>'}</div>`;
   const achCard=achCardHtml(allB);
   return `<div class="stack">
-   <div class="card"><div class="card-h"><h2>명예의 전당</h2><span class="muted small">이 게임을 함께 하는 단장 ${b.length}명</span></div>
+   <div class="card"><div class="card-h"><h2>명예의 전당</h2><span class="muted small">${cloud.boardTop?`상위 ${BOARD_N}명 표시`:`이 게임을 함께 하는 단장 ${b.length}명`}${cloud.boardTop?` · <button class="link" data-act="boardRefresh">새로고침</button>`:''}</span></div>
     <div class="row" style="margin-bottom:10px;gap:10px"><span>내 단장 점수 <b class="big-num">${mc.score}</b></span>${tierBadge(mc.score,false,mc)}${mc.inducted?'<span class="tag f">명예의 전당 헌액</span>':''}${(()=>{const t=tierOf(mc.score,mc);return t.next?`<span class="muted small">${t.next.n}까지 ${Math.max(0,t.next.at-mc.score)}점${t.next.need.length?` + ${t.next.need.join(' · ')}`:''}</span>`:'';})()}</div>
-    <p class="small muted" style="margin:0 0 10px">시즌 중에도 15일마다, 그리고 시즌이 끝날 때 내 기록이 자동으로 올라가요. 로그인하지 않은 단장도 <b>게스트</b>로 함께 올라가요. 다른 단장의 이름은 익명 보호를 위해 일부를 가려서 보여요 (예: 김*철). 내 이름만 그대로 보여요.</p>
+    <p class="small muted" style="margin:0 0 10px">시즌 중에도 30일마다, 그리고 시즌이 끝날 때 내 기록이 자동으로 올라가요. 로그인하지 않은 단장도 <b>게스트</b>로 함께 올라가요. 다른 단장의 이름은 익명 보호를 위해 일부를 가려서 보여요 (예: 김*철). 내 이름만 그대로 보여요.</p>
     <div class="row"><button class="btn sm primary" data-act="boardPost">지금 내 기록 올리기</button>
      <label class="row small" style="gap:6px;cursor:pointer"><input type="checkbox" data-act="autoBoard" ${S.autoBoard!==false?'checked':''}> 시즌 끝나면 자동 등록</label>
      ${mine?`<span class="muted small">마지막 등록: ${new Date(mine.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span>`:''}</div>
@@ -3774,16 +3783,18 @@ function cloudStatusText(){
     error:'클라우드 저장에 실패했어요. 다음 진행 때 다시 시도해요. (이 브라우저에는 저장돼 있어요)'}[cloud.status]||'';
 }
 function cloudPaint(){const el=document.getElementById('cloudStat');if(el)el.textContent=cloudStatusText();const d=document.getElementById('cloudDot');if(d)d.className='cloud-dot '+cloud.status;}
-function cloudSchedule(){if(!cloud.col)return;clearTimeout(cloud.timer);cloud.timer=setTimeout(cloudSave,5000);}
+const CLOUD_GAP=120000;
+function cloudSchedule(){if(!cloud.col)return;clearTimeout(cloud.timer);const wait=Math.max(5000,(cloud.lastAt||0)+CLOUD_GAP-Date.now());cloud.timer=setTimeout(cloudSave,wait);}
+try{document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&cloud.col&&S){clearTimeout(cloud.timer);cloudSave();}});}catch(e){}
 async function cloudSave(){
   if(!cloud.col||!S)return;
   if(cloud.busy){cloud.pending=true;return;}
   const str=JSON.stringify(S);if(str===cloud.lastStr)return;
   cloud.busy=true;cloud.status='saving';cloudPaint();
   try{
-    const v=Date.now().toString(36),parts=Math.ceil(str.length/CHUNK);
-    for(let i=0;i<parts;i++)await cloud.col.doc('chunk_'+i).set({v,i,s:str.slice(i*CHUNK,(i+1)*CHUNK)});
-    const t=T(S.user),meta={v,parts,savedAt:S.savedAt||Date.now(),year:S.year,team:t?tname(t):'',gm:S.gm||'',phase:S.phase,rec:t?`${t.w}승 ${t.l}패 ${t.d}무`:''};
+    const zs=LZ.zip(str),v=Date.now().toString(36),parts=Math.ceil(zs.length/CHUNK);
+    for(let i=0;i<parts;i++)await cloud.col.doc('chunk_'+i).set({v,i,s:zs.slice(i*CHUNK,(i+1)*CHUNK)});
+    const t=T(S.user),meta={v,parts,z:1,savedAt:S.savedAt||Date.now(),year:S.year,team:t?tname(t):'',gm:S.gm||'',phase:S.phase,rec:t?`${t.w}승 ${t.l}패 ${t.d}무`:''};
     await cloud.col.doc('save_meta').set(meta);
     cloud.meta=meta;cloud.lastStr=str;cloud.lastAt=Date.now();cloud.status='saved';cloud.newer=false;
   }catch(e){cloud.status='error';}
@@ -3794,6 +3805,7 @@ async function cloudFetch(){
   const m=await cloud.col.doc('save_meta').get();if(!m.exists)return null;
   const meta=m.data(),snaps=await Promise.all(Array.from({length:meta.parts},(_,i)=>cloud.col.doc('chunk_'+i).get()));
   let str='';for(const sn of snaps){const d=sn.exists?sn.data():null;if(!d||d.v!==meta.v)throw new Error('incomplete');str+=d.s;}
+  if(meta.z){str=LZ.unzip(str);if(!str)throw new Error('corrupt');}
   return {obj:JSON.parse(str),str,meta};
 }
 async function cloudInit(){
@@ -3802,7 +3814,7 @@ async function cloudInit(){
   if(!db||!user){cloud.status='local';cloudPaint();if(!S)render();return;}
   let id=null;try{id=await user.id();}catch(e){}
   if(!id){cloud.status='local';cloudPaint();if(!S)render();return;}
-  cloud.db=db;cloud.uid=id;boardSubscribe();
+  cloud.db=db;cloud.uid=id;
   try{cloud.col=db.collection('data/users/'+id);const m=await cloud.col.doc('save_meta').get();cloud.meta=m.exists?m.data():null;cloud.status=cloud.meta?'saved':'ready';cloud.lastAt=cloud.meta?cloud.meta.savedAt:0;}
   catch(e){cloud.status='error';cloudPaint();if(!S)render();return;}
   if(S&&cloud.meta&&cloud.meta.savedAt>(S.savedAt||0)+2000)cloud.newer=true;
@@ -5275,6 +5287,7 @@ function act(a,v,el,e){
     case 'secClose':ui.sec=false;render();return;
     case 'reqGo':ui.tab='fa';ui.faView='pos';ui.faPos=v;ui.modal=null;render();window.scrollTo(0,0);return;
     case 'boardPost':boardPost(false);return;
+    case 'boardRefresh':if(cloud.boardAt&&Date.now()-cloud.boardAt<6e4){toast('잠시 후 다시 눌러 주세요.');return;}boardLoad(true);toast('랭킹을 새로 불러오는 중…');return;
     case 'autoBoard':S.autoBoard=!!el.checked;commit();return;
     case 'shareCard':{const txt=shareText();const fb=()=>{const pre=document.querySelector('.share-pre');if(pre){const r=document.createRange();r.selectNodeContents(pre);const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}toast('글을 선택해 두었어요. 직접 복사해 주세요.');};
       if(!document.querySelector('.share-pre')){ui.tab='rank';render();window.scrollTo(0,0);}
@@ -5436,8 +5449,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-42';
+const APP_VER='2026.12.05-43';
 const CHANGELOG=[
+ {v:'2026.12.05-43',d:'12월 5일',t:'서버 안정화',items:['동시 접속자가 많아도 저장·랭킹이 안정적으로 동작하도록 개선']},
  {v:'2026.12.05-42',d:'12월 5일',t:'저장 안정화',items:['장기 플레이 저장 용량 문제 해결','은행 대출 제거']},
  {v:'2026.12.05-41',d:'12월 5일',t:'대형 업데이트',items:['구단 역대 기록실 추가','라이벌 구단 신구장 건설 추가','한국시리즈 우승 순간 중계 연출 추가','새 기능 안내 추가','신구장 공사 중 적자 부담 완화','첫 시즌 해임 기준 완화']},
  {v:'2026.12.05-40',d:'12월 5일',t:'영구결번',items:['영구결번 기준 강화','영구결번 후보 은퇴 시 단장이 직접 결정']},

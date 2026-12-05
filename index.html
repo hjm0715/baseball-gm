@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796444974"></script>
-<script src="firebase-adapter.js?v=1796444974"></script>
-<script src="analytics.js?v=1796444974"></script>
+<script src="config.js?v=1796445129"></script>
+<script src="firebase-adapter.js?v=1796445129"></script>
+<script src="analytics.js?v=1796445129"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1334,7 +1334,7 @@ function milYear(){
     if(a.kind==='상무')develop(a.p);else for(const k of ['con','pow','eye','stf','ctl'])if(typeof a.p[k]==='number')a.p[k]=Math.max(25,a.p[k]-1);
     (a.left<=0?back:keep).push(a);}
   S.army=keep;const msg=[];
-  for(const a of back){const p=a.p,t=T(a.team);p.mil=1;if(!t)continue;resetStats(p);addTo(t,p);if(t.id===S.user)msg.push(`${p.name}(${a.kind})`);}
+  for(const a of back){const p=a.p,t=T(a.team);p.mil=1;if(!t)continue;resetStats(p);addTo(t,p);if(t.id===S.user){msg.push(`${p.name}(${a.kind})`);milDoneAdd(p,`${a.kind} 복무를 마치고 전역`);}}
   if(msg.length)news(`🎖️ 군 복무를 마치고 돌아온 선수: ${msg.join(', ')}`,'good');
   for(const p of Object.values(S.players)){milInit(p);if(p.team==null&&milDom(p)&&p.age>=29)p.mil=1;}
   const mine=[],rej=[];
@@ -1358,13 +1358,19 @@ function agTick(){
     news(`🇰🇷 아시안게임 국가대표 24명이 발표됐어요. 우리 팀에서는 ${my.length?my.map(p=>p.name+(milDom(p)?'(미필)':'')).join(', ')+' 선수가 뽑혔어요':'아무도 뽑히지 않았어요'}.${my.length?' 5일 뒤(110일차)부터 12경기 동안 자리를 비워요. 대체 선수를 미리 준비하세요.':''}`,my.length?'bad':'');
     if(my.length)S._evt=true;}
   if(S.day===123&&S.ag&&S.ag.y===S.year&&S.ag.res==null){const gold=rand()<0.65;S.ag.res=gold?'금':'동';
-    const ex=S.ag.ids.map(P).filter(p=>p&&milDom(p));if(gold)ex.forEach(p=>p.mil=1);
+    const ex=S.ag.ids.map(P).filter(p=>p&&milDom(p));if(gold)ex.forEach(p=>{p.mil=1;if(p.team===S.user)milDoneAdd(p,'아시안게임 금메달로 병역 면제');});
     const my=ex.filter(p=>p.team===S.user);
     news(gold?`🥇 아시안게임 금메달! 미필 선수 ${ex.length}명이 병역 혜택을 받았어요${my.length?` (우리 팀: ${my.map(p=>p.name).join(', ')})`:''}.`:'🥉 아시안게임 동메달에 그쳐 병역 혜택은 없어요.',gold&&my.length?'good':gold?'':'bad');}
 }
+function milDoneAdd(p,how){(S.milDone=S.milDone||[]).unshift({id:p.id,name:p.name,pos:p.pos,how,y:S.year,pop:1});if(S.milDone.length>30)S.milDone.length=30;}
+function milPopHtml(){
+  const L=(S.milDone||[]).filter(x=>x.pop);
+  return `<div class="backdrop"><div class="modal rep" role="dialog" aria-modal="true" aria-label="병역 해결"><div class="modal-h"><div><div class="eyebrow">병역</div><h2>🎖️ 병역 문제가 해결됐어요</h2></div><button class="btn sm primary" data-act="milPopOk">확인</button></div>
+   <ul class="news">${L.map(x=>{const p=P(x.id);return `<li><span class="t">${p?nameBtn(p):esc(x.name)} <span class="muted small">${POS_KO[x.pos]||''}${p?` · ${p.age}세 · OVR ${ovr(p)}`:''}</span><br><span class="small">${esc(x.how)} — 이제 군 걱정 없이 계속 뛸 수 있어요.</span></span></li>`;}).join('')}</ul></div></div>`;
+}
 function milHtml(){
   const ut=T(S.user),all=ut.roster.map(P).filter(milDom).sort((a,b)=>b.age-a.age||ovr(b)-ovr(a)),L=ui.milAll?all:all.filter(p=>p.age>=24),young=all.length-all.filter(p=>p.age>=24).length,A=(S.army||[]).filter(a=>a.team===S.user),app=new Set(S.milApp||[]);
-  if(!all.length&&!A.length)return '';
+  if(!all.length&&!A.length&&!(S.milDone||[]).length)return '';
   const done=S.phase==='off'&&S.offStage!=='review',canApp=!done;
   const due=p=>{const n=29-p.age;return n<=1?'<b style="color:var(--bad,#c33)">올 시즌 후 입대</b>':`${n}시즌 더 뛸 수 있음`;};
   return `<div class="card span2" style="margin-top:14px"><div class="card-h"><h2>🎖️ 병역 관리</h2><span class="muted small">미필 ${all.length}명 · 복무 중 ${A.length}명</span></div>
@@ -1372,6 +1378,7 @@ function milHtml(){
    ${L.length?`<div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>OVR</th><th class="l">입대 기한</th><th>상무 합격 가능성</th><th></th></tr></thead><tbody>
    ${L.map(p=>`<tr><td class="l name">${nameBtn(p)}</td><td class="l">${POS_KO[p.pos]}</td><td>${p.age}</td><td><span class="ovr">${ovr(p)}</span></td><td class="l small">${due(p)}</td><td>${Math.round(milChance(p)*100)}%</td><td>${canApp&&p.age>=21?`<button class="btn sm ${app.has(p.id)?'primary':''}" data-act="milApp" data-arg="${p.id}">${app.has(p.id)?'✔ 상무 지원함':'상무 지원'}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:''}
    ${young?`<button class="link small" data-act="milAll" style="margin-top:6px">${ui.milAll?'23세 이하 접기':`23세 이하 미필 ${young}명 더 보기`}</button>`:''}
+   ${(S.milDone||[]).length?`<div class="eyebrow" style="margin-top:10px">병역 해결</div><ul class="news">${S.milDone.slice(0,8).map(x=>`<li><span class="d">${x.y}</span><span class="t">${esc(x.name)} <span class="muted small">${esc(x.how)}</span></span></li>`).join('')}</ul>`:''}
    ${A.length?`<div class="eyebrow" style="margin-top:10px">복무 중</div><ul class="news">${A.map(a=>`<li><span class="t">${esc(a.p.name)} <span class="muted small">${POS_KO[a.p.pos]} · OVR ${ovr(a.p)} · ${a.kind} · ${S.year+a.left+(done?1:0)} 시즌 복귀</span></span></li>`).join('')}</ul>`:''}</div>`;
 }
 /* ---------- 시즌 변수: 컨디션 · 돌발 상황 ---------- */
@@ -3638,7 +3645,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -4819,6 +4826,7 @@ function act(a,v,el,e){
     case 'ppRec':{const c=(S.protPend||[])[+v];if(!c)return;c.sel=ppRec(c);toast(`가치 높은 순으로 ${c.sel.length}명을 채웠어요. 원하면 바꿔 보세요.`);commit();return;}
     case 'ppClr':{const c=(S.protPend||[])[+v];if(!c)return;c.sel=[];commit();return;}
     case 'ppDone':{const c=(S.protPend||[])[+v];if(!c)return;if(c.sel.length!==ppNeed(c)){toast(`${ppNeed(c)}명을 골라야 제출할 수 있어요.`);return;}settleProt(c,c.sel);commit();return;}
+    case 'milPopOk':(S.milDone||[]).forEach(x=>x.pop=0);commit();return;
     case 'milAll':ui.milAll=!ui.milAll;render();return;
     case 'milApp':{const id=+v,a=S.milApp=S.milApp||[],i=a.indexOf(id);if(i>=0)a.splice(i,1);else{const p=P(id);if(!p||p.age>28||p.age<21){toast('상무는 21~28세만 지원할 수 있어요.');return;}if(a.length>=3){toast('상무 지원은 한 해 3명까지예요.');return;}a.push(id);}commit();return;}
     case 'evtPick':evtResolve(+v);commit();return;
@@ -4992,8 +5000,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-21';
+const APP_VER='2026.12.05-22';
 const CHANGELOG=[
+ {v:'2026.12.05-22',d:'12월 5일',t:'병역 알림',items:['병역 면제 · 전역 선수 알림 추가']},
  {v:'2026.12.05-21',d:'12월 5일',t:'결장 알림',items:['국가대표 차출 · 결장 선수 알림 추가']},
  {v:'2026.12.05-20',d:'12월 5일',t:'오류 수정',items:['부상 선수 복귀 시 포지션이 겹치던 오류 수정']},
  {v:'2026.12.05-19',d:'12월 5일',t:'오류 수정',items:['두 번째 시즌부터 돌발 상황이 나오지 않던 오류 수정']},

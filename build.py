@@ -29,6 +29,7 @@ head='''<!doctype html>
 <link rel="canonical" href="https://hjm0715.github.io/baseball-gm/">
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
 <script src="config.js?v='''+VER+'''"></script>
 <script src="firebase-adapter.js?v='''+VER+'''"></script>
@@ -38,8 +39,31 @@ head='''<!doctype html>
 <body>
 '''
 s=s.replace('<title>야구 단장실</title>\n','',1)
+SEO_HTML='''<div id="app"><main class="seo-intro" style="max-width:760px;margin:0 auto;padding:32px 16px;font-family:sans-serif;line-height:1.7">
+<h1>⚾ 야구 단장실 - 무료 KBO 스타일 야구 단장 게임</h1>
+<p><strong>야구 단장실</strong>은 내가 프로야구 구단의 단장이 되어 10개 구단, 144경기 정규시즌과 포스트시즌을 치르는 <strong>무료 웹 야구 매니지먼트 게임</strong>입니다. 설치 없이 휴대폰과 PC 브라우저에서 바로 플레이할 수 있어요.</p>
+<h2>이런 걸 할 수 있어요</h2>
+<ul>
+<li>FA 영입과 재계약, 보상선수 지명, 샐러리캡 관리</li>
+<li>다른 구단과의 트레이드, 트레이드 마감 협상</li>
+<li>외국인 선수와 아시아 쿼터 선수 영입</li>
+<li>신인 드래프트와 2군 육성, 군 입대와 아시안게임·올림픽 병역 면제</li>
+<li>감독·스카우트 계약, 라인업과 선발 로테이션 구성</li>
+<li>구단 재정 운영, 스프링캠프, 구장 시설 투자와 신구장 건설</li>
+<li>영구결번, 구단 역대 기록실, 명예의 전당 랭킹</li>
+</ul>
+<h2>구단주에게 잘리지 않고 왕조를 세워 보세요</h2>
+<p>성적이 나쁘면 구단주 신뢰가 떨어져 단장직에서 해임될 수 있어요. 한국시리즈 우승을 차지하고, 다른 단장들과 단장 점수로 명예의 전당 랭킹을 겨뤄 보세요.</p>
+<h2>자주 묻는 질문</h2>
+<p><strong>무료인가요?</strong> 네, 완전 무료이고 회원가입 없이 바로 시작할 수 있어요. 구글 로그인을 하면 여러 기기에서 이어서 할 수 있어요.</p>
+<p><strong>실제 KBO 선수가 나오나요?</strong> 아니요. KBO 리그 방식을 참고한 가상의 구단과 선수로 진행돼요.</p>
+<noscript><p>이 게임은 자바스크립트가 필요해요. 브라우저 설정에서 자바스크립트를 켜 주세요.</p></noscript>
+</main></div>'''
+s=s.replace('<div id="app"></div>',SEO_HTML,1)
 open(os.path.join(d,'index.html'),'w',encoding='utf-8').write(head+s+'\n</body>\n</html>\n')
 import re,json
 mv=re.search(r"const APP_VER='([^']+)'",s);mt=re.search(r"\{v:'[^']+',d:'[^']*',t:'([^']*)'",s)
 open(os.path.join(d,'version.json'),'w',encoding='utf-8').write(json.dumps({'v':mv.group(1) if mv else VER,'t':mt.group(1) if mt else ''},ensure_ascii=False))
+import datetime
+open(os.path.join(d,'sitemap.xml'),'w',encoding='utf-8').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>https://hjm0715.github.io/baseball-gm/</loc><lastmod>'+datetime.date.today().isoformat()+'</lastmod><changefreq>weekly</changefreq><priority>1.0</priority></url>\n</urlset>\n')
 print("index.html 생성 완료",len(s))

@@ -559,7 +559,7 @@ function retOffer(pid,coach){
     news(`${jos(p.name,'이','가')} 은퇴 권유를 거절했어요: "아직 더 뛸 수 있습니다. 1년만 더 지켜봐 주세요."`,'bad');toast('은퇴 권유 거절');
   }
 }
-function legendTag(p){return legendCand(p)?'<span class="tag f" title="원클럽에서 오래 뛴 상징적인 선수. 놓치면 팬과 구단주가 크게 실망합니다.">🏛️ 영구결번 후보</span>':'';}
+function legendTag(p){return retNumber(p)?'<span class="tag f" title="원클럽에서 MVP급 활약을 한 선수. 은퇴하면 영구결번 여부를 결정할 수 있어요.">🏛️ 영구결번 후보</span>':legendCand(p)?'<span class="tag" title="원클럽에서 오래 뛴 상징적인 선수. 놓치면 팬과 구단주가 실망합니다.">⭐ 프랜차이즈 레전드</span>':'';}
 function isFranchise(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=6&&ovr(p)>=63;}
 function fanEv(text,tone){(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='season'?S.day:999,text,tone});if(S.fanEv.length>12)S.fanEv.length=12;}
 const FAN_MOODS=[[80,'열광','#16a34a'],[65,'만족','#22a06b'],[45,'보통','#a17d00'],[30,'불만','#e0701f'],[0,'분노','#c62828']];
@@ -5080,7 +5080,7 @@ function renderModal(){
       <div class="muted small">${hb(p)} · ${p.age}세${p.school?` · ${esc(p.school)} ${p.col?'졸업(대졸)':'졸업(고졸)'}`:''} · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
       <span class="btn-group" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm ${(ui.cmp||[]).includes(p.id)?'primary':''}" data-act="cmpAdd" data-arg="${p.id}">${(ui.cmp||[]).includes(p.id)?'비교 목록에서 빼기':'비교하기'}</button><button class="btn sm ${p.fav?'primary':''}" data-act="fav" data-arg="${p.id}" aria-pressed="${!!p.fav}">${p.fav?'★ 관심 선수':'☆ 관심 선수'}</button><button class="btn sm" data-act="closeModal" aria-label="닫기">닫기</button></span></div>
     ${awardBadges(p)}
-    ${legendCand(p)?`<div style="margin:-2px 0 8px">${legendTag(p)}</div>`:''}
+    ${legendTag(p)?`<div style="margin:-2px 0 8px">${legendTag(p)}</div>`:''}
     ${isNewImport(p)?`<div class="note" style="margin:0 0 8px"><b>🔭 ${esc(scout().name)} 스카우트:</b> ${esc(scoutView(p).full)}</div>`:''}
     ${(S.eduLog||[]).filter(e=>e.id===p.id).map(e=>`<div class="note" style="margin:0 0 8px">🌏 ${e.y} 해외 교육리그 파견: OVR ${e.o0} → ${e.o1}${e.boom?' 🌟 기량 폭발':''} · 지금 ${ovr(p)} (파견 후 누적 ${ovr(p)-e.o0>=0?'+':''}${ovr(p)-e.o0})</div>`).join('')}
     ${p.bigInj&&p.inj?`<div class="warn-box" style="margin:0 0 8px">🚑 ${esc(p.bigInj.n)} — 복귀까지 약 ${p.inj}경기</div>`:''}
@@ -5450,8 +5450,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-44';
+const APP_VER='2026.12.05-45';
 const CHANGELOG=[
+ {v:'2026.12.05-45',d:'12월 5일',t:'영구결번 후보 정리',items:['기준 미달 선수의 영구결번 후보 표시 제거']},
  {v:'2026.12.05-44',d:'12월 5일',t:'영구결번 기준',items:['영구결번 후보를 MVP급 선수로 한정']},
  {v:'2026.12.05-43',d:'12월 5일',t:'서버 안정화',items:['동시 접속자가 많아도 저장·랭킹이 안정적으로 동작하도록 개선']},
  {v:'2026.12.05-42',d:'12월 5일',t:'저장 안정화',items:['장기 플레이 저장 용량 문제 해결','은행 대출 제거']},

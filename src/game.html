@@ -1786,6 +1786,7 @@ function doOffseason(){
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   try{mlbYear();}catch(e){console.warn(e);}
   try{prosEval();}catch(e){console.warn(e);}
+  try{draftEval();}catch(e){console.warn(e);}
   addImports(18,8);
   {const fr=S.finalRank||[];for(const t of S.teams){const m=t.mgr;if(!m)continue;m.seasons=(m.seasons||0)+1;m.age++;m.yrs=(m.yrs||1)-1;
       if(t.id===S.user){if(m.yrs<=0)news(`${m.name} 감독의 계약이 끝났습니다. 감독 탭에서 재계약하거나 새 감독을 데려오세요. 그대로 두면 1년 재계약합니다.`);continue;}
@@ -2326,13 +2327,56 @@ function closeFA(){
   setupDraft();
 }
 function scoutGrade(p){const v=p.pot+p.scoutN*[1.4,1,0.75,0.5,0.3][scout().lv-1];return v>=85?'S':v>=77?'A':v>=69?'B':v>=61?'C':'D';}
+const D_HS=['덕수','서울','휘문','충암','배재','장충','신일','경기','선린','성남','야탑','유신','부천','인천','동산','제물포','북일','세광','청주','대전','공주','광주제일','진흥','동성','군산상','전주','대구','경북','상원','포항제철','경남','마산','용마','부산','개성','경남정보','강릉','원주','제주'];
+const D_UNI=['동국대','고려대','연세대','성균관대','한양대','중앙대','경희대','단국대','홍익대','인하대','동아대','원광대','건국대','영남대','경성대','강릉영동대','송원대','한일장신대'];
+function sEst(p){return p.pot+p.scoutN*[1.4,1,0.75,0.5,0.3][scout().lv-1];}
+function dMustCol(tid){const d=S.draft;if(!d)return false;if(d.log.some(x=>x.t===tid&&P(x.id)&&P(x.id).col))return false;const left=d.order.slice(d.pick).filter(t=>t===tid).length;return left<=1&&d.pool.some(id=>P(id)&&P(id).col);}
+function dStyle(p){
+  if(isP(p))return p.stf>=p.ctl+8?'공 끝이 묵직한 강속구 투수':p.ctl>=p.stf+8?'제구가 좋은 기교파':p.pos==='SP'&&p.sta>=60?'이닝을 길게 끌고 갈 체력을 갖춘 선발 자원':'구위와 제구가 고르게 갖춰진 투수';
+  return p.pow>=p.con+8?'장타력이 돋보이는 거포형':p.con>=p.pow+8?'콘택트 능력이 좋은 교타자':p.spd>=60?'발 빠른 호타준족 유형':p.def>=60?'수비가 안정적인 야수':'공수 밸런스가 좋은 야수';
+}
+function dComment(p,need){
+  const d=S.draft,r=(d.rk||[]).indexOf(p.id),lv=scout().lv,c=[];
+  if(p.id===d.top)c.push('올해 드래프트 최대어입니다.');else if(r>=0&&r<3)c.push('1라운드 최상위 지명감입니다.');else if(r>=0&&r<10)c.push('1라운드에서 뽑아도 아깝지 않습니다.');
+  c.push(`${dStyle(p)}.`);
+  c.push(p.col?'대학에서 검증된 자원이라 1~2년 안에 1군 전력이 될 수 있어요.':sEst(p)>=72?'고교 원석이라 3~4년은 키워야 하지만 천장이 높습니다.':'고교 선수라 시간을 두고 지켜봐야 합니다.');
+  if(need)c.push(`우리 팀 약점인 ${need} 보강에 딱 맞습니다.`);
+  if(lv<=2)c.push('다만 우리 정보력이 부족해 확신하긴 어렵습니다.');
+  return c.join(' ');
+}
+function dRecs(){
+  const d=S.draft,ut=T(S.user);if(!d||d.done)return [];const nd=teamNeeds(ut).slice(0,3),must=dMustCol(S.user);
+  return d.pool.map(P).filter(p=>!must||p.col).map(p=>{const n=nd.find(x=>x.a.match(p));return {p,need:n?n.a.n:null,sc:sEst(p)+(n?4:0)};}).sort((a,b)=>b.sc-a.sc).slice(0,5);
+}
+function draftHistHtml(full){
+  const H=S.dHist||[];if(!H.length)return '';
+  const rows=H.slice(0,full?8:3).map(h=>{const items=h.picks.map(e=>{const p=P(e.id),o=p?ovr(p):null,t=p&&p.team!=null?T(p.team):null;
+      const alts=(e.alts||[]).map(a=>({a,q:P(a.id)})).filter(x=>x.q),best=alts.sort((x,y)=>ovr(y.q)-ovr(x.q))[0];
+      const verdict=e.hit?'<span class="tag f">성공</span>':best&&best.a.flag?'<span class="tag inj">패스한 선수가 더 잘함</span>':'';
+      return `<tr><td>${e.n}순위</td><td class="l">${p?`<button class="link" data-act="player" data-arg="${p.id}">${esc(e.name)}</button>`:esc(e.name)} <span class="muted small">${esc(e.school||'')} · ${POS_KO[e.pos]||''}</span> ${verdict}</td><td class="num">${e.o0}→${o??'-'}</td><td class="small">${!p?'은퇴':t&&t.id!==S.user?chip(t)+' 이적':p.act?'1군':'2군'}</td><td class="small l">${best?`${esc(best.q.name)} ${chip(T(best.q.team))} <span class="num">${best.a.o0}→${ovr(best.q)}</span>`:'<span class="muted">-</span>'}</td></tr>`;}).join('');
+    return `<div class="eyebrow" style="margin-top:10px">${h.y} 신인 드래프트 · 우리 지명 ${h.picks.length}명</div><div class="tw"><table class="tbl"><thead><tr><th>순위</th><th class="l">선수</th><th>OVR</th><th>현재</th><th class="l">그때 패스한 선수 중 최고</th></tr></thead><tbody>${items}</tbody></table></div>`;}).join('');
+  return `<div class="card span2"><div class="card-h"><h2>📜 드래프트 히스토리</h2><span class="muted small">우리가 뽑은 선수와, 그 순번에서 대신 고를 수 있었던 선수들의 현재</span></div>${rows}</div>`;
+}
+function draftEval(){
+  for(const h of (S.dHist||[]))for(const e of h.picks){
+    const p=P(e.id),o=p?ovr(p):null;
+    if(p&&!e.hit&&(o>=60||(p.awards||[]).includes('신인왕'))){e.hit=1;
+      if(p.team===S.user){S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+1,0,100);news(`🎯 ${h.y} 드래프트 ${e.n}순위로 뽑은 ${p.name}(${e.school})이(가) OVR ${e.o0}에서 ${o}까지 성장했습니다. 스카우트 안목이 빛났습니다 (구단주 신뢰 +1).`,'good');fanEv(`${e.n}순위 ${p.name} 뽑은 스카우트 팀 칭찬해`,'good');}
+      else news(`${h.y} 드래프트에서 우리가 뽑았던 ${p.name}이(가) ${tname(T(p.team))}에서 꽃을 피웠습니다 (OVR ${o}).`);}
+    for(const a of (e.alts||[])){const q=P(a.id);if(!q||a.flag||q.team==null)continue;const qo=ovr(q);
+      if(qo>=58&&qo>=(o??40)+8){a.flag=1;S.fans=clamp(S.fans-1.5,0,100);
+        news(`😣 ${h.y} 드래프트 때 ${e.name} 대신 패스한 ${q.name}(${tname(T(q.team))})이(가) OVR ${qo}로 성장했습니다. 팬들이 그때 지명을 아쉬워합니다.`,'bad');
+        fanEv(`${q.name} 그때 우리 순번에 있었는데… 왜 ${e.name} 뽑았냐`,'bad');}}
+  }
+}
 function setupDraft(){
   const pool=[];
   for(let k=0;k<130;k++){
     const pos=rand()<0.45?(rand()<0.6?'SP':'RP'):pick(['C','1B','2B','3B','SS','LF','CF','RF']);
-    const age=rand()<0.6?ri(18,19):ri(21,23);
-    const p=newPlayer(pos,norm(40,5),{age,yrs:1,sal:0.3,svc:0,ct:'res',hs:age<=19});p.rookieYear=S.year+1;
-    p.pot=clamp(Math.round(norm(62,10)),ovr(p)+5,93);p.scoutN=Math.round(norm(0,4));p.prospect=true;
+    const col=rand()<0.35,age=col?22:18;
+    const p=newPlayer(pos,col?norm(45,4):norm(39,5),{age,yrs:1,sal:0.3,svc:0,ct:'res',hs:!col});p.rookieYear=S.year+1;
+    p.pot=col?clamp(Math.round(norm(59,8)),ovr(p)+3,86):clamp(Math.round(norm(63,10)),ovr(p)+6,93);p.scoutN=Math.round(norm(0,4));p.prospect=true;
+    p.col=col;p.school=col?pick(D_UNI):pick(D_HS)+'고';
     S.players[p.id]=p;pool.push(p.id);
   }
   const order=[...S.finalRank].reverse(),full=[];
@@ -2340,20 +2384,25 @@ function setupDraft(){
   if(S.pickPenalty){news('샐러리캡 연속 초과 제재로 1라운드 지명 순서가 9단계 내려갔습니다.','bad');S.pickPenalty=false;}S.pickPenAI=[];
   S.draft={order:full,pick:0,pool,log:[]};
   S.offStage='draft';
-  news('신인 드래프트(11라운드)가 시작됩니다. 지명 순서는 지난 시즌 순위의 역순입니다.');
+  news('신인 드래프트(11라운드)가 시작됩니다. 지명 순서는 지난 시즌 순위의 역순이고, 구단마다 대졸 선수를 최소 1명 지명해야 합니다.');
+  {const top=pool.map(P).sort((a,b)=>sEst(b)-sEst(a));S.draft.top=top[0].id;S.draft.rk=top.map(p=>p.id);
+   news(`🔎 ${scout().name} 스카우트: "올해 최대어는 ${top[0].school} ${POS_KO[top[0].pos]} ${top[0].name}입니다. ${top[1].name}(${top[1].school})도 1라운드 상위권이에요."`,'good');}
 }
 function draftPick(tid,id){
   const p=P(id),t=T(tid);
+  const alts=tid===S.user?S.draft.pool.filter(x=>x!==id).map(P).sort((a,b)=>sEst(b)-sEst(a)).slice(0,3).map(q=>({id:q.id,name:q.name,o0:ovr(q)})):null;
   S.draft.pool=S.draft.pool.filter(x=>x!==id);
   delete p.prospect;addTo(t,p);p.act=false;p.home=true;p.tyrs=0;
   const rd=Math.floor(S.draft.pick/10),gm={S:1.4,A:1.15,B:1,C:0.85,D:0.7}[scoutGrade(p)]||1;
   const bonus=sr(Math.max(0.3,[2.5,1.3,0.9,0.7,0.5,0.4,0.3,0.3,0.3,0.3,0.3][Math.min(rd,10)]*gm));
   p.k={yrs:1,total:0.3,bonus,sal:0.3,opt:0};
   if(tid===S.user){S.cash-=bonus;if(S.fin)S.fin.bonus=(S.fin.bonus||0)+bonus;}
-  S.draft.log.unshift({n:S.draft.pick+1,t:tid,id,b:bonus});
+  S.draft.log.unshift({n:S.draft.pick+1,t:tid,id,b:bonus,alts,o0:ovr(p)});
+  if(id===S.draft.top)news(`👑 올해 최대어 ${p.name}(${p.school||''}), 전체 ${S.draft.pick+1}순위로 ${tname(t)} 지명!`,tid===S.user?'good':'');
+  else if(alts&&alts.some(a=>a.id===S.draft.top))fanEv(`최대어 ${P(S.draft.top)?.name||''} 놔두고 ${p.name}을 뽑았다고? 스카우트 믿어도 되냐`,'bad');
   S.draft.pick++;
 }
-function aiPick(tid){const best=S.draft.pool.map(P).sort((a,b)=>(b.pot*.7+ovr(b)*.3)-(a.pot*.7+ovr(a)*.3))[0];if(best)draftPick(tid,best.id);else S.draft.pick++;}
+function aiPick(tid){const must=dMustCol(tid);const best=S.draft.pool.map(P).filter(p=>!must||p.col).sort((a,b)=>(b.pot*.7+ovr(b)*.3)-(a.pot*.7+ovr(a)*.3))[0];if(best)draftPick(tid,best.id);else S.draft.pick++;}
 function advanceDraft(autoUser){
   const d=S.draft;
   while(d.pick<d.order.length){
@@ -2365,6 +2414,7 @@ function advanceDraft(autoUser){
     d.done=true;
     for(const id of d.pool)delete S.players[id];
     d.pool=[];
+    try{const picks=d.log.filter(x=>x.t===S.user&&P(x.id)).reverse().map(x=>{const p=P(x.id);return {id:p.id,name:p.name,n:x.n,school:p.school||'',pos:p.pos,o0:x.o0??ovr(p),alts:(x.alts||[]).filter(a=>P(a.id)&&P(a.id).team!=null)};});(S.dHist=S.dHist||[]).unshift({y:S.year+1,picks});if(S.dHist.length>12)S.dHist.length=12;}catch(e){console.warn(e);}
     const mine=d.log.filter(x=>x.t===S.user).map(x=>P(x.id)?P(x.id).name:'').filter(Boolean);
     news(`드래프트 종료. 우리 팀 지명: ${mine.join(', ')}`,'good');
   }
@@ -3615,6 +3665,7 @@ function homeDraft(){
      <div class="tw">${playerMiniTable(mine)}</div>
      ${ut.roster.length>ROSTER_MAX?`<div class="warn-box">등록 인원이 ${ROSTER_MAX}명을 넘습니다. 로스터에서 ${ut.roster.length-ROSTER_MAX}명을 방출하거나 트레이드해야 새 시즌을 시작할 수 있습니다.</div>`:''}
      <div class="row" style="margin-top:14px"><button class="btn" data-act="tab" data-arg="roster">로스터 정리</button><button class="btn primary" data-act="newSeason" ${ut.roster.length>ROSTER_MAX?'disabled':''}>${S.year+1} 시즌 시작</button></div></div>
+     ${draftHistHtml(true)}
      ${devReportHtml()}
      <div class="card"><div class="card-h"><h2>구단 소식</h2></div>${newsHtml()}</div>${fanHtml()}</div>`;
   }
@@ -3629,12 +3680,16 @@ function homeDraft(){
    <div class="card span2"><div class="card-h"><h2>신인 드래프트</h2><span class="muted small">${Math.floor(d.pick/10)+1}라운드 · 전체 ${d.pick+1}순위</span></div>
     <div class="row" style="margin-bottom:10px"><span class="eyebrow">지명 순서</span>${upcoming.map((t,i)=>`<span style="opacity:${i?0.6:1}">${chip(T(t))}</span>`).join('')}</div>
     <div class="note">${myTurn?'<b>우리 차례입니다.</b> 스카우트 등급은 잠재력 추정치이고 실제와 다를 수 있습니다.':`${esc(tname(T(cur)))}의 차례입니다.`}</div>
+    ${(()=>{const has=d.log.some(x=>x.t===S.user&&P(x.id)&&P(x.id).col),left=d.order.slice(d.pick).filter(t=>t===S.user).length,must=dMustCol(S.user);
+      return `<div class="${must?'warn-box':'note'}" style="margin-top:6px">🎓 대졸 의무 지명: ${has?'<b class="txt-good">충족</b>':must?'<b>미충족 — 이번 지명은 대졸 선수만 뽑을 수 있습니다</b>':`미충족 · 남은 지명 ${left}번 중 1명은 대졸이어야 합니다`}</div>`;})()}
     <div class="btn-group" style="margin:12px 0">${myTurn?'':'<button class="btn primary" data-act="dnext">우리 차례까지 진행</button>'}<button class="btn" data-act="dauto">남은 지명 모두 자동</button></div>
     <div class="row" style="margin-bottom:8px"><span class="eyebrow">정렬</span><div class="btn-group">${[['pot','잠재력순'],['age','나이순'],['pos','포지션순'],['ovr','현재 능력순']].map(([k,l])=>`<button class="btn sm ${key===k?'primary':''}" data-act="dsort" data-arg="${k}" aria-pressed="${key===k}">${l}</button>`).join('')}</div><span class="muted small">${sortLbl[key][dir===1?0:1]} · 같은 버튼을 다시 누르면 순서가 뒤집힙니다</span></div>
-    <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th class="l">포지션</th><th>나이</th><th>현재</th><th>스카우트</th><th class="l">주요 능력</th><th></th></tr></thead><tbody>
-     ${pool.map(p=>`<tr><td class="l name">${esc(p.name)}</td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td><b>${scoutGrade(p)}</b></td><td class="l small">${isP(p)?`구위 ${p.stf} 제구 ${p.ctl} 체력 ${p.sta}`:`컨택 ${p.con} 파워 ${p.pow} 주루 ${p.spd} 수비 ${p.def}`}</td><td>${myTurn?`<button class="btn sm primary" data-act="dpick" data-arg="${p.id}">지명</button>`:''}</td></tr>`).join('')}
+    ${(()=>{const rs=dRecs();return rs.length?`<div class="card" style="margin:0 0 12px;background:var(--accent-soft)"><div class="card-h"><h2>🔎 ${esc(scout().name)} 스카우트 추천</h2><span class="muted small">스카우트 ${scout().lv}단계 · 우리 팀 필요 포지션 반영</span></div><div class="stack" style="gap:8px">${rs.map((r,i)=>`<div><div class="row" style="gap:8px;flex-wrap:wrap"><b>${i+1}. ${esc(r.p.name)}</b>${r.p.id===d.top?'<span class="tag f">👑 최대어</span>':''}<span class="tag">${r.p.col?'대졸':'고졸'}</span><span class="muted small">${esc(r.p.school)} · ${POS_KO[r.p.pos]} · ${r.p.age}세 · 등급 ${scoutGrade(r.p)}</span>${myTurn&&(!dMustCol(S.user)||r.p.col)?`<button class="btn sm primary" data-act="dpick" data-arg="${r.p.id}">지명</button>`:''}</div><div class="small" style="margin-top:2px">"${esc(dComment(r.p,r.need))}"</div></div>`).join('')}</div></div>`:'';})()}
+    <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th class="l">출신</th><th class="l">포지션</th><th>나이</th><th>현재</th><th>스카우트</th><th class="l">주요 능력</th><th></th></tr></thead><tbody>
+     ${pool.map(p=>`<tr><td class="l name">${esc(p.name)}${p.id===d.top?' 👑':''}</td><td class="l small">${esc(p.school||'')} <span class="tag ${p.col?'f':''}">${p.col?'대졸':'고졸'}</span></td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td><b>${scoutGrade(p)}</b></td><td class="l small">${isP(p)?`구위 ${p.stf} 제구 ${p.ctl} 체력 ${p.sta}`:`컨택 ${p.con} 파워 ${p.pow} 주루 ${p.spd} 수비 ${p.def}`}</td><td>${myTurn?(dMustCol(S.user)&&!p.col?`<span class="muted small">대졸만</span>`:`<button class="btn sm primary" data-act="dpick" data-arg="${p.id}">지명</button>`):''}</td></tr>`).join('')}
     </tbody></table></div></div>
    ${fanHtml()}
+   ${draftHistHtml(false)}
    <div class="card"><div class="card-h"><h2>지명 기록</h2></div><ul class="news">${d.log.slice(0,12).map(x=>{const p=P(x.id);return `<li><span class="d">${x.n}순위</span><span class="t">${chip(T(x.t))} ${p?esc(p.name)+' · '+POS_KO[p.pos]:''}${x.t===S.user&&x.b?` · 계약금 ${won(x.b)}`:''}</span></li>`;}).join('')||'<li class="muted">아직 지명이 없습니다.</li>'}</ul></div>
   </div>`;
 }
@@ -3793,6 +3848,7 @@ function renderTeamStats(){
   const bq=r=>r.s.pa>=qPA,pq=r=>r.s.outs>=qOut;
   const yrBtns=[...(curHas||S.phase!=='off'?['cur']:[]),...years.filter(y=>!(y===S.year&&curHas))].map(y=>`<button class="btn sm ${sel===y?'primary':''}" data-act="tsYear" data-arg="${y}" aria-pressed="${sel===y}">${y==='cur'?S.year+(S.phase==='season'?' (진행 중)':''):y}</button>`).join('');
   return `<div class="stack">
+   ${draftHistHtml(true)}
    <div class="card"><div class="card-h"><h2>${esc(tname(ut))} · ${title}</h2><span class="muted small">${sub}</span></div>
     <div class="row" style="margin-bottom:12px"><span class="eyebrow">시즌</span><div class="btn-group">${yrBtns||'<span class="muted small">기록이 없습니다</span>'}</div></div>
     <div class="lead-grid">
@@ -4252,7 +4308,7 @@ function renderModal(){
   }
   return `<div class="backdrop" data-act="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(p.name)}">
     <div class="modal-h"><div><div class="eyebrow">${t?esc(tname(t)):'자유계약'} · ${POS_KO[p.pos]}${p.foreign?' · 외국인':''}${p.asia?' · 아시아쿼터'+(p.nat?' ('+p.nat+')':''):''}</div><h2>${esc(p.name)}</h2>
-      <div class="muted small">${hb(p)} · ${p.age}세 · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
+      <div class="muted small">${hb(p)} · ${p.age}세${p.school?` · ${esc(p.school)} ${p.col?'졸업(대졸)':'졸업(고졸)'}`:''} · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
       <span class="btn-group" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm ${(ui.cmp||[]).includes(p.id)?'primary':''}" data-act="cmpAdd" data-arg="${p.id}">${(ui.cmp||[]).includes(p.id)?'비교 목록에서 빼기':'비교하기'}</button><button class="btn sm ${p.fav?'primary':''}" data-act="fav" data-arg="${p.id}" aria-pressed="${!!p.fav}">${p.fav?'★ 관심 선수':'☆ 관심 선수'}</button><button class="btn sm" data-act="closeModal" aria-label="닫기">닫기</button></span></div>
     ${awardBadges(p)}
     ${legendCand(p)?`<div style="margin:-2px 0 8px">${legendTag(p)}</div>`:''}
@@ -4313,7 +4369,7 @@ function act(a,v,el,e){
     case 'doOff':doOffseason();commit();return;
     case 'postOk':case 'postNo':{const r=S.posting&&S.posting.list.find(x=>x.id===+v);if(!r)return;r.st=a==='postOk'?'ok':'no';toast(a==='postOk'?`${r.name}의 포스팅을 허락했어요. 오프시즌을 시작하면 MLB 구단과 협상해요.`:`${r.name}의 포스팅 요청을 거절했어요.`);commit();return;}
     case 'closeFA':closeFA();advanceDraft(false);ui.tab='home';commit();return;
-    case 'dpick':if(S.draft.order[S.draft.pick]===S.user){draftPick(S.user,+v);advanceDraft(false);}commit();return;
+    case 'dpick':if(S.draft.order[S.draft.pick]===S.user){const p=P(+v);if(dMustCol(S.user)&&p&&!p.col){toast('대졸 선수를 최소 1명 지명해야 합니다. 마지막 지명은 대졸 선수만 가능합니다.');return;}draftPick(S.user,+v);advanceDraft(false);}commit();return;
     case 'dnext':advanceDraft(false);commit();return;
     case 'dauto':advanceDraft(true);commit();return;
     case 'newSeason':if(T(S.user).roster.length>ROSTER_MAX)return;startSeason(false);ui.tab='home';commit();return;

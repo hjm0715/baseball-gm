@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796450471"></script>
-<script src="firebase-adapter.js?v=1796450471"></script>
-<script src="analytics.js?v=1796450471"></script>
+<script src="config.js?v=1796450958"></script>
+<script src="firebase-adapter.js?v=1796450958"></script>
+<script src="analytics.js?v=1796450958"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1584,7 +1584,9 @@ function simDay(){
     }
     if(t.id!==S.user)autoLineup(t);
   }
-  try{formTick();agTick();evtTick();teamMoTick();}catch(e){console.warn(e);}
+  try{formTick();agTick();evtTick();teamMoTick();aiSeasonFA();}catch(e){console.warn(e);}
+  try{for(const c of [...(S.compPick||[])])if(c.d!=null&&S.day-c.d>=5){const pk=autoCompPick(c);news(`⏰ 기한이 지나 ${c.name} 보상을 스태프가 대신 정했어요.`,'');settleComp(c,pk);}
+    for(const c of [...(S.protPend||[])])if(c.d!=null&&S.day-c.d>=5){news(`⏰ 기한이 지나 ${c.name} 보호선수 명단을 스태프가 대신 제출했어요.`,'');settleProt(c,c.sel);}}catch(e){console.warn(e);}
   ensureLineup(T(S.user));
   S.offers=(S.offers||[]).filter(o=>o.exp==null||o.exp>S.day);
   if(S.day===DEADLINE-2){try{aiDeadlineDeals();}catch(e){console.warn(e);}}
@@ -2246,6 +2248,15 @@ function fieldReqHtml(){
    <ul class="sec-list">${fr.list.map(r=>`<li class="sec-${r.st==='done'?'info':r.st==='fail'?'urgent':'todo'}"><span class="sec-dot"></span><span class="t">${tag(r)} “${esc(r.text)}”${r.by?` <span class="muted small">→ ${esc(r.by)} 영입</span>`:''}</span>${btn(r)}</li>`).join('')}</ul>
    ${fr.summary?`<p class="small muted" style="margin:8px 0 0">결과: ${fr.summary.ok}건 완료 · ${fr.summary.bad}건 실패 · 구단주 신뢰 ${fr.summary.d>=0?'+':''}${fr.summary.d} · 선수단 분위기 ${S.mood>0?'좋음':S.mood<0?'나쁨':'보통'}</p>`:'<p class="small muted" style="margin:8px 0 0">FA 시장이 마감될 때 결과를 평가합니다. 완료 1건마다 구단주 신뢰 +2, 실패 1건마다 -2.</p>'}</div>`;
 }
+function aiSeasonFA(){
+  if(S.phase!=='season'||S.day<3||S.day>=DEADLINE||rand()>=0.06)return;
+  const L=S.fa.map(P).filter(p=>p&&p.faGrade&&!p.foreign&&!p.asia&&p.prev!=null&&ovr(p)>=50).sort((a,b)=>ovr(b)-ovr(a));
+  for(const p of L.slice(0,4)){
+    const sal=faAsk(p),c=S.teams.filter(t=>t.id!==S.user&&t.id!==p.prev&&t.roster.length<ROSTER_MAX&&capPayroll(t)+sal<=Math.min(CAP*1.02,aiBudget(t))).filter(t=>{const srt=t.roster.map(P).filter(x=>isP(x)===isP(p)&&x.act).map(ovr).sort((a,b)=>b-a);return ovr(p)>(srt[isP(p)?9:8]??0)+2;});
+    if(!c.length||rand()<0.4)continue;
+    const t=pick(c),gr=p.faGrade,mine=p.prev===S.user;signPlayer(p,t,sal,Math.max(1,Math.min(2,wantYears(p))));autoLineup(t);
+    news(`[시즌 중 FA] ${p.name}(${gr}등급), ${tname(t)}와 계약${mine?' · 우리 팀이 보상을 받아요':''}`,mine?'bad':'');return;}
+}
 function signPlayer(p,t,sal,yrs,br,optR){
   try{reqOnSign(p,t);}catch(e){}
   if(p.faGrade&&!p.foreign&&!p.asia&&S.phase==='off'){if(p.prev===S.user&&t.id!==S.user)ledgerAdd(p,'out','fa',t.id);else if(t.id===S.user&&p.prev!=null&&p.prev!==S.user)ledgerAdd(p,'in','fa',p.prev);}
@@ -2255,7 +2266,7 @@ function signPlayer(p,t,sal,yrs,br,optR){
   if(t.id===S.user&&ovr(p)>=63&&p.prev!==S.user){fanEv(`${p.name} 영입 대박! 올해 기대된다`,'good');S.fans=clamp(S.fans+(ovr(p)>=70?6:4),0,100);}
   S.fa=S.fa.filter(x=>x!==p.id);
   if(S.phase==='off'){(S.faLog=S.faLog||[]).push({t:t.id,id:p.id,sal,yrs,br,from:p.prev??null});}
-  const comp=p.faGrade&&p.prev!=null&&p.prev!==t.id&&T(p.prev)&&S.phase==='off';
+  const comp=p.faGrade&&p.prev!=null&&p.prev!==t.id&&T(p.prev)&&(S.phase==='off'||S.phase==='season');
   if(p.prev!==t.id){p.tyrs=0;p.home=false;}
   if(isNewImport(p)&&S.phase==='off'&&t.id!==S.user&&p.foreign){S.fNew=S.fNew||{};S.fNew[t.id]=(S.fNew[t.id]||0)+1;}
   if(isNewImport(p)&&!p.adapted){const a=kAdj(p),o0=ovr(p),sv=t.id===S.user?scoutView(p).est:0;p.adapted=true;
@@ -2287,7 +2298,7 @@ function settleComp(c,pkId){
   const ok=pk&&pk.team===signer.id;
   const m=c.g==='A'?(ok?2:3):(ok?1:2),money=r1(c.base*m);
   S.cash+=money;if(S.fin)S.fin.compIn=(S.fin.compIn||0)+money;
-  if(ok){ledgerAdd(pk,'in','comp',signer.id);removeFromTeam(pk);addTo(orig,pk);pk.act=false;pk.tyrs=0;pk.home=false;autoLineup(signer);}
+  if(ok){ledgerAdd(pk,'in','comp',signer.id);removeFromTeam(pk);addTo(orig,pk);pk.act=false;pk.tyrs=0;pk.home=false;autoLineup(signer);if(S.phase==='season')ensureLineup(orig);}
   const txt=`${tname(orig)} ← ${tname(signer)}: ${c.name}(${c.g}등급) 보상금 ${won(money)}${ok?` + 보상선수 ${pk.name}`:' (보상금만 선택)'}`;
   news(`FA 보상 · ${txt}`,'good');(S.compLog=S.compLog||[]).push(txt);
   S.compPick=(S.compPick||[]).filter(x=>x!==c);
@@ -2307,7 +2318,7 @@ function compPickHtml(){
     if(c.mode!=='p'){
       const opt=(act,ic,title,sub,note,on)=>`<button class="note" style="flex:1;min-width:220px;margin:0;text-align:left;cursor:pointer;${on?'outline:2px solid var(--accent)':''}" data-act="${act}" data-arg="${i}"><div style="font-size:16px"><b>${ic} ${title}</b>${on?' <span class="tag f">추천</span>':''}</div><div class="small" style="margin-top:4px">${sub}</div><div class="small muted" style="margin-top:4px">${note}</div></button>`;
       return `<div class="card span2" style="border-color:var(--accent)">${head}
-       <p class="small" style="margin:0 0 10px">보상 방식을 골라 주세요. FA 시장을 마감할 때까지 고르지 않으면 운영팀장 추천대로 정해져요.</p>
+       <p class="small" style="margin:0 0 10px">보상 방식을 골라 주세요. ${c.d!=null?`${Math.max(0,c.d+5-S.day)}경기 안에`:'FA 시장을 마감할 때까지'} 고르지 않으면 운영팀장 추천대로 정해져요.</p>
        <div class="row" style="gap:10px;flex-wrap:wrap">
         ${opt('compModeP','🧑','보상선수 + 보상금',`보호선수 ${c.prot.length}명 외 1명 + ${won(m1)}`,top.length?`추천: ${top.map(p=>`${esc(p.name)}(${POS_KO[p.pos]} ${ovr(p)})`).join(', ')}`:'데려올 만한 선수가 없어요',!!rec)}
         ${opt('compMoney','💰','보상금만',`${won(m0)}`,'선수 대신 돈을 더 받아요',!rec)}
@@ -2351,14 +2362,14 @@ function faCompensate(p,signer,orig){
   const g=p.faGrade,base=p.faPrevSal||p.sal,prot=g==='A'?20:25;
   if(orig.id===S.user&&g!=='C'){
     const ps=[...protectSet(signer,prot,p.id)];
-    (S.compPick=S.compPick||[]).push({fa:p.id,name:p.name,from:signer.id,g,base,prot:ps});
-    news(`FA 보상 · ${p.name}(${g}등급)이(가) ${signer.short}로 이적했습니다. FA 화면에서 보상선수 또는 보상금을 고르세요.`,'');
+    (S.compPick=S.compPick||[]).push({fa:p.id,name:p.name,from:signer.id,g,base,prot:ps,d:S.phase==='season'?S.day:null});
+    news(`FA 보상 · ${jos(p.name,'이','가')} ${signer.short}로 이적했습니다. ${S.phase==='season'?'홈 화면에서 5경기 안에':'FA 화면에서'} 보상선수 또는 보상금을 고르세요.`,'bad');if(S.phase==="season")S._evt=true;
     return;
   }
   if(signer.id===S.user&&g!=='C'){
     const el=compElig(signer,p.id),pre=(S.protect||[]).filter(id=>el.some(x=>x.id===id)).slice(0,prot);
-    (S.protPend=S.protPend||[]).push({fa:p.id,name:p.name,to:orig.id,g,base,n:prot,sel:pre});
-    news(`FA 보상 · ${p.name}(${g}등급) 영입! ${orig.short}에 보낼 보호선수 ${prot}인 명단을 FA 화면에서 제출하세요.`,'');
+    (S.protPend=S.protPend||[]).push({fa:p.id,name:p.name,to:orig.id,g,base,n:prot,sel:pre,d:S.phase==='season'?S.day:null});if(S.phase==='season')S._evt=true;
+    news(`FA 보상 · ${p.name}(${g}등급) 영입! ${orig.short}에 보낼 보호선수 ${prot}인 명단을 ${S.phase==='season'?'홈 화면에서 5경기 안에':'FA 화면에서'} 제출하세요.`,'');
     return;
   }
   let pk=null;
@@ -2374,7 +2385,7 @@ function compApply(name,g,base,prot,signer,orig,pk){
   if(signer.id===S.user){S.cash-=money;if(S.fin)S.fin.comp=(S.fin.comp||0)+money;}
   if(orig.id===S.user){S.cash+=money;if(S.fin)S.fin.compIn=(S.fin.compIn||0)+money;}
   if(signer.id===S.user)(S.compLost=S.compLost||[]).push({fa:name,g,to:orig.id,pk:pk?pk.id:null,pkn:pk?pk.name:null,money,prot,y:S.year,pop:1});
-  if(pk){if(signer.id===S.user)ledgerAdd(pk,'out','comp',orig.id);if(signer.id===S.user&&isFranchise(pk))fanHit(pk,6,3,'이(가) 보상선수로 떠나');removeFromTeam(pk);addTo(orig,pk);pk.act=false;pk.tyrs=0;pk.home=false;if(signer.id===S.user)autoLineup(signer);}
+  if(pk){if(signer.id===S.user)ledgerAdd(pk,'out','comp',orig.id);if(signer.id===S.user&&isFranchise(pk))fanHit(pk,6,3,'이(가) 보상선수로 떠나');removeFromTeam(pk);addTo(orig,pk);pk.act=false;pk.tyrs=0;pk.home=false;if(signer.id===S.user){if(S.phase==='season')ensureLineup(signer);else autoLineup(signer);}if(orig.id!==S.user&&S.phase==='season')autoLineup(orig);}
   const txt=`${tname(orig)} ← ${tname(signer)}: ${name}(${g}등급) 보상금 ${won(money)}${pk?` + 보상선수 ${pk.name}`:''}`;
   if(signer.id===S.user||orig.id===S.user)news(`FA 보상 · ${txt}`,orig.id===S.user?'good':'bad');
   (S.compLog=S.compLog||[]).push(txt);
@@ -2398,7 +2409,7 @@ function protPendHtml(){
   return L.map((c,i)=>{const t=T(c.to),el=ppElig(c).sort((a,b)=>ovr(b)-ovr(a)),sel=new Set(c.sel),need=ppNeed(c),rec=new Set(ppRec(c)),risk=ppRisk(c,c.sel),ok=c.sel.length===need;
     const m1=r1(c.base*(c.g==='A'?2:1));
     return `<div class="card span2" style="border-color:var(--accent)"><div class="card-h"><h2>🛡️ 보호선수 ${c.n}인 명단 제출 · ${esc(c.name)} (${c.g}등급) 영입 보상</h2><span class="muted small">${chip(t)} ${esc(tname(t))}에 제출</span></div>
-     <p class="small" style="margin:0 0 8px">${esc(c.name)}을(를) 영입해서 원소속 구단 ${esc(t.short)}에 보상해야 해요. 보호명단 <b>${c.n}명</b>을 고르면 ${esc(t.short)}이(가) 명단 밖에서 <b>1명 + 보상금 ${won(m1)}</b>을 가져가요. 외국인·아시아쿼터·올해 신인은 자동 보호예요. 제출하지 않고 FA 시장을 마감하면 운영팀장 추천 명단으로 자동 제출돼요.</p>
+     <p class="small" style="margin:0 0 8px">${esc(jos(c.name,'을','를'))} 영입해서 원소속 구단 ${esc(t.short)}에 보상해야 해요. 보호명단 <b>${c.n}명</b>을 고르면 ${esc(t.short)}이(가) 명단 밖에서 <b>1명 + 보상금 ${won(m1)}</b>을 가져가요. 외국인·아시아쿼터·올해 신인은 자동 보호예요. ${c.d!=null?`${Math.max(0,c.d+5-S.day)}경기 안에 제출하지 않으면`:'제출하지 않고 FA 시장을 마감하면'} 운영팀장 추천 명단으로 자동 제출돼요.</p>
      <div class="row" style="gap:6px;margin-bottom:8px;align-items:center"><button class="btn sm" data-act="ppRec" data-arg="${i}">🤖 추천 명단으로 채우기</button><button class="btn sm" data-act="ppClr" data-arg="${i}">비우기</button><button class="btn sm ${ok?'primary':''}" data-act="ppDone" data-arg="${i}" ${ok?'':'disabled'}>✅ 명단 제출 (${c.sel.length}/${need})</button></div>
      <div class="${risk.length?'warn-box':'note'}" style="margin-bottom:8px">${risk.length?`지금 명단이면 ${esc(t.short)}이(가) 데려갈 가능성이 큰 선수: ${risk.map((p,k)=>`<b>${esc(p.name)}</b> <span class="muted">(${POS_KO[p.pos]} ${ovr(p)}${p.age<=24?` · ${p.age}세 잠재력 ${p.pot}`:''})</span>${k===0?' ← 1순위':''}`).join(', ')}`:'명단 밖에 데려갈 선수가 없어요.'}</div>
      <div class="pick-list" style="max-height:420px">${el.map(p=>`<div class="pick ${sel.has(p.id)?'on':''}" data-act="ppTog" data-arg="${i}:${p.id}" role="checkbox" aria-checked="${sel.has(p.id)}" tabindex="0"><span>${sel.has(p.id)?'■':'□'}</span><span class="nm">${esc(p.name)} ${legendTag(p)}${rec.has(p.id)?' <span class="tag f">추천</span>':''}<div class="meta">${POS_KO[p.pos]} · ${p.age}세 · ${won(p.sal)}${p.age<=25?` · 잠재력 ${p.pot}`:''} · ${histBrief(p)}</div></span><span class="ovr">${ovr(p)}</span></div>`).join('')}</div></div>`;}).join('');
@@ -3970,7 +3981,7 @@ function renderHome(){
   const left=144-S.day;
   return `<div class="grid">
     ${evtHtml()}
-    ${condHtml()}${absHtml()}
+    ${S.phase==='season'?`<div class="span2">${protPendHtml()}${compPickHtml()}</div>`:''}${condHtml()}${absHtml()}
     <div class="card span2"><div class="card-h"><h2>${S.day+1}일차 경기</h2><span class="muted small">남은 경기 ${left} · 트레이드 마감 ${S.day<DEADLINE?`D-${DEADLINE-S.day}`:'지남'}</span></div>
       ${match}
       <div class="btn-group" style="margin-top:14px">
@@ -5085,8 +5096,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-26';
+const APP_VER='2026.12.05-27';
 const CHANGELOG=[
+ {v:'2026.12.05-27',d:'12월 5일',t:'시즌 중 FA 보상',items:['시즌 중 FA 이적에도 보상선수 · 보호명단 절차 적용']},
  {v:'2026.12.05-26',d:'12월 5일',t:'병역 · 국제대회',items:['올림픽 추가 (메달 시 병역 면제)','병역 관리에 스태프 조언 추가']},
  {v:'2026.12.05-25',d:'12월 5일',t:'컨디션 관리',items:['컨디션이 떨어진 주전 대신 백업 기용 기능 추가']},
  {v:'2026.12.05-24',d:'12월 5일',t:'KBO 흐름 반영 · 재정',items:['시즌마다 바뀌는 공인구(타고투저 · 투고타저) 추가','장기 플레이 시 선수 능력치 인플레이션 완화','포스트시즌 정규시즌 1위 이점 강화','구단 운영자금 압박 강화']},

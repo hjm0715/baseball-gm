@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796434875"></script>
-<script src="firebase-adapter.js?v=1796434875"></script>
-<script src="analytics.js?v=1796434875"></script>
+<script src="config.js?v=1796435144"></script>
+<script src="firebase-adapter.js?v=1796435144"></script>
+<script src="analytics.js?v=1796435144"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -628,8 +628,8 @@ function hb(p){if(!p.throws)assignHands(p);return `${p.throws==='L'?'좌':'우'}
 function handSummary(t){const lu=t.lineup.map(e=>P(e.id)).filter(Boolean),rot=t.rot.map(P).filter(Boolean);
   const L=lu.filter(p=>p.bats==='L').length,Sw=lu.filter(p=>p.bats==='S').length,Rr=lu.length-L-Sw,lp=rot.filter(p=>p.throws==='L').length;
   return `선발 라인업 좌타 ${L} · 우타 ${Rr}${Sw?` · 양타 ${Sw}`:''} / 로테이션 좌완 ${lp} · 우완 ${rot.length-lp}`;}
-function resSalary0(p){const o=ovr(p),sv=p.svc||0;return Math.max(0.3,sr(Math.min(askSalary(p)*0.6,0.3+Math.pow(Math.max(0,o-48),1.5)*0.02*sv)));}
-function resSalary(p){const o=ovr(p),sv=p.svc||0;return Math.max(0.3,sr(Math.min(askSalary(p)*0.5,0.3+Math.pow(Math.max(0,o-48),1.5)*0.014*sv)));}
+function resSalary0(p){return resSalary(p);}
+function resSalary(p){const o=ovr(p),sv=Math.min(p.svc||0,9);return Math.max(0.3,sr(Math.min(askSalary(p)*0.4,0.3+Math.pow(Math.max(0,o-48),1.5)*0.006*sv)));}
 let _lgAvg=null;function lgAvg(){const k=S.year+S.phase;if(_lgAvg&&_lgAvg.k===k)return _lgAvg;const a={ab:0,h:0,bb:0,d:0,t:0,hr:0},q={outs:0,er:0};
   for(const p of Object.values(S.players)){if(p.team==null)continue;const x=p.st,y=p.ps;a.ab+=x.ab;a.h+=x.h;a.bb+=x.bb;a.d+=x.d;a.t+=x.t;a.hr+=x.hr;q.outs+=y.outs;q.er+=y.er;}
   return _lgAvg={k,ops:a.ab?opsV(a):0.72,era:q.outs?eraV(q):4.6};}
@@ -2571,7 +2571,7 @@ function startSeason(first){
 function buildLeague(){
   const prev=S;
   S={v:1,v2:true,year:2027,user:null,gm:'',phase:'pre',offStage:null,day:0,schedule:[],teams:[],players:{},nextId:1,fa:[],news:[],lastBox:null,post:null,draft:null,review:null,
-     owner:50,target:5,ticket:1,fans:50,cash:25,cashCut2:true,salFix1:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
+     owner:50,target:5,ticket:1,fans:50,cash:25,cashCut2:true,salFix1:true,salFix2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
   for(let i=0;i<10;i++)S.teams.push(genTeam(i));
   for(const t of S.teams){const cp=capPayroll(t),tg=CAP*(0.72+rand()*0.2);if(cp>tg)for(const id of t.roster){const p=P(id);if(!p.foreign&&!p.asia){p.sal=Math.max(0.3,sr(p.sal*tg/cp));refreshK(p);}}}
   for(let k=0;k<16;k++){const p=newPlayer(pick(['SP','RP','RP','1B','3B','LF','RF','C','2B']),norm(49,4),{age:ri(27,35)});S.players[p.id]=p;S.fa.push(p.id);}
@@ -4657,10 +4657,10 @@ function boot(data){
   if(S){if(S.faDay==null)S.faDay=0;if(!S.faLog)S.faLog=[];if(S.phase==='off'&&S.offStage==='fa'){try{sanitizeBids();}catch(e){}}
     if(!S.v2){for(const p of Object.values(S.players)){if(p.ct==null){p.ct=p.foreign||p.asia?'for':'res';p.svc=p.svc??clamp(p.age-22,0,12);p.hs=p.hs??true;p.svcDays=0;}}
       S.teams.forEach(t=>{autoActive(t,false);fixTeam(t);});S.v2=true;}}
-  if(S&&S.teams&&!S.salFix1){S.salFix1=true;try{let n=0,mine=0,save=0;
+  if(S&&S.teams&&!S.salFix2){S.salFix1=true;S.salFix2=true;try{let n=0,mine=0,save=0;
     for(const p of Object.values(S.players)){if(p.team==null||p.ct!=='res'||p.foreign||p.asia)continue;
       const h=(p.hist||[])[0],lw=h?warOf(p.pos,h):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.06+(p.svc||0)*0.025,0.1,0.3):0;
-      const tgt=Math.max(resSalary(p),wp);if(p.sal>tgt*1.25&&p.sal>0.5){const ns=Math.max(0.3,sr(tgt*1.1));n++;if(p.team===S.user){mine++;save+=p.sal-ns;}p.sal=ns;refreshK(p);}}
+      const tgt=Math.max(resSalary(p),wp);if(p.sal>tgt*1.2&&p.sal>0.5){const ns=Math.max(0.3,sr(tgt*1.05));n++;if(p.team===S.user){mine++;save+=p.sal-ns;}p.sal=ns;refreshK(p);}}
     if(n){_sr=null;news(`📑 KBO 연봉 체계 개편: 리그 전체 보류 선수 ${n}명의 연봉이 새 기준으로 조정됐습니다.${mine?` 우리 팀 ${mine}명, 연봉 총액 ${won(save)} 감소.`:''}`,'good');}}catch(e){console.warn(e);}}
   if(S&&S.teams&&!S.cashCut2){S.cashCut2=true;if(S.cash>25){const c=sr((S.cash-25)*0.4);S.cash-=c;news(`💸 모기업 감사 결과 야구단 예산이 조정됐습니다. 운영 자금 ${won(c)} 회수. 리그 전체 구단의 예산이 함께 줄었습니다.`,'bad');}for(const t of S.teams)if(t.id!==S.user)aiBudget(t);try{save();}catch(e){}}
   if(S&&S.teams&&S.phase==='off'&&!S.offStage&&!S.draft){try{S.cash-=BC_BASE;startSeason(true);news('새 시즌을 시작하다 멈췄던 게임을 복구했습니다.','good');save();}catch(e){console.warn(e);}}

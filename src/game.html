@@ -378,6 +378,9 @@ const FL=['존슨','가르시아','마르티네스','윌리엄스','브라운','
 
 const AS_JP=[['다나카','스즈키','사토','야마모토','나카무라','고바야시','이토','와타나베','마쓰다','오타니'],['유토','쇼타','하루키','렌','다이키','소타','겐타','료','가이토','슌']];
 const AS_TW=[['린','천','왕','장','황','우','쑤','궈'],['웨이','즈하오','청위','쥔제','위룬','보원','관팅']];
+const AS_CN=[['왕','리','장','류','천','양','자오','저우'],['웨이','하오','레이','쥔','펑','밍','톈','젠']];
+const AS_HK=[['찬','웡','렁','람','청','호'],['카호','윙키','칭','톡','와이','춘']];
+const AS_PH=[['후안','마크','카를로','미겔','조셉','레이'],['산토스','레예스','크루스','바우티스타','멘도사','가르시아']];
 const AS_AU=[['잭','리암','미첼','라클란','조던','네이선','코너'],['톰슨','윌슨','스미스','켈리','오코너','캠벨','해리스']];
 let S=null;
 const ui={tab:'home',modal:null,tradeTeam:null,give:[],get:[],confirm:null,toast:'',preview:null,startTeam:null,stats:'bat',msg:'',faView:'pos',faPos:'all',modalView:null};
@@ -410,7 +413,7 @@ function inkFor(hex){const h=String(hex||'#000').replace('#','');if(h.length<6)r
 const tname=t=>!t?'무소속':(t.city?t.city+' ':'')+t.name;
 
 function makeName(f){return f?pick(FF)+' '+pick(FL):pick(SUR)+pick(GIV)+pick(GIV);}
-function asiaName(){const r=rand();const [L,nat]=r<0.5?[AS_JP,'일본']:r<0.8?[AS_TW,'대만']:[AS_AU,'호주'];return {name:pick(L[0])+' '+pick(L[1]),nat};}
+function asiaName(nat){if(!nat){const r=rand();nat=r<0.5?'일본':r<0.8?'대만':'호주';}const L={일본:AS_JP,대만:AS_TW,호주:AS_AU,중국:AS_CN,홍콩:AS_HK,필리핀:AS_PH}[nat]||AS_JP;return {name:pick(L[0])+' '+pick(L[1]),nat};}
 const POS_S={C:'포수','1B':'1루','2B':'2루','3B':'3루',SS:'유격',LF:'좌익',CF:'중견',RF:'우익'};
 const MP_RULE={SS:[['2B',.45],['3B',.3]],'2B':[['SS',.2,'def',55],['3B',.25],['1B',.1]],'3B':[['1B',.3],['2B',.15],['SS',.08,'def',60]],CF:[['LF',.4],['RF',.4]],LF:[['RF',.35],['1B',.1],['CF',.08,'spd',60]],RF:[['LF',.35],['1B',.12],['CF',.08,'spd',60]],'1B':[['3B',.08],['LF',.08]],C:[['1B',.12]],DH:[['1B',.2],['LF',.08]]};
 function mpOf(p){if(!p||isP(p))return [];if(p.mp===undefined){const out=[];for(const [pos,pr,k,min] of (MP_RULE[p.pos]||[])){if(k&&(p[k]||0)<min)continue;if(rand()<pr&&out.length<2)out.push(pos);}p.mp=out;}return p.mp;}
@@ -1385,6 +1388,43 @@ function milAdvice(p){
   return {k:'hold',ch,t:key?'주전이라 보류 · 27세 전후 상무 지원 고려':'보류 · 내년에 다시 판단'};
 }
 function milDoneAdd(p,how){(S.milDone=S.milDone||[]).unshift({id:p.id,name:p.name,pos:p.pos,how,y:S.year,pop:1});if(S.milDone.length>30)S.milDone.length=30;}
+/* ---------- 감독 · 스카우트 재계약 ---------- */
+function mgrRecap(m){
+  const H=(S.history||[]).filter(h=>m.hiredY==null||h.y>=m.hiredY).slice().reverse();
+  let w=0,l=0;for(const h of H){const r=String(h.rec||'').split('-').map(Number);w+=r[0]||0;l+=r[1]||0;}
+  const champ=H.filter(h=>h.post==='우승').length,po=H.filter(h=>h.rank<=5).length,hitTg=H.filter(h=>h.tg&&(h.rr??h.rank)<=h.tg).length;
+  const ask=sr(m.sal*(1.05+po*0.04+champ*0.15)),yrs=Math.max(1,Math.min(3,m.want||2)+(champ?1:0));
+  return {H,w,l,champ,po,hitTg,ask,yrs};
+}
+function scRecap(c){
+  const D=(S.dHist||[]).filter(h=>c.hiredY==null||h.y-1>=c.hiredY);const picks=D.flatMap(h=>h.picks.map(e=>({...e,y:h.y})));
+  const hits=picks.filter(e=>e.hit),cur=picks.map(e=>({e,p:P(e.id)})).filter(x=>x.p).sort((a,b)=>(ovr(b.p)-b.e.o0)-(ovr(a.p)-a.e.o0));
+  const imp=c.imp||[],err=imp.length?imp.reduce((a,x)=>a+Math.abs(x.o-x.est),0)/imp.length:null;
+  const ask=r1(c.sal*(1.04+Math.min(0.3,hits.length*0.08)));
+  return {D,picks,hits,best:cur.slice(0,3),imp,err,ask,yrs:2};
+}
+function renewPopHtml(){
+  const k=(S.renewAsk||[])[0];if(!k)return '';const t=T(S.user);
+  if(k==='mgr'){const m=t.mgr;if(!m){S.renewAsk.shift();return '';}const R0=mgrRecap(m),hh=mgrHeat(),st=MGR_STYLES[m.style]||{n:''},pct=R0.w+R0.l?(R0.w/(R0.w+R0.l)).toFixed(3).replace(/^0/,''):'-';
+    const cands=(S.mgrPool||[]).slice().sort((a,b)=>mgrOvr(b)-mgrOvr(a)).slice(0,3);
+    return `<div class="backdrop"><div class="modal rep" role="dialog" aria-modal="true" aria-label="감독 재계약"><div class="modal-h"><div><div class="eyebrow">계약 만료 · 감독</div><h2>📋 ${esc(m.name)} 감독과 재계약할까요?</h2></div></div>
+     <dl class="kv"><dt>스타일</dt><dd>${esc(st.n)} · 종합 ${mgrOvr(m)} (작전 ${m.tac} · 투수 운용 ${m.pit} · 육성 ${m.dev} · 리더십 ${m.lead})</dd><dt>재임</dt><dd>${R0.H.length}시즌 · ${R0.w}승 ${R0.l}패 (승률 ${pct})</dd>
+     <dt>업적</dt><dd>우승 ${R0.champ}회 · 가을야구 ${R0.po}회 · 구단주 목표 달성 ${R0.hitTg}/${R0.H.length}시즌</dd>${hh?`<dt>팬 평가</dt><dd>${hh.name}${hh.rs.length?` (${esc(hh.rs.slice(0,2).join(', '))})`:''}</dd>`:''}<dt>나이</dt><dd>${m.age}세</dd></dl>
+     ${R0.H.length?`<div class="tw"><table class="tbl"><thead><tr><th>시즌</th><th>성적</th><th>순위</th><th class="l">가을야구</th></tr></thead><tbody>${R0.H.map(h=>`<tr><td>${h.y}</td><td>${esc(h.rec||'')}</td><td>${h.rank}위${h.tg?` <span class="muted small">(목표 ${h.tg})</span>`:''}</td><td class="l">${h.post==='우승'?'🏆 우승':esc(h.post||'-')}</td></tr>`).join('')}</tbody></table></div>`:''}
+     <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button class="btn primary" data-act="rnMgrOk">${R0.yrs}년 재계약 (연봉 ${won(R0.ask)})</button><button class="btn" data-act="rnLater">나중에 결정 (안 하면 1년 자동 재계약)</button></div>
+     <div class="eyebrow" style="margin-top:14px">재계약하지 않고 새 감독 선임</div>
+     <ul class="news">${cands.map(c=>`<li><span class="t"><b>${esc(c.name)}</b> <span class="muted small">${esc((MGR_STYLES[c.style]||{}).n||'')} · 종합 ${mgrOvr(c)} · ${c.age}세 · ${c.want}년 연봉 ${won(c.sal)}</span></span><button class="btn sm" data-act="rnMgrNew" data-arg="${c.id}">선임</button></li>`).join('')}</ul></div></div>`;}
+  if(k==='sc'){const c=scout(),R0=scRecap(c),stars=n=>'★'.repeat(n)+'☆'.repeat(5-n),pool=scoutPool();
+    return `<div class="backdrop"><div class="modal rep" role="dialog" aria-modal="true" aria-label="스카우트 재계약"><div class="modal-h"><div><div class="eyebrow">계약 만료 · 스카우트</div><h2>🔭 ${esc(c.name)} 스카우트와 재계약할까요?</h2></div></div>
+     <dl class="kv"><dt>안목</dt><dd>${stars(c.lv)} · ${SC_REG[c.reg]} 전문</dd><dt>드래프트</dt><dd>${R0.D.length}번 · 지명 ${R0.picks.length}명 · 성공작(OVR 60+ 또는 신인왕) ${R0.hits.length}명</dd>
+     <dt>외국인 평가</dt><dd>${R0.imp.length?`${R0.imp.length}명 · 예상과 실제 OVR 평균 오차 ${R0.err.toFixed(1)}${R0.err<=2?' (정확)':R0.err>=4?' (부정확)':''}`:'평가한 신규 외국인 없음'}</dd><dt>현재 연봉</dt><dd>${won(c.sal)}</dd></dl>
+     ${R0.best.length?`<div class="eyebrow" style="margin-top:8px">많이 성장한 지명 선수</div><ul class="news">${R0.best.map(x=>`<li><span class="t">${nameBtn(x.p)} <span class="muted small">${x.e.y} ${x.e.n}순위 · OVR ${x.e.o0} → ${ovr(x.p)}${x.p.team!==S.user&&x.p.team!=null?` · 현재 ${esc(T(x.p.team).short)}`:''}</span></span></li>`).join('')}</ul>`:''}
+     ${R0.imp.length?`<div class="eyebrow" style="margin-top:8px">외국인 평가 기록</div><ul class="news">${R0.imp.slice(-4).reverse().map(x=>`<li><span class="t">${esc(x.n)} <span class="muted small">${x.y} · 예상 ${x.est} → 실제 ${x.o} (${x.o-x.est>=0?'+':''}${x.o-x.est})</span></span></li>`).join('')}</ul>`:''}
+     <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button class="btn primary" data-act="rnScOk">${R0.yrs}년 재계약 (연봉 ${won(R0.ask)})</button><button class="btn" data-act="rnLater">나중에 결정 (안 하면 2년 자동 재계약)</button></div>
+     <div class="eyebrow" style="margin-top:14px">재계약하지 않고 새 스카우트 영입 (위약금 없음)</div>
+     <ul class="news">${pool.map((x,i)=>`<li><span class="t"><b>${esc(x.name)}</b> <span class="muted small">${stars(x.lv)} · ${SC_REG[x.reg]} · ${x.yrs}년 연봉 ${won(x.sal)}</span></span><button class="btn sm" data-act="rnScNew" data-arg="${i}">영입</button></li>`).join('')}</ul></div></div>`;}
+  S.renewAsk.shift();return '';
+}
 function milPopHtml(){
   const L=(S.milDone||[]).filter(x=>x.pop);
   return `<div class="backdrop"><div class="modal rep" role="dialog" aria-modal="true" aria-label="병역 해결"><div class="modal-h"><div><div class="eyebrow">병역</div><h2>🎖️ 병역 문제가 해결됐어요</h2></div><button class="btn sm primary" data-act="milPopOk">확인</button></div>
@@ -1998,6 +2038,7 @@ function faAsk(p){if(p.foreign&&isNewImport(p))return Math.min(askSalary(p),newC
 function faWant(p){return S.phase==='season'?1:wantYears(p);}
 function toFA(p){const prev=p.team;removeFromTeam(p);p.prev=prev;if(!S.fa.includes(p.id))S.fa.push(p.id);}
 function doOffseason(){
+  try{if(scout().yrs<=1&&!(S.renewAsk||[]).includes('sc'))(S.renewAsk=S.renewAsk||[]).push('sc');}catch(e){}
   try{runPosting();}catch(e){console.warn(e);}
   try{const m=mz();if(m.run.length){for(const r of m.run)r.mult*=0.4;merchTick(1);}spSettle();S.spOffer=spOffers();S.spPick=null;news('💼 내년 메인 스폰서 제안이 3건 들어왔습니다. 사무실 탭에서 고르세요.');}catch(e){console.warn(e);}
   {const u=T(S.user);S.teamArch=S.teamArch||{};
@@ -2057,9 +2098,9 @@ function doOffseason(){
   try{milYear();}catch(e){console.warn(e);}
   try{prosEval();}catch(e){console.warn(e);}
   try{draftEval();}catch(e){console.warn(e);}
-  addImports(18,8);
+  addImports(18,10);
   {const fr=S.finalRank||[];for(const t of S.teams){const m=t.mgr;if(!m)continue;m.seasons=(m.seasons||0)+1;m.age++;m.yrs=(m.yrs||1)-1;
-      if(t.id===S.user){if(m.yrs<=0)news(`${m.name} 감독의 계약이 끝났습니다. 감독 탭에서 재계약하거나 새 감독을 데려오세요. 그대로 두면 1년 재계약합니다.`);continue;}
+      if(t.id===S.user){if(m.yrs<=0){news(`${m.name} 감독의 계약이 끝났습니다. 재계약 여부를 정해 주세요.`);(S.renewAsk=S.renewAsk||[]).push('mgr');}continue;}
       const rk=fr.indexOf(t.id)+1;
       if(m.yrs<=0||(rk>=8&&rand()<0.5)||m.age>=70){const nm=S.mgrPool.length?S.mgrPool.splice(Math.floor(rand()*S.mgrPool.length),1)[0]:mkMgr();nm.yrs=nm.want;nm.w=0;nm.l=0;t.mgr=nm;
         if(m.yrs>0&&m.age<70){m.yrs=0;S.mgrPool.push(m);}news(`${tname(t)}, ${m.name} 감독${m.yrs>0?' 경질':' 계약 만료'} 후 ${nm.name} 감독 선임 (${MGR_STYLES[nm.style].n})`);}
@@ -2084,8 +2125,25 @@ function doOffseason(){
 }
 const F_ORIGINS=[['MLB 40인 로스터 제외',66,3],['트리플A',62,4],['일본 NPB 방출',63,4],['더블A 유망주',58,6],['대만 CPBL',58,4],['멕시칸리그',57,4],['도미니카 윈터리그',56,5]];
 const A_ORIGINS={일본:['일본 NPB 2군','일본 독립리그'],대만:['대만 CPBL'],호주:['호주 ABL']};
+// 아시아쿼터 유형: [국적, 출신, 가중치, 평균, 편차, 최소나이, 최대나이, 투수비율, 특징]
+const A_TYPES=[['일본','일본 NPB 1군 출신 베테랑',11,60,3,28,33,.75,'ctl'],['일본','일본 NPB 2군',16,57,4,22,28,.7,'ctl'],['일본','일본 독립리그',9,54,4,23,30,.65,''],['일본','일본 사회인야구',5,53,4,24,29,.5,'con'],['일본','일본 대학 졸업 유망주',4,51,4,22,23,.6,'pot'],
+ ['대만','대만 CPBL 주전',12,58,3,25,31,.45,'con'],['대만','대만 국가대표',5,61,3,24,30,.6,''],['대만','대만 CPBL 유망주',4,53,4,21,24,.5,'pot'],
+ ['호주','호주 ABL',13,56,4,22,31,.75,'stf'],['호주','미국 마이너리그 출신 (호주 국적)',6,58,4,24,30,.7,'stf'],
+ ['중국','중국 CBL',4,51,4,21,27,.55,'pot'],['홍콩','홍콩 리그',2,48,4,20,26,.5,'pot'],['필리핀','필리핀 국가대표',3,50,4,21,27,.5,'spd']];
+function mkAsia(){
+  const tot=A_TYPES.reduce((a,x)=>a+x[2],0);let r=rand()*tot,T0=A_TYPES[0];for(const x of A_TYPES){if((r-=x[2])<0){T0=x;break;}}
+  const [nat,origin,,q,sd,a0,a1,pr,tr]=T0,isPit=rand()<pr;
+  const pos=isPit?(rand()<0.6?'RP':'SP'):pick(['2B','SS','CF','LF','RF','3B','1B','C','2B','SS','CF']);
+  const p=newPlayer(pos,norm(q,sd),{asia:true,age:ri(a0,a1),yrs:1});const an=asiaName(nat);p.name=an.name;p.nat=nat;p.origin=origin;
+  const bump=(k,d)=>{if(typeof p[k]==='number')p[k]=clamp(p[k]+d,20,95);};
+  if(tr==='ctl'){bump('ctl',5);bump('stf',-2);bump('eye',4);}else if(tr==='stf'){bump('stf',6);bump('ctl',-4);bump('pow',5);bump('con',-3);}
+  else if(tr==='con'){bump('con',5);bump('pow',-3);bump('ctl',3);}else if(tr==='spd'){bump('spd',8);bump('def',3);bump('pow',-4);}
+  else if(tr==='pot'){p.pot=clamp(Math.max(p.pot||0,ovr(p)+ri(6,14)),ovr(p),85);}
+  if(tr!=='pot')p.pot=Math.max(p.pot||0,ovr(p));
+  S.players[p.id]=p;S.fa.push(p.id);return p;
+}
 function mkImport(asia){
-  if(asia){const r=rand();const p=newPlayer(r<0.55?'RP':r<0.8?'SP':pick(['2B','SS','CF','LF']),norm(57,4),{asia:true,age:ri(22,31),yrs:1});p.origin=pick(A_ORIGINS[p.nat]||['아시아 리그']);S.players[p.id]=p;S.fa.push(p.id);return p;}
+  if(asia)return mkAsia();
   const o=pick(F_ORIGINS),r=rand(),pos=r<0.5?'SP':r<0.62?'RP':pick(['1B','3B','LF','RF','DH','CF','SS']);
   const p=newPlayer(pos,norm(o[1],o[2]),{foreign:true,age:o[0]==='더블A 유망주'?ri(23,26):ri(26,33),yrs:1});p.origin=o[0];S.players[p.id]=p;S.fa.push(p.id);return p;
 }
@@ -2258,7 +2316,7 @@ function signPlayer(p,t,sal,yrs,br,optR){
   if(isNewImport(p)&&S.phase==='off'&&t.id!==S.user&&p.foreign){S.fNew=S.fNew||{};S.fNew[t.id]=(S.fNew[t.id]||0)+1;}
   if(isNewImport(p)&&!p.adapted){const a=kAdj(p),o0=ovr(p),sv=t.id===S.user?scoutView(p).est:0;p.adapted=true;
     for(const k of (isP(p)?['stf','ctl']:['con','pow','eye']))p[k]=clamp(p[k]+a,20,95);
-    if(t.id===S.user){const d=ovr(p)-sv;S._adaptNote={id:p.id,d,o:ovr(p),est:sv};
+    if(t.id===S.user){const d=ovr(p)-sv;S._adaptNote={id:p.id,d,o:ovr(p),est:sv};try{const sc=scout();(sc.imp=sc.imp||[]).push({n:p.name,est:sv,o:ovr(p),y:S.year});if(sc.imp.length>20)sc.imp.shift();}catch(e){}
       news(`${p.name} 메디컬·적응 점검 결과 OVR ${ovr(p)} (스카우트 예상 ${sv}) — ${d>=3?'예상보다 좋습니다!':d<=-3?'예상보다 아쉽습니다…':'예상과 비슷합니다.'}`,d>=3?'good':d<=-3?'bad':'');}}
   p.sal=sal;p.yrs=yrs;p.bids=[];p.noBid=0;addTo(t,p);_sr=null;
   if(p.foreign||p.asia)p.ct='for';
@@ -2923,6 +2981,7 @@ function startSeason(first){
   {const um=T(S.user).mgr;if(um){S.cash-=um.sal;S.fin.mgr=um.sal;}}
   try{spStart();}catch(e){console.warn(e);}
   try{aiFarmPlan();const fc=farmPay();if(fc>0)news(`🌱 2군 육성 투자 유지비 ${won(fc)}을 지급했습니다.`);}catch(e){console.warn(e);}
+  S.renewAsk=[];
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
   S.lastStrike=-99;S.lastRelief=-99;
   if((S.strikes||0)>0&&!first){news(`새 시즌이 시작되면서 지난 시즌 구단주 경고 ${S.strikes}회가 모두 초기화됐습니다. 새로운 마음으로 시작하세요.`,'good');}
@@ -3723,7 +3782,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -4933,7 +4992,7 @@ function act(a,v,el,e){
       commit();return;}
     case 'scoutOpen':ui.scoutOpen=!ui.scoutOpen;render();return;
     case 'scoutHire':{const L=scoutPool(),x=L[+v];if(!x)return;const c=scout(),cost=x.sal+Math.round(c.sal*c.yrs*5)/10;
-      S.cash-=cost;if(S.fin)S.fin.scout=(S.fin.scout||0)+cost;L.splice(+v,1);S.scout=x;ui.scoutOpen=false;
+      S.cash-=cost;if(S.fin)S.fin.scout=(S.fin.scout||0)+cost;L.splice(+v,1);x.hiredY=S.phase==='season'?S.year:S.year+1;S.scout=x;ui.scoutOpen=false;
       news(`${x.name} 스카우트를 영입했습니다 (안목 ${'★'.repeat(x.lv)}, ${SC_REG[x.reg]} 전문).`,'good');toast(`${x.name} 스카우트 영입 완료`);commit();return;}
     case 'fav':{const p=P(+v);if(!p)return;p.fav=!p.fav;toast(p.fav?`${p.name}을(를) 관심 선수로 표시했습니다.`:'관심 선수에서 뺐습니다.');commit();return;}
     case 'memo':{const p=P(+v);if(!p)return;p.memo=(document.getElementById('memo').value||'').trim().slice(0,120);toast(p.memo?'메모를 저장했습니다.':'메모를 지웠습니다.');commit();return;}
@@ -4971,6 +5030,11 @@ function act(a,v,el,e){
       if(old&&old.yrs>0){const owed=sr(old.sal*(S.phase==='season'?(Math.max(0,(144-S.day)/144)+old.yrs-1):old.yrs));S.cash-=owed;if(S.fin)S.fin.release=(S.fin.release||0)+owed;old.yrs=0;S.mgrPool.push(old);news(`${old.name} 감독과 결별했습니다 (잔여 연봉 ${won(owed)} 지급).`);}
       c.yrs=c.want;c.w=0;c.l=0;c.hiredY=S.phase==='season'?S.year:S.year+1;t.mgr=c;S.cash-=c.sal;if(S.fin)S.fin.mgr=(S.fin.mgr||0)+c.sal;ui.confirm=null;
       news(`${c.name} 감독과 ${c.want}년 연봉 ${won(c.sal)}에 계약했습니다 (${MGR_STYLES[c.style].n}).`,'good');toast(`${c.name} 감독 취임`);commit();return;}
+    case 'rnLater':(S.renewAsk||[]).shift();commit();return;
+    case 'rnMgrOk':{const m=T(S.user).mgr;if(!m)return;const R0=mgrRecap(m);m.sal=R0.ask;m.yrs=R0.yrs;S.renewAsk=(S.renewAsk||[]).filter(x=>x!=='mgr');news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');toast('감독 재계약 완료');commit();return;}
+    case 'rnMgrNew':{S.renewAsk=(S.renewAsk||[]).filter(x=>x!=='mgr');const old=T(S.user).mgr;if(old)old.yrs=0;act('mgrHire',v);return;}
+    case 'rnScOk':{const c=scout(),R0=scRecap(c);c.sal=R0.ask;c.yrs=1+R0.yrs;S.renewAsk=(S.renewAsk||[]).filter(x=>x!=='sc');news(`${c.name} 스카우트와 ${R0.yrs}년 연봉 ${won(c.sal)}에 재계약했습니다.`,'good');toast('스카우트 재계약 완료');commit();return;}
+    case 'rnScNew':{const L=scoutPool(),x=L[+v];if(!x)return;L.splice(+v,1);x.hiredY=S.year+1;x.yrs+=1;S.scout=x;S.renewAsk=(S.renewAsk||[]).filter(k=>k!=='sc');news(`${x.name} 스카우트를 새로 영입했습니다 (안목 ${'★'.repeat(x.lv)}, ${SC_REG[x.reg]} 전문).`,'good');toast(`${x.name} 스카우트 영입`);commit();return;}
     case 'mgrRenew':{const m=T(S.user).mgr;if(!m||m.yrs>0)return;m.sal=sr(m.sal*1.1);m.yrs=Math.max(1,m.want||2);news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');commit();return;}
     case 'scoutTeam':ui.scoutTeam=+v;render();return;
     case 'tradeFor':{const p=P(+v);if(!p||p.team==null)return;ui.tradeTeam=p.team;ui.give=[];ui.get=[p.id];ui.msg='';ui.tab='trade';ui.modal=null;render();window.scrollTo(0,0);return;}
@@ -5083,8 +5147,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-28';
+const APP_VER='2026.12.05-29';
 const CHANGELOG=[
+ {v:'2026.12.05-29',d:'12월 5일',t:'재계약 · 아시아쿼터',items:['감독 · 스카우트 계약 만료 시 재계약 여부 확인','아시아쿼터 선수 유형 · 국적 다양화']},
  {v:'2026.12.05-28',d:'12월 5일',t:'멀티 포지션',items:['멀티 포지션 선수 표시 및 반영']},
  {v:'2026.12.05-27',d:'12월 5일',t:'시즌 중 FA 보상',items:['시즌 중 FA 이적에도 보상선수 · 보호명단 절차 적용']},
  {v:'2026.12.05-26',d:'12월 5일',t:'병역 · 국제대회',items:['올림픽 추가 (메달 시 병역 면제)','병역 관리에 스태프 조언 추가']},

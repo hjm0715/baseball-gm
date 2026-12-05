@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796439726"></script>
-<script src="firebase-adapter.js?v=1796439726"></script>
-<script src="analytics.js?v=1796439726"></script>
+<script src="config.js?v=1796440441"></script>
+<script src="firebase-adapter.js?v=1796440441"></script>
+<script src="analytics.js?v=1796440441"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2448,7 +2448,24 @@ function dComment(p,need){
 }
 function dRecs(){
   const d=S.draft,ut=T(S.user);if(!d||d.done)return [];const nd=teamNeeds(ut).slice(0,3),must=dMustCol(S.user);
-  return d.pool.map(P).filter(p=>!must||p.col).map(p=>{const n=nd.find(x=>x.a.match(p));return {p,need:n?n.a.n:null,sc:sEst(p)+(n?4:0)};}).sort((a,b)=>b.sc-a.sc).slice(0,5);
+  const cand=d.pool.map(P).filter(p=>!must||p.col).map(p=>{const n=nd.find(x=>x.a.match(p));return {p,need:n?n.a.n:null,sc:sEst(p)+(n?4:0)};}).sort((a,b)=>b.sc-a.sc).slice(0,8);
+  const key=r=>(isP(r.p)?'P':'H')+(r.p.col?'c':'h'),out=[];
+  for(const r of cand){if(out.length>=3)break;if(!out.some(x=>key(x)===key(r)))out.push(r);}
+  for(const r of cand){if(out.length>=3)break;if(!out.includes(r))out.push(r);}
+  return out.sort((a,b)=>(isP(a.p)-isP(b.p))||(a.p.col-b.p.col));
+}
+function jos(w,a,b){const c=w.charCodeAt(w.length-1)-0xAC00;return w+(c>=0&&c<=11171&&c%28?a:b);}
+function dProsCons(p,need){
+  const L=isP(p)?[['stf','구위'],['ctl','제구'],['sta','체력']]:[['con','콘택트'],['pow','파워'],['eye','선구안'],['spd','주루'],['def','수비']];
+  const v=L.map(([k,n])=>({n,x:p[k]||0})).sort((a,b)=>b.x-a.x),hi=v[0],lo=v[v.length-1],pro=[],con=[];
+  pro.push(`${dStyle(p)} (가장 좋은 능력: ${hi.n})`);
+  if(p.col)pro.push('대학에서 검증돼 1~2년 안에 1군 전력 가능');else pro.push(sEst(p)>=70?'어린 나이에 성장 천장이 높음':'어려서 키울 시간이 충분함');
+  if(need)pro.push(`우리 약점 ${need} 보강`);
+  if(isP(p)&&p.pos==='SP'&&p.sta>=60)pro.push('선발로 긴 이닝 소화 가능');
+  if(hi.x-lo.x>=10)con.push(`${jos(lo.n,'이','가')} 약점`);
+  con.push(p.col?'나이가 있어 성장 여지는 고졸보다 적음':'1군까지 3~4년은 키워야 함');
+  if(!need)con.push('당장 급한 포지션은 아님');
+  return {pro:pro.slice(0,3),con:con.slice(0,3)};
 }
 function draftHistHtml(full){
   const H=S.dHist||[];if(!H.length)return '';
@@ -3796,7 +3813,7 @@ function homeDraft(){
       return `<div class="${must?'warn-box':'note'}" style="margin-top:6px">🎓 대졸 의무 지명: ${has?'<b class="txt-good">충족</b>':must?'<b>미충족 — 이번 지명은 대졸 선수만 뽑을 수 있습니다</b>':`미충족 · 남은 지명 ${left}번 중 1명은 대졸이어야 합니다`}</div>`;})()}
     <div class="btn-group" style="margin:12px 0">${myTurn?'':'<button class="btn primary" data-act="dnext">우리 차례까지 진행</button>'}<button class="btn" data-act="dauto">남은 지명 모두 자동</button></div>
     <div class="row" style="margin-bottom:8px"><span class="eyebrow">정렬</span><div class="btn-group">${[['pot','잠재력순'],['age','나이순'],['pos','포지션순'],['ovr','현재 능력순']].map(([k,l])=>`<button class="btn sm ${key===k?'primary':''}" data-act="dsort" data-arg="${k}" aria-pressed="${key===k}">${l}</button>`).join('')}</div><span class="muted small">${sortLbl[key][dir===1?0:1]} · 같은 버튼을 다시 누르면 순서가 뒤집힙니다</span></div>
-    ${(()=>{const rs=dRecs();return rs.length?`<div class="card" style="margin:0 0 12px;background:var(--accent-soft)"><div class="card-h"><h2>🔎 ${esc(scout().name)} 스카우트 추천</h2><span class="muted small">스카우트 ${scout().lv}단계 · 우리 팀 필요 포지션 반영</span></div><div class="stack" style="gap:8px">${rs.map((r,i)=>`<div><div class="row" style="gap:8px;flex-wrap:wrap"><b>${i+1}. ${esc(r.p.name)}</b>${r.p.id===d.top?'<span class="tag f">👑 최대어</span>':''}<span class="tag">${r.p.col?'대졸':'고졸'}</span><span class="muted small">${esc(r.p.school)} · ${POS_KO[r.p.pos]} · ${r.p.age}세 · 등급 ${scoutGrade(r.p)}</span>${myTurn&&(!dMustCol(S.user)||r.p.col)?`<button class="btn sm primary" data-act="dpick" data-arg="${r.p.id}">지명</button>`:''}</div><div class="small" style="margin-top:2px">"${esc(dComment(r.p,r.need))}"</div></div>`).join('')}</div></div>`:'';})()}
+    ${(()=>{const rs=dRecs();return rs.length?`<div class="card" style="margin:0 0 12px;background:var(--accent-soft)"><div class="card-h"><h2>🔎 ${esc(scout().name)} 스카우트 추천 3인</h2><span class="muted small">스카우트 ${scout().lv}단계 · 우열 없이 유형별로 골랐어요</span></div><p class="small muted" style="margin:0 0 8px">"세 선수 모두 지금 순번에서 뽑을 만한 후보예요. 장단점을 보고 팀 방향에 맞게 골라 주세요.${scout().lv<=2?' 다만 우리 정보력이 부족해 평가에 오차가 있을 수 있어요.':''}"</p><div class="row" style="gap:8px;flex-wrap:wrap;align-items:stretch">${rs.map(r=>{const pc=dProsCons(r.p,r.need);return `<div class="note" style="flex:1;min-width:220px;margin:0"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><b>${nameBtn(r.p)}</b>${r.p.id===d.top?'<span class="tag f">👑 최대어</span>':''}<span class="tag">${r.p.col?'대졸':'고졸'}</span></div><div class="small muted" style="margin:2px 0 6px">${esc(r.p.school)} · ${POS_KO[r.p.pos]} · ${r.p.age}세 · 등급 ${scoutGrade(r.p)}</div><div class="small"><b style="color:var(--good,#2a7)">장점</b><ul style="margin:2px 0 6px;padding-left:16px">${pc.pro.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><b style="color:var(--bad,#c33)">단점</b><ul style="margin:2px 0 6px;padding-left:16px">${pc.con.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>${myTurn&&(!dMustCol(S.user)||r.p.col)?`<button class="btn sm primary" data-act="dpick" data-arg="${r.p.id}">지명</button>`:''}</div>`;}).join('')}</div></div>`:'';})()}
     <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th class="l">출신</th><th class="l">포지션</th><th>나이</th><th>현재</th><th>스카우트</th><th class="l">주요 능력</th><th></th></tr></thead><tbody>
      ${pool.map(p=>`<tr><td class="l name">${esc(p.name)}${p.id===d.top?' 👑':''}</td><td class="l small">${esc(p.school||'')} <span class="tag ${p.col?'f':''}">${p.col?'대졸':'고졸'}</span></td><td class="l">${POS_KO[p.pos]} <span class="muted small">${hb(p)}</span></td><td>${p.age}</td>${ovrCell(p)}<td><b>${scoutGrade(p)}</b></td><td class="l small">${isP(p)?`구위 ${p.stf} 제구 ${p.ctl} 체력 ${p.sta}`:`컨택 ${p.con} 파워 ${p.pow} 주루 ${p.spd} 수비 ${p.def}`}</td><td>${myTurn?(dMustCol(S.user)&&!p.col?`<span class="muted small">대졸만</span>`:`<button class="btn sm primary" data-act="dpick" data-arg="${p.id}">지명</button>`):''}</td></tr>`).join('')}
     </tbody></table></div></div>
@@ -4767,8 +4784,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-7';
+const APP_VER='2026.12.05-8';
 const CHANGELOG=[
+ {v:'2026.12.05-8',d:'12월 5일',t:'드래프트 추천',items:['스카우트 드래프트 추천 방식 변경']},
  {v:'2026.12.05-7',d:'12월 5일',t:'FA 보상 선택',items:['FA 보상을 보상선수 · 보상금 중에서 선택 가능']},
  {v:'2026.12.05-6',d:'12월 5일',t:'보상선수 알림',items:['보상선수로 떠난 선수 알림 추가']},
  {v:'2026.12.05-5',d:'12월 5일',t:'보호명단 · 보상선수',items:['FA 영입 시 보호선수 명단 제출 기능 추가','보상선수 지명 추천 기능 추가']},

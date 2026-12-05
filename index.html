@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796452527"></script>
-<script src="firebase-adapter.js?v=1796452527"></script>
-<script src="analytics.js?v=1796452527"></script>
+<script src="config.js?v=1796452736"></script>
+<script src="firebase-adapter.js?v=1796452736"></script>
+<script src="analytics.js?v=1796452736"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -508,6 +508,39 @@ function newPlayer(pos,q,o={}){
   return p;
 }
 function legendCand(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=7&&p.age<=37&&(ovr(p)>=58||(p.awards||[]).length>=2);}
+/* ---------- 레전드 은퇴 권유 ---------- */
+function peakOf(p){return Math.max(p.peak||0,ovr(p),p.peak==null?ovr(p)+Math.max(0,p.age-31)*2:0);}
+function retCand(p){if(!p||p.team!==S.user||p.foreign||p.asia||p.age<33)return false;const leg=(p.home&&(p.tyrs||0)>=7)||(p.awards||[]).length>=2||peakOf(p)>=65;if(!leg)return false;return peakOf(p)-ovr(p)>=5||ovr(p)<55;}
+function retNumber(p){return (p.home&&(p.tyrs||0)>=10&&peakOf(p)>=62)||(peakOf(p)>=67&&(p.tyrs||0)>=6)||(p.awards||[]).length>=3;}
+function retChance(p,coach){const yl=p.ct==='fa'?(p.yrs||1):1;return clamp(0.3+(p.age-33)*0.1+(peakOf(p)-ovr(p))*0.025+(ovr(p)<52?0.15:0)-(yl>1?0.12*(yl-1):0)+(coach?0.15:0)+(retNumber(p)?0.05:0),0.1,0.95);}
+function retOpen(){return S.phase==='off'&&S.offStage!=='review';}
+function retireHtml(){
+  const L=T(S.user).roster.map(P).filter(retCand);if(!L.length)return '';
+  const lv=c=>c>=0.65?['높음','var(--good,#2a7)']:c>=0.4?['보통','inherit']:['낮음','var(--bad,#c33)'];
+  return `<div class="card span2" style="margin-top:14px"><div class="card-h"><h2>🎗️ 레전드 은퇴 권유</h2><span class="muted small">기량이 떨어진 팀의 상징 선수</span></div>
+   <p class="small muted" style="margin:0 0 8px">명예롭게 은퇴하도록 권유할 수 있어요. 받아들이면 은퇴식을 열고${'(조건을 채우면 영구결번)'} 남은 연봉 부담이 사라지며 팬들이 기뻐해요. 코치직을 함께 제안하면 받아들일 가능성이 올라가고, 2군 유망주 성장에 도움이 돼요 (계약금 1억). 거절하면 올겨울에는 다시 제안할 수 없어요. ${retOpen()?'':'<b>제안은 시즌 결산이 끝난 오프시즌에 할 수 있어요.</b>'}</p>
+   <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th>나이</th><th>OVR</th><th>전성기</th><th>팀 재적</th><th class="l">수락 가능성</th><th></th></tr></thead><tbody>
+   ${L.map(p=>{const a=lv(retChance(p,false)),b=lv(retChance(p,true)),no=p.retNo===S.year;return `<tr><td class="l name">${nameBtn(p)} ${retNumber(p)?'<span class="tag f" title="은퇴하면 영구결번">영구결번감</span>':''}</td><td>${p.age}</td><td><span class="ovr">${ovr(p)}</span></td><td>${peakOf(p)}</td><td>${p.tyrs||0}년</td>
+     <td class="l small">그냥 권유 <b style="color:${a[1]}">${a[0]}</b> · 코치 제안 시 <b style="color:${b[1]}">${b[0]}</b></td>
+     <td>${!retOpen()?'':no?'<span class="muted small">올해 거절함</span>':`<div class="btn-group"><button class="btn sm" data-act="retOffer" data-arg="${p.id}:0">은퇴 권유</button><button class="btn sm primary" data-act="retOffer" data-arg="${p.id}:1">코치직과 함께</button></div>`}</td></tr>`;}).join('')}</tbody></table></div>
+   ${(S.legCoach||[]).filter(c=>c.until>=S.year).length?`<p class="small" style="margin:8px 0 0">🧢 레전드 코치: ${S.legCoach.filter(c=>c.until>=S.year).map(c=>`${esc(c.name)} (~${c.until})`).join(', ')}</p>`:''}</div>`;
+}
+function retOffer(pid,coach){
+  const p=P(pid),t=T(S.user);if(!p||!retCand(p)||!retOpen()||p.retNo===S.year)return;
+  if(rand()<retChance(p,coach)){
+    const num=retNumber(p),yl=p.ct==='fa'?(p.yrs||1):1,gift=yl>1?sr(p.sal*0.3*(yl-1)):0;
+    if(coach){S.cash-=1;if(S.fin)S.fin.coach=(S.fin.coach||0)+1;(S.legCoach=S.legCoach||[]).push({name:p.name,y:S.year+1,until:S.year+3});}
+    if(gift){S.cash-=gift;if(S.fin)S.fin.release=(S.fin.release||0)+gift;}
+    if(num||(p.home&&(p.tyrs||0)>=7))(t.legends=t.legends||[]).push({name:p.name,pos:p.pos,yrs:p.tyrs,year:S.year,num});
+    S.fans=clamp(S.fans+(num?5:3)+(coach?1:0),0,100);S.owner=clamp(S.owner+1,0,100);
+    news(`🎗️ ${p.name}, ${tname(t)}에서 ${p.tyrs||0}년의 선수 생활을 마치고 은퇴합니다. ${num?'은퇴식에서 등번호를 영구결번했어요.':'성대한 은퇴식을 열었어요.'}${coach?' 내년부터 2군 코치로 합류합니다.':''}${gift?` (은퇴 위로금 ${won(gift)})`:''}`,'good');
+    fanEv(`${p.name} 은퇴식 눈물 났다… 고마웠어요`,'good');toast(`${p.name} 은퇴 수락`);
+    removeFromTeam(p);S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];ensureLineup(t);
+  }else{
+    p.retNo=S.year;S.fans=clamp(S.fans-1,0,100);
+    news(`${jos(p.name,'이','가')} 은퇴 권유를 거절했어요: "아직 더 뛸 수 있습니다. 1년만 더 지켜봐 주세요."`,'bad');toast('은퇴 권유 거절');
+  }
+}
 function legendTag(p){return legendCand(p)?'<span class="tag f" title="원클럽에서 오래 뛴 상징적인 선수. 놓치면 팬과 구단주가 크게 실망합니다.">🏛️ 영구결번 후보</span>':'';}
 function isFranchise(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=6&&ovr(p)>=63;}
 function fanEv(text,tone){(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='season'?S.day:999,text,tone});if(S.fanEv.length>12)S.fanEv.length=12;}
@@ -919,6 +952,7 @@ function farmYearCost(f){return FARM.c.cost[f.c]+FARM.f.cost[f.f]+FARM.s.cost[f.
 function farmDev(p,g){
   const t=p.team!=null?T(p.team):null;if(!t)return g;const f=farmOf(t);
   if(p.age<=25&&f.c){g+=rand()<0.3*f.c?1:0;if(f.c>=3&&!p.act&&rand()<0.5)g+=1;}
+  if(t.id===S.user&&p.age<=25&&(S.legCoach||[]).some(c=>c.y<=S.year+1&&c.until>=S.year)&&rand()<0.2)g+=1;
   if(p.age<=24&&f.f&&rand()<0.05*f.f){p.pot=clamp((p.pot||0)+ri(1,2),20,95);p._potUp=1;}
   if(p.age>=31&&f.s){g+=(f.s>=2?1:0)+(f.s>=3&&rand()<0.5?1:0);}
   return g;
@@ -2054,6 +2088,7 @@ function develop(p){
   const keys=isP(p)?['stf','ctl','sta']:['con','pow','eye','spd','def'];
   for(const k of keys){let d=g+ri(-2,2);if(k==='spd'&&p.age>=29)d-=1;if(k==='sta'&&p.pos==='RP')d=Math.round(d/2);p[k]=clamp(p[k]+d,20,97);}
   if(ovr(p)>p.pot)p.pot=ovr(p);
+  p.peak=Math.max(p.peak||0,ovr(p));
 }
 function faAsk(p){if(p.foreign&&isNewImport(p))return Math.min(askSalary(p),newCap());let a=askSalary(p);if(S.phase==='season')a=Math.max(0.3,r1(a*0.6));if(S.phase==='off'&&p.prev===S.user)a=Math.max(0.3,r1(a*0.9));return a;}
 function faWant(p){return S.phase==='season'?1:wantYears(p);}
@@ -3892,7 +3927,7 @@ function renderHeader(){
   </header>`;
 }
 function renderTab(){
-  switch(ui.tab){case 'roster':return renderRoster()+milHtml();case 'team':return renderTeamStats();case 'scout':return renderScout();case 'standings':return renderStandings();case 'stats':return renderStats();case 'trade':return renderTrade();case 'fa':return renderFA();case 'intl':return renderIntl();case 'office':return renderOffice();case 'mgr':return renderMgr();case 'rank':return renderRank();default:return renderHome();}
+  switch(ui.tab){case 'roster':return renderRoster()+retireHtml()+milHtml();case 'team':return renderTeamStats();case 'scout':return renderScout();case 'standings':return renderStandings();case 'stats':return renderStats();case 'trade':return renderTrade();case 'fa':return renderFA();case 'intl':return renderIntl();case 'office':return renderOffice();case 'mgr':return renderMgr();case 'rank':return renderRank();default:return renderHome();}
 }
 function boxHtml(b){
   if(!b)return '<p class="muted">아직 치른 경기가 없습니다.</p>';
@@ -4149,6 +4184,7 @@ function homeOff(){
       <p class="muted small" style="margin:8px 0 0">마감하면 남은 제안은 그날 바로 결론이 나고, 남은 FA는 다른 구단이 데려갑니다.</p></div>
      ${protPendHtml()}
      ${compPickHtml()}
+     ${retireHtml()}
      ${secCard()}
      ${devReportHtml()}
      ${fieldReqHtml()}
@@ -5062,6 +5098,7 @@ function act(a,v,el,e){
       if(old&&old.yrs>0){const owed=sr(old.sal*(S.phase==='season'?(Math.max(0,(144-S.day)/144)+old.yrs-1):old.yrs));S.cash-=owed;if(S.fin)S.fin.release=(S.fin.release||0)+owed;old.yrs=0;S.mgrPool.push(old);news(`${old.name} 감독과 결별했습니다 (잔여 연봉 ${won(owed)} 지급).`);}
       c.yrs=c.want;c.w=0;c.l=0;c.hiredY=S.phase==='season'?S.year:S.year+1;t.mgr=c;S.cash-=c.sal;if(S.fin)S.fin.mgr=(S.fin.mgr||0)+c.sal;ui.confirm=null;
       news(`${c.name} 감독과 ${c.want}년 연봉 ${won(c.sal)}에 계약했습니다 (${MGR_STYLES[c.style].n}).`,'good');toast(`${c.name} 감독 취임`);commit();return;}
+    case 'retOffer':{const [a,b]=String(v).split(':').map(Number);retOffer(a,!!b);commit();return;}
     case 'rnLater':(S.renewAsk||[]).shift();commit();return;
     case 'rnMgrOk':{const m=T(S.user).mgr;if(!m)return;const R0=mgrRecap(m);m.sal=R0.ask;m.yrs=R0.yrs;S.renewAsk=(S.renewAsk||[]).filter(x=>x!=='mgr');news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');toast('감독 재계약 완료');commit();return;}
     case 'rnMgrNew':{S.renewAsk=(S.renewAsk||[]).filter(x=>x!=='mgr');const old=T(S.user).mgr;if(old)old.yrs=0;act('mgrHire',v);return;}
@@ -5179,8 +5216,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-31';
+const APP_VER='2026.12.05-32';
 const CHANGELOG=[
+ {v:'2026.12.05-32',d:'12월 5일',t:'레전드 은퇴 권유',items:['기량이 떨어진 레전드 선수 은퇴 권유 기능 추가']},
  {v:'2026.12.05-31',d:'12월 5일',t:'순위 경쟁',items:['정규시즌 순위 경쟁 강화','홈 순위표에 가을야구 커트라인 · 순위 경쟁 현황 추가']},
  {v:'2026.12.05-30',d:'12월 5일',t:'랭킹 등급',items:['단장 등급 · 명예의 전당 기준 강화']},
  {v:'2026.12.05-29',d:'12월 5일',t:'재계약 · 아시아쿼터',items:['감독 · 스카우트 계약 만료 시 재계약 여부 확인','아시아쿼터 선수 유형 · 국적 다양화']},

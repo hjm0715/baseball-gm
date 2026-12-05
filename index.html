@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796452736"></script>
-<script src="firebase-adapter.js?v=1796452736"></script>
-<script src="analytics.js?v=1796452736"></script>
+<script src="config.js?v=1796453055"></script>
+<script src="firebase-adapter.js?v=1796453055"></script>
+<script src="analytics.js?v=1796453055"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -160,7 +160,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13px}
 .news li.good .t{color:var(--good)}
 
 .lu{display:flex;flex-direction:column;gap:6px}
-.lu-row{display:grid;grid-template-columns:22px minmax(0,1fr) 74px auto;gap:6px;align-items:center}
+.lu-row{display:grid;grid-template-columns:22px minmax(0,1fr) 92px auto;gap:6px;align-items:center}
 .lu-row .ord{font-family:var(--f-mono);font-weight:600;color:var(--muted);text-align:center}
 .lu-row select,.field select,.field input,select.sel,input.inp,textarea.inp{width:100%;min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
 .lu-row .mv{display:flex;gap:3px}
@@ -440,7 +440,7 @@ const MP_RULE={SS:[['2B',.45],['3B',.3]],'2B':[['SS',.2,'def',55],['3B',.25],['1
 function mpOf(p){if(!p||isP(p))return [];if(p.mp===undefined){const out=[];for(const [pos,pr,k,min] of (MP_RULE[p.pos]||[])){if(k&&(p[k]||0)<min)continue;if(rand()<pr&&out.length<2)out.push(pos);}p.mp=out;}return p.mp;}
 function canPlay(p,pos){return !!p&&(p.pos===pos||mpOf(p).includes(pos));}
 function mpTxt(p){const m=mpOf(p);return m.length?m.map(x=>POS_S[x]||x).join('·'):'';}
-function tagsOf(p){return (mpOf(p).length?`<span class="tag mp" title="멀티 포지션: ${POS_KO[p.pos]} 외에 ${mpOf(p).map(x=>POS_KO[x]).join(', ')} 가능">멀티 ${mpTxt(p)}</span>`:'')+fmTag(p)+(milDom(p)&&p.age>=26&&p.team!=null?`<span class="tag" title="병역 미필">미필</span>`:'')+(p.faGrade&&p.team==null?`<span class="tag cl">FA ${p.faGrade}</span>`:'')+(p.foreign?'<span class="tag f">외</span>':'')+(p.asia?'<span class="tag as">아</span>':'');}
+function tagsOf(p){return (mpOf(p).length?`<span class="tag mp" title="주 포지션은 ${POS_KO[p.pos]}이고, ${mpOf(p).map(x=>POS_KO[x]).join(', ')}도 볼 수 있어요">+${mpTxt(p)} 가능</span>`:'')+fmTag(p)+(milDom(p)&&p.age>=26&&p.team!=null?`<span class="tag" title="병역 미필">미필</span>`:'')+(p.faGrade&&p.team==null?`<span class="tag cl">FA ${p.faGrade}</span>`:'')+(p.foreign?'<span class="tag f">외</span>':'')+(p.asia?'<span class="tag as">아</span>':'');}
 function ovr(p){
   if(p.pos==='SP')return Math.round(p.stf*.45+p.ctl*.35+p.sta*.2);
   if(p.pos==='RP')return Math.round(p.stf*.55+p.ctl*.45);
@@ -4292,7 +4292,7 @@ function releaseRecHtml(){
 function renderRoster(){
   const t=T(S.user);ensureLineup(t);
   const hs=hitters(t),ps=pitchers(t);
-  const hOpts=sel=>hs.filter(p=>p.act||p.il||p.id===sel).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${p.pos}${mpOf(p).length?'/'+mpOf(p).join('/'):''} ${ovr(p)} · ${p.bats==='L'?'좌타':p.bats==='S'?'양타':'우타'}${p.inj?` (${outLbl(p)})`:''}</option>`).join('');
+  const hOpts=sel=>hs.filter(p=>p.act||p.il||p.id===sel).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${p.pos} ${ovr(p)}${mpOf(p).length?` (${mpOf(p).join('·')} 가능)`:''} · ${p.bats==='L'?'좌타':p.bats==='S'?'양타':'우타'}${p.inj?` (${outLbl(p)})`:''}</option>`).join('');
   const pOpts=(sel,filter)=>ps.filter(p=>(p.act||p.il||p.id===sel)&&(filter?filter(p):true)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${POS_KO[p.pos]} ${ovr(p)} · ${p.throws==='L'?'좌완':'우완'}${p.inj?` (${outLbl(p)})`:''}</option>`).join('');
   const posCount={};t.lineup.forEach(e=>posCount[e.pos]=(posCount[e.pos]||0)+1);
   const missing=POS.filter(p=>!posCount[p]),dup=Object.keys(posCount).filter(k=>posCount[k]>1);
@@ -4304,8 +4304,8 @@ function renderRoster(){
     <label class="row small" style="gap:8px;margin:-4px 0 10px;cursor:pointer"><input type="checkbox" id="autoRet" data-act="autoRet" ${S.autoReturn!==false?'checked':''}> 부상에서 돌아온 주전(라인업·선발·마무리)은 원래 자리로 자동 복귀</label>
     <div class="lu">${t.lineup.map((e,i)=>{const p=P(e.id);return `<div class="lu-row"><span class="ord">${i+1}</span>
       <select data-chg="lu-id" data-i="${i}" aria-label="${i+1}번 타자">${hOpts(e.id)}</select>
-      <select data-chg="lu-pos" data-i="${i}" aria-label="${i+1}번 타자 수비 위치">${POS.map(x=>`<option value="${x}" ${x===e.pos?'selected':''}>${x}</option>`).join('')}</select>
-      <span class="mv"><button class="btn sm" data-act="lmove" data-arg="${i}:-1" aria-label="위로">▲</button><button class="btn sm" data-act="lmove" data-arg="${i}:1" aria-label="아래로">▼</button></span><span class="lu-st">${luStat(p)}</span></div>`;}).join('')}</div>
+      <select data-chg="lu-pos" data-i="${i}" aria-label="${i+1}번 타자 수비 위치">${POS.map(x=>`<option value="${x}" ${x===e.pos?'selected':''}>${x}${x===p.pos?' (주)':x!=='DH'&&canPlay(p,x)?' (가능)':''}</option>`).join('')}</select>
+      <span class="mv"><button class="btn sm" data-act="lmove" data-arg="${i}:-1" aria-label="위로">▲</button><button class="btn sm" data-act="lmove" data-arg="${i}:1" aria-label="아래로">▼</button></span><span class="lu-st">${e.pos!=='DH'&&p.pos!==e.pos?(canPlay(p,e.pos)?`<span class="tag mp">보조 포지션 · 주 포지션 ${p.pos}</span> `:`<span class="tag inj">⚠ 낯선 포지션 · 주 포지션 ${p.pos}</span> `):''}${luStat(p)}</span></div>`;}).join('')}</div>
     <p class="muted small" style="margin:8px 0 0">${handSummary(t)} · 같은 손 투수를 만나면 타자가 조금 불리합니다 (양타는 항상 유리한 쪽으로 칩니다).</p>
     ${missing.length||dup.length?`<div class="warn-box">${missing.length?`비어 있는 수비 위치: ${missing.join(', ')}. `:''}${dup.length?`중복 위치: ${dup.join(', ')}.`:''}</div>`:''}
     ${offPos.length?`<p class="muted small" style="margin:8px 0 0">주 포지션이 아닌 곳에 선 선수: ${esc(offPos.join(', '))} (수비력 감소)</p>`:''}
@@ -4857,7 +4857,7 @@ function renderModal(){
     actions=`<button class="btn" data-act="addTrade" data-arg="${p.id}">트레이드 대상으로 추가</button>`;
   }
   return `<div class="backdrop" data-act="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="${esc(p.name)}">
-    <div class="modal-h"><div><div class="eyebrow">${t?esc(tname(t)):'자유계약'} · ${POS_KO[p.pos]}${mpOf(p).length?` (멀티: ${mpOf(p).map(x=>POS_KO[x]).join(', ')})`:''}${p.foreign?' · 외국인':''}${p.asia?' · 아시아쿼터'+(p.nat?' ('+p.nat+')':''):''}</div><h2>${esc(p.name)}</h2>
+    <div class="modal-h"><div><div class="eyebrow">${t?esc(tname(t)):'자유계약'} · ${POS_KO[p.pos]}${mpOf(p).length?` (${mpOf(p).map(x=>POS_KO[x]).join(', ')}도 가능)`:''}${p.foreign?' · 외국인':''}${p.asia?' · 아시아쿼터'+(p.nat?' ('+p.nat+')':''):''}</div><h2>${esc(p.name)}</h2>
       <div class="muted small">${hb(p)} · ${p.age}세${p.school?` · ${esc(p.school)} ${p.col?'졸업(대졸)':'졸업(고졸)'}`:''} · OVR <b>${ovr(p)}</b>${!p.foreign&&!p.asia&&p.team!=null?` · ${esc(T(p.team).short)}에서 ${p.tyrs||0}년째${p.home?' (원클럽)':''}`:''}${own||fa?` · 잠재력 ${p.pot}`:''} · ${fa?`지난 계약 연평균 ${won(p.sal)}`:`${ctLabel(p)}${S.phase==='season'&&!p.foreign&&!p.asia?` · 올해 1군 ${p.svcDays||0}/${SVC_DAYS}일`:''}`}${p.inj?` · <span style="color:var(--bad)">부상 ${p.inj}일</span>`:''}</div></div>
       <span class="btn-group" style="flex-wrap:wrap;justify-content:flex-end"><button class="btn sm ${(ui.cmp||[]).includes(p.id)?'primary':''}" data-act="cmpAdd" data-arg="${p.id}">${(ui.cmp||[]).includes(p.id)?'비교 목록에서 빼기':'비교하기'}</button><button class="btn sm ${p.fav?'primary':''}" data-act="fav" data-arg="${p.id}" aria-pressed="${!!p.fav}">${p.fav?'★ 관심 선수':'☆ 관심 선수'}</button><button class="btn sm" data-act="closeModal" aria-label="닫기">닫기</button></span></div>
     ${awardBadges(p)}
@@ -5216,8 +5216,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-32';
+const APP_VER='2026.12.05-33';
 const CHANGELOG=[
+ {v:'2026.12.05-33',d:'12월 5일',t:'멀티 포지션 표시',items:['주 포지션과 가능 포지션 구분 표시']},
  {v:'2026.12.05-32',d:'12월 5일',t:'레전드 은퇴 권유',items:['기량이 떨어진 레전드 선수 은퇴 권유 기능 추가']},
  {v:'2026.12.05-31',d:'12월 5일',t:'순위 경쟁',items:['정규시즌 순위 경쟁 강화','홈 순위표에 가을야구 커트라인 · 순위 경쟁 현황 추가']},
  {v:'2026.12.05-30',d:'12월 5일',t:'랭킹 등급',items:['단장 등급 · 명예의 전당 기준 강화']},

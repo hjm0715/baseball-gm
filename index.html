@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796442073"></script>
-<script src="firebase-adapter.js?v=1796442073"></script>
-<script src="analytics.js?v=1796442073"></script>
+<script src="config.js?v=1796442211"></script>
+<script src="firebase-adapter.js?v=1796442211"></script>
+<script src="analytics.js?v=1796442211"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1446,13 +1446,16 @@ function evtHtml(){
    <p style="margin:0 0 10px">${esc(e.text)}</p>
    <div class="row" style="gap:8px;flex-wrap:wrap">${e.opts.map((o,i)=>`<button class="btn ${i===0?'primary':''}" data-act="evtPick" data-arg="${i}" style="text-align:left"><b>${esc(o[0])}</b>${o[1]?`<div class="small" style="opacity:.8;font-weight:400">${esc(o[1])}</div>`:''}</button>`).join('')}</div></div>`;
 }
-function returnFromIL(t,p){
+const OUT_LBL={휴식:['휴식','cl','휴식을 마치고 복귀'],징계:['출장 정지','inj','출장 정지 징계를 마치고 복귀'],휴가:['개인 휴가','cl','휴가를 마치고 복귀'],조정:['컨디션 조정','cl','2군 조정을 마치고 복귀'],국가대표:['국가대표 차출','f','국가대표 일정을 마치고 복귀']};
+function outLbl(p){return p.outWhy&&OUT_LBL[p.outWhy]?OUT_LBL[p.outWhy][0]:'부상';}
+function returnFromIL(t,p,why){
+  const rt=why&&OUT_LBL[why]?OUT_LBL[why][2]:'부상에서 복귀';
   const sl=p.injSlot,auto=S.autoReturn!==false;p.injSlot=null;let down=null;
   if(activeCount(t)>=ACT_MAX){
-    if(!auto||!sl){news(`${p.name} 부상에서 복귀. 1군 엔트리가 꽉 차 2군에서 대기합니다.`);return;}
+    if(!auto||!sl){news(`${p.name} ${rt}. 1군 엔트리가 꽉 차 2군에서 대기합니다.`);return;}
     const inL=new Set(t.lineup.map(e=>e.id));
     down=t.roster.map(P).filter(q=>q.act&&!q.inj&&q.id!==p.id&&isP(q)===isP(p)&&!inL.has(q.id)&&!t.rot.includes(q.id)&&q.id!==t.cl).sort((a,b)=>ovr(a)-ovr(b))[0]||null;
-    if(!down){news(`${p.name} 부상에서 복귀. 1군 엔트리가 꽉 차 2군에서 대기합니다.`);return;}
+    if(!down){news(`${p.name} ${rt}. 1군 엔트리가 꽉 차 2군에서 대기합니다.`);return;}
     down.act=false;down.downUntil=S.day+10;
   }
   p.act=true;
@@ -1464,7 +1467,7 @@ function returnFromIL(t,p){
     else if(sl.type==='cl'){t.rot=t.rot.filter(x=>x!==p.id);t.cl=p.id;}
   }
   ensureLineup(t);
-  news(`${p.name} 부상에서 복귀, 1군 등록${auto&&sl?` · ${slotText(sl)}로 다시 나섭니다`:''}${down?` (자리를 비우려고 ${down.name} 말소)`:''}`,'good');
+  news(`${p.name} ${rt}, 1군 등록${auto&&sl?` · ${slotText(sl)}로 다시 나섭니다`:''}${down?` (자리를 비우려고 ${down.name} 말소)`:''}`,'good');
 }
 function simDay(){
   if(S.phase!=='season')return;
@@ -1476,7 +1479,7 @@ function simDay(){
     for(const id of t.roster){
       const p=P(id);
       if(p.act||p.il)p.svcDays=(p.svcDays||0)+1;
-      if(p.inj>0){p.inj--;if(p.inj===0){p.il=false;p.outWhy=null;if(t.id===S.user)returnFromIL(t,p);}}
+      if(p.inj>0){p.inj--;if(p.inj===0){p.il=false;const why=p.outWhy;p.outWhy=null;if(t.id===S.user)returnFromIL(t,p,why);}}
       else if(p.act&&rand()<0.0013*((p.injRisk||0)>S.day?4:1)){if(rand()<0.065){bigInjury(t,p);continue;}if(t.id===S.user)p.injSlot=slotOf(t,p);p.inj=injCut(t,ri(5,30));p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
     }
     if(t.id!==S.user)autoLineup(t);
@@ -2956,7 +2959,7 @@ function teamNotes(t){
   if(ac<ASIA_MAX)n.push('아시아쿼터 슬롯이 비어 있습니다. 연봉 3억 이하로 데려올 수 있는 즉시 전력감을 찾아보세요.');
   const core=[...luPlayers(t),...t.rot.map(P).filter(Boolean)],old=core.filter(p=>p.age>=34);
   if(old.length)n.push(`34세 이상 주전: ${old.map(p=>p.name).join(', ')}. 기량 하락에 대비해야 합니다.`);
-  const inj=t.roster.map(P).filter(p=>p.inj);if(inj.length)n.push(`부상자: ${inj.map(p=>`${p.name}(${p.inj}일)`).join(', ')}`);
+  const inj=t.roster.map(P).filter(p=>p.inj&&!p.outWhy),oth=t.roster.map(P).filter(p=>p.inj&&p.outWhy);if(inj.length)n.push(`부상자: ${inj.map(p=>`${p.name}(${p.inj}일)`).join(', ')}`);if(oth.length)n.push(`결장: ${oth.map(p=>`${p.name}(${outLbl(p)} ${p.inj}일)`).join(', ')}`);
   const pr=capPayroll(t);
   if(pr>CAP)n.push(`연봉 총액이 샐러리캡을 ${won(pr-CAP)} 넘었습니다. 시즌이 끝나면 제재금이 나옵니다.`);
   else if(pr<CAP-15)n.push(`샐러리캡까지 ${won(CAP-pr)} 여유가 있어 FA를 영입할 여력이 있습니다.`);
@@ -3416,7 +3419,7 @@ function importCode(c){const o=JSON.parse(decodeURIComponent(escape(atob(c.trim(
 const tier=v=>v>=80?'e':v>=65?'g':v>=50?'a':'l';
 const rc=v=>`<td><span class="rt ${tier(v)}">${v}</span></td>`;
 const ovrCell=p=>isNewImport(p)?`<td><span class="ovr" title="스카우트 예상 OVR (실제와 다를 수 있음)">~${scoutView(p).est}</span></td>`:`<td><span class="ovr">${ovr(p)}</span></td>`;
-const nameBtn=p=>`<button class="link" data-act="player" data-arg="${p.id}">${p.fav?'<span class="fav" aria-label="관심 선수">★</span>':''}${esc(p.name)}</button>${roleTagsHtml(p)}${tagsOf(p)}${p.inj?`<span class="tag inj">부상 ${p.inj}</span>`:''}`;
+const nameBtn=p=>`<button class="link" data-act="player" data-arg="${p.id}">${p.fav?'<span class="fav" aria-label="관심 선수">★</span>':''}${esc(p.name)}</button>${roleTagsHtml(p)}${tagsOf(p)}${p.inj?`<span class="tag ${p.outWhy&&OUT_LBL[p.outWhy]?OUT_LBL[p.outWhy][1]:'inj'}">${outLbl(p)} ${p.inj}</span>`:''}`;
 
 /* ---------- 역할 꼬리표 ---------- */
 let _rl=null;
@@ -3499,8 +3502,9 @@ function secItems(){
   {const h=hotSeat();if(h.lv>=2)add('urgent',`경질 위험도가 '${h.name}'이에요${S.strikes?` (경고 ${S.strikes}회)`:''}. ${h.rs.slice(0,2).join(', ')} 때문이에요. 성적이나 팬 여론을 끌어올려야 해요.`,'tab','home','홈 보기');}
   (S.offers||[]).forEach(o=>add('urgent',`${tname(T(o.from))}에서 트레이드 제안이 와 있어요${o.exp!=null?` (${Math.max(0,o.exp-S.day)}일 안에 답해야 해요)`:''}.`,'tab','trade','제안 보기'));
   if(S.phase==='season'){
-    const inj=ut.lineup.map(e=>P(e.id)).filter(p=>p&&p.inj);
+    const inj=ut.lineup.map(e=>P(e.id)).filter(p=>p&&p.inj&&!p.outWhy),oth=ut.lineup.map(e=>P(e.id)).filter(p=>p&&p.inj&&p.outWhy);
     if(inj.length)add('urgent',`선발 라인업의 ${inj.map(p=>p.name).join(', ')} 선수가 다쳐서 벤치 선수가 대신 나가고 있어요.`,'tab','roster','라인업 보기');
+    if(oth.length)add('info',`선발 라인업의 ${oth.map(p=>`${p.name}(${outLbl(p)})`).join(', ')} 선수가 빠져 벤치 선수가 대신 나가고 있어요.`,'tab','roster','라인업 보기');
     const ac=activeCount(ut);if(ac<ACT_MAX)add('todo',`1군 엔트리가 ${ACT_MAX-ac}자리 비어 있어요.`,'autoAct','','운영팀장에게 맡기기');
     const pc={};ut.lineup.forEach(e=>pc[e.pos]=(pc[e.pos]||0)+1);const miss=POS.filter(x=>!pc[x]);
     if(miss.length)add('todo',`라인업에 ${miss.join(', ')} 자리가 비어 있어요.`,'tab','roster','라인업 고치기');
@@ -4041,8 +4045,8 @@ function releaseRecHtml(){
 function renderRoster(){
   const t=T(S.user);ensureLineup(t);
   const hs=hitters(t),ps=pitchers(t);
-  const hOpts=sel=>hs.filter(p=>p.act||p.il||p.id===sel).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${p.pos} ${ovr(p)} · ${p.bats==='L'?'좌타':p.bats==='S'?'양타':'우타'}${p.inj?' (부상)':''}</option>`).join('');
-  const pOpts=(sel,filter)=>ps.filter(p=>(p.act||p.il||p.id===sel)&&(filter?filter(p):true)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${POS_KO[p.pos]} ${ovr(p)} · ${p.throws==='L'?'좌완':'우완'}${p.inj?' (부상)':''}</option>`).join('');
+  const hOpts=sel=>hs.filter(p=>p.act||p.il||p.id===sel).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${p.pos} ${ovr(p)} · ${p.bats==='L'?'좌타':p.bats==='S'?'양타':'우타'}${p.inj?` (${outLbl(p)})`:''}</option>`).join('');
+  const pOpts=(sel,filter)=>ps.filter(p=>(p.act||p.il||p.id===sel)&&(filter?filter(p):true)).map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${esc(p.name)} · ${POS_KO[p.pos]} ${ovr(p)} · ${p.throws==='L'?'좌완':'우완'}${p.inj?` (${outLbl(p)})`:''}</option>`).join('');
   const posCount={};t.lineup.forEach(e=>posCount[e.pos]=(posCount[e.pos]||0)+1);
   const missing=POS.filter(p=>!posCount[p]),dup=Object.keys(posCount).filter(k=>posCount[k]>1);
   const offPos=t.lineup.filter(e=>e.pos!=='DH'&&P(e.id).pos!==e.pos).map(e=>P(e.id).name);
@@ -4072,13 +4076,13 @@ function renderRoster(){
   </div>`;
 }
 function entryCell(p){
-  if(p.il)return `<td class="l"><span class="tag inj">부상자 명단</span></td>`;
+  if(p.il){const o=p.outWhy&&OUT_LBL[p.outWhy];return `<td class="l"><span class="tag ${o?o[1]:'inj'}">${o?o[0]:'부상자 명단'}</span></td>`;}
   if(p.act)return `<td class="l"><span class="tag f">1군</span> <button class="btn sm" data-act="down" data-arg="${p.id}">말소</button></td>`;
   const wait=S.phase==='season'?Math.max(0,(p.downUntil||0)-S.day):0,full=activeCount(T(S.user))>=ACT_MAX;
   return `<td class="l"><span class="tag cl">2군</span> <button class="btn sm" data-act="up" data-arg="${p.id}" ${p.inj||wait||full?'disabled':''} title="${wait?`말소 후 10일 규정: ${wait}일 남음`:full?'1군 엔트리 28명이 꽉 찼습니다':''}">${wait?`D-${wait}`:'등록'}</button></td>`;
 }
 function luStat(p,closer){
-  if(!p)return '';const inj=p.inj?`<span class="txt-bad">${p.outWhy||'부상'} ${p.inj}일</span> · `:'';
+  if(!p)return '';const inj=p.inj?`<span class="txt-bad">${outLbl(p)} ${p.inj}일</span> · `:'';
   const h=(p.hist||[])[0];
   if(!isP(p)){const x=p.st;if(x.pa)return `${inj}타율 ${avg(x)} · OPS ${x.ab?f3(opsV(x)):'-'} · ${x.hr}홈런 ${x.rbi}타점`;
     return inj+(h&&h.st?`작년 타율 ${avg(h.st)} · OPS ${h.st.ab?f3(opsV(h.st)):'-'} · ${h.st.hr}홈런`:'올해 기록 없음');}
@@ -4954,8 +4958,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-13';
+const APP_VER='2026.12.05-14';
 const CHANGELOG=[
+ {v:'2026.12.05-14',d:'12월 5일',t:'결장 분류',items:['징계 · 휴식 등 결장 선수를 부상자와 구분해 표시']},
  {v:'2026.12.05-13',d:'12월 5일',t:'병역 · 운영 고민 추가',items:['병역 제도 (상무 · 현역 · 아시안게임) 추가','돌발 상황 종류 추가']},
  {v:'2026.12.05-12',d:'12월 5일',t:'시즌 변수 추가',items:['선수 컨디션 · 슬럼프 추가','시즌 중 돌발 상황 이벤트 추가']},
  {v:'2026.12.05-11',d:'12월 5일',t:'경질 위험도',items:['경질 위험도를 이전 기준으로 되돌림']},

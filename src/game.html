@@ -2542,7 +2542,7 @@ function startSeason(first){
 function buildLeague(){
   const prev=S;
   S={v:1,v2:true,year:2027,user:null,gm:'',phase:'pre',offStage:null,day:0,schedule:[],teams:[],players:{},nextId:1,fa:[],news:[],lastBox:null,post:null,draft:null,review:null,
-     owner:50,target:5,ticket:1,fans:50,cash:25,cashCut2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
+     owner:50,target:5,ticket:1,fans:50,cash:25,cashCut2:true,salFix1:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
   for(let i=0;i<10;i++)S.teams.push(genTeam(i));
   for(const t of S.teams){const cp=capPayroll(t),tg=CAP*(0.72+rand()*0.2);if(cp>tg)for(const id of t.roster){const p=P(id);if(!p.foreign&&!p.asia){p.sal=Math.max(0.3,sr(p.sal*tg/cp));refreshK(p);}}}
   for(let k=0;k<16;k++){const p=newPlayer(pick(['SP','RP','RP','1B','3B','LF','RF','C','2B']),norm(49,4),{age:ri(27,35)});S.players[p.id]=p;S.fa.push(p.id);}
@@ -4627,6 +4627,11 @@ function boot(data){
   if(S){if(S.faDay==null)S.faDay=0;if(!S.faLog)S.faLog=[];if(S.phase==='off'&&S.offStage==='fa'){try{sanitizeBids();}catch(e){}}
     if(!S.v2){for(const p of Object.values(S.players)){if(p.ct==null){p.ct=p.foreign||p.asia?'for':'res';p.svc=p.svc??clamp(p.age-22,0,12);p.hs=p.hs??true;p.svcDays=0;}}
       S.teams.forEach(t=>{autoActive(t,false);fixTeam(t);});S.v2=true;}}
+  if(S&&S.teams&&!S.salFix1){S.salFix1=true;try{let n=0,mine=0,save=0;
+    for(const p of Object.values(S.players)){if(p.team==null||p.ct!=='res'||p.foreign||p.asia)continue;
+      const h=(p.hist||[])[0],lw=h?warOf(p.pos,h):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.06+(p.svc||0)*0.025,0.1,0.3):0;
+      const tgt=Math.max(resSalary(p),wp);if(p.sal>tgt*1.25&&p.sal>0.5){const ns=Math.max(0.3,sr(tgt*1.1));n++;if(p.team===S.user){mine++;save+=p.sal-ns;}p.sal=ns;refreshK(p);}}
+    if(n){_sr=null;news(`📑 KBO 연봉 체계 개편: 리그 전체 보류 선수 ${n}명의 연봉이 새 기준으로 조정됐습니다.${mine?` 우리 팀 ${mine}명, 연봉 총액 ${won(save)} 감소.`:''}`,'good');}}catch(e){console.warn(e);}}
   if(S&&S.teams&&!S.cashCut2){S.cashCut2=true;if(S.cash>25){const c=sr((S.cash-25)*0.4);S.cash-=c;news(`💸 모기업 감사 결과 야구단 예산이 조정됐습니다. 운영 자금 ${won(c)} 회수. 리그 전체 구단의 예산이 함께 줄었습니다.`,'bad');}for(const t of S.teams)if(t.id!==S.user)aiBudget(t);try{save();}catch(e){}}
   if(S&&S.teams&&S.phase==='off'&&!S.offStage&&!S.draft){try{S.cash-=BC_BASE;startSeason(true);news('새 시즌을 시작하다 멈췄던 게임을 복구했습니다.','good');save();}catch(e){console.warn(e);}}
   if(!S)ui.preview=buildLeague();

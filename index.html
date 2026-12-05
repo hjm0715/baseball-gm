@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796433880"></script>
-<script src="firebase-adapter.js?v=1796433880"></script>
-<script src="analytics.js?v=1796433880"></script>
+<script src="config.js?v=1796434477"></script>
+<script src="firebase-adapter.js?v=1796434477"></script>
+<script src="analytics.js?v=1796434477"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -493,7 +493,7 @@ function newPlayer(pos,q,o={}){
   else if(o.ct){p.ct=o.ct;}
   else if(p.svc>=(p.hs?8:7)&&rand()<0.55){p.ct='fa';p.faYear=(S.year||2027)-ri(0,3);p.yrs=ri(1,4);}
   else{p.ct='res';p.yrs=1;}
-  p.sal=o.sal??(p.ct==='res'?resSalary(p):askSalary(p));
+  p.sal=o.sal??(p.ct==='res'?resSalary0(p):askSalary(p));
   refreshK(p);assignHands(p);
   resetStats(p);
   return p;
@@ -628,7 +628,11 @@ function hb(p){if(!p.throws)assignHands(p);return `${p.throws==='L'?'좌':'우'}
 function handSummary(t){const lu=t.lineup.map(e=>P(e.id)).filter(Boolean),rot=t.rot.map(P).filter(Boolean);
   const L=lu.filter(p=>p.bats==='L').length,Sw=lu.filter(p=>p.bats==='S').length,Rr=lu.length-L-Sw,lp=rot.filter(p=>p.throws==='L').length;
   return `선발 라인업 좌타 ${L} · 우타 ${Rr}${Sw?` · 양타 ${Sw}`:''} / 로테이션 좌완 ${lp} · 우완 ${rot.length-lp}`;}
-function resSalary(p){const o=ovr(p),sv=p.svc||0;return Math.max(0.3,sr(Math.min(askSalary(p)*0.6,0.3+Math.pow(Math.max(0,o-48),1.5)*0.02*sv)));}
+function resSalary0(p){const o=ovr(p),sv=p.svc||0;return Math.max(0.3,sr(Math.min(askSalary(p)*0.6,0.3+Math.pow(Math.max(0,o-48),1.5)*0.02*sv)));}
+function resSalary(p){const o=ovr(p),sv=p.svc||0;return Math.max(0.3,sr(Math.min(askSalary(p)*0.5,0.3+Math.pow(Math.max(0,o-48),1.5)*0.014*sv)));}
+let _lgAvg=null;function lgAvg(){const k=S.year+S.phase;if(_lgAvg&&_lgAvg.k===k)return _lgAvg;const a={ab:0,h:0,bb:0,d:0,t:0,hr:0},q={outs:0,er:0};
+  for(const p of Object.values(S.players)){if(p.team==null)continue;const x=p.st,y=p.ps;a.ab+=x.ab;a.h+=x.h;a.bb+=x.bb;a.d+=x.d;a.t+=x.t;a.hr+=x.hr;q.outs+=y.outs;q.er+=y.er;}
+  return _lgAvg={k,ops:a.ab?opsV(a):0.72,era:q.outs?eraV(q):4.6};}
 function makeK(p,aav,yrs,br,optR){
   if(p.foreign||p.asia){const bonus=sr(aav*0.2),opt=sr(aav*(optR??0.15));return {yrs:1,total:sr(aav),bonus,sal:sr(Math.max(0.3,aav-bonus-opt)),opt};}
   br=br||0;const total=sr(aav*yrs),bonus=sr(total*br),opt=br>0?sr(aav*0.12):0;
@@ -789,11 +793,12 @@ function frExHtml(){
 }
 function renegotiate(p){
   const old=p.sal;let perf=0;
-  if(isP(p)){const q=p.ps;if(q.outs>=60)perf=clamp((4.6-eraV(q))*0.12,-0.3,0.4)*Math.min(1,q.outs/360)+(q.sv>=20?0.15:0)+(q.w>=12?0.1:0);}
-  else{const x=p.st;if(x.pa>=100)perf=clamp((opsV(x)-0.72)*1.2,-0.3,0.5)*Math.min(1,x.pa/500);}
-  const lw=(p.hist&&p.hist[0]&&p.hist[0].y===S.year)?warOf(p.pos,p.hist[0]):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.25+(p.svc||0)*0.05,0.3,0.6):0;
+  const LA=lgAvg();
+  if(isP(p)){const q=p.ps;if(q.outs>=60)perf=clamp((LA.era-eraV(q))*0.1,-0.3,0.35)*Math.min(1,q.outs/360)+(q.sv>=25?0.1:0)+(q.w>=13?0.08:0);}
+  else{const x=p.st;if(x.pa>=100)perf=clamp((opsV(x)-LA.ops)*1.0,-0.3,0.4)*Math.min(1,x.pa/500);}
+  const lw=(p.hist&&p.hist[0]&&p.hist[0].y===S.year)?warOf(p.pos,p.hist[0]):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.06+(p.svc||0)*0.025,0.1,0.3):0;
   const tgt=Math.max(resSalary(p)*(1+perf),wp),cut=old>=2?0.4:old>=1?0.3:0.25;
-  let ns=tgt<old?Math.max(tgt,old*(1-cut)):Math.min(tgt,old*3+0.2);
+  let ns=tgt<old?Math.max(tgt,old*(1-cut)):Math.min(tgt,old*2.2+0.3);
   if(((isP(p)?p.ps.g:p.st.g)||0)<5&&ns>old)ns=old;
   return Math.max(0.3,sr(ns));
 }

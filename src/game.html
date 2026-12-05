@@ -2652,10 +2652,8 @@ function startSeason(first){
   try{aiFarmPlan();const fc=farmPay();if(fc>0)news(`🌱 2군 육성 투자 유지비 ${won(fc)}을 지급했습니다.`);}catch(e){console.warn(e);}
   if(!first){const c=scout();c.yrs--;if(c.yrs<=0){c.yrs=2;c.sal=Math.round(c.sal*1.1*10)/10;news(`${c.name} 스카우트와 2년 연봉 ${won(c.sal)}에 재계약했습니다.`);}S.cash-=c.sal;S.fin.scout=c.sal;}
   S.lastStrike=-99;S.lastRelief=-99;
-  if((S.strikes||0)>0&&!first){
-    if(prevRk!=null&&prevRk<=prevTg){news(`지난 시즌 목표를 달성해 구단주 경고 ${S.strikes}회가 모두 초기화됐습니다.`,'good');S.strikes=0;}
-    else{const k=Math.max(0,S.strikes-1);news(k?`지난 시즌 목표를 달성하지 못해 구단주 경고가 ${k}회 남은 채로 시즌을 시작합니다.`:`새 시즌을 맞아 구단주 경고 1회가 감면됐습니다.`,k?'bad':'good');S.strikes=k;}
-  }else S.strikes=0;
+  if((S.strikes||0)>0&&!first){news(`새 시즌이 시작되면서 지난 시즌 구단주 경고 ${S.strikes}회가 모두 초기화됐습니다. 새로운 마음으로 시작하세요.`,'good');}
+  S.strikes=0;
   {const um=T(S.user).mgr;if(!first&&S.mgrAsk&&um&&um.id===S.mgrAsk){S.owner=clamp(S.owner-3,0,100);S.fans=clamp(S.fans-3,0,100);S.mgrDemand=2;news(`팬들이 원했던 감독 교체 없이 시즌을 맞았습니다. 단장에 대한 실망이 커집니다 (팬 -3, 구단주 신뢰 -3).`,'bad');}S.mgrAsk=null;}
   S.phase='season';
   news(`${S.year} 시즌 개막! 구단주 목표는 정규시즌 ${S.target}위 이내입니다.`,'good');
@@ -3615,7 +3613,7 @@ function hotSeat(){
   }
   if(S.fans>=70){cut+=4;gs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
   const good=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='in')===(x.flag==='hot'))&&!x.reb).length;if(good){cut+=Math.min(6,good*3);gs.push(`성공한 선수 이동 ${good}건`);}
-  cut=Math.min(15,cut*0.6);sc=Math.max(0,sc-cut);
+  sc=Math.max(0,sc-cut);
   const lv=sc<10?0:sc<22?1:sc<36?2:3;
   return {sc:Math.round(sc),lv,rs,gs,cut:Math.round(cut),name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
 }
@@ -3635,8 +3633,8 @@ function hotSeatCheck(){
     else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
     else if(S.day>=40&&((h.lv===3&&S.owner<35)||S.owner<18)&&!(gmYear()===1&&S.owner>=22))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
-  }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=30))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
-  else if(h.cut>=10&&S.owner<50){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
+  }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
+  else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
   try{fanTick();}catch(e){}
   if(S.owner<12&&S.fans<30&&S.day>=30)return fireMid(h);
 }
@@ -4792,10 +4790,11 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-10';
+const APP_VER='2026.12.05-11';
 const CHANGELOG=[
+ {v:'2026.12.05-11',d:'12월 5일',t:'경질 위험도',items:['경질 위험도를 이전 기준으로 되돌림']},
  {v:'2026.12.05-10',d:'12월 5일',t:'신인 성장 기록',items:['연도별 신인 성장 기록 추가']},
- {v:'2026.12.05-9',d:'12월 5일',t:'난이도 조정',items:['구단 수입이 성적에 더 영향을 받도록 변경','구단 운영비 조정','AI 구단 FA · 트레이드 · 육성 강화','구단주 평가 강화']},
+ {v:'2026.12.05-9',d:'12월 5일',t:'난이도 조정',items:['구단 수입이 성적에 더 영향을 받도록 변경','구단 운영비 조정','AI 구단 FA · 트레이드 · 육성 강화']},
  {v:'2026.12.05-8',d:'12월 5일',t:'드래프트 추천',items:['스카우트 드래프트 추천 방식 변경']},
  {v:'2026.12.05-7',d:'12월 5일',t:'FA 보상 선택',items:['FA 보상을 보상선수 · 보상금 중에서 선택 가능']},
  {v:'2026.12.05-6',d:'12월 5일',t:'보상선수 알림',items:['보상선수로 떠난 선수 알림 추가']},

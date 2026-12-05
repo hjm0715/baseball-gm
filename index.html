@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796440917"></script>
-<script src="firebase-adapter.js?v=1796440917"></script>
-<script src="analytics.js?v=1796440917"></script>
+<script src="config.js?v=1796441399"></script>
+<script src="firebase-adapter.js?v=1796441399"></script>
+<script src="analytics.js?v=1796441399"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2477,9 +2477,26 @@ function draftHistHtml(full){
     return `<div class="eyebrow" style="margin-top:10px">${h.y} 신인 드래프트 · 우리 지명 ${h.picks.length}명</div><div class="tw"><table class="tbl"><thead><tr><th>순위</th><th class="l">선수</th><th>OVR</th><th>현재</th><th class="l">그때 패스한 선수 중 최고</th></tr></thead><tbody>${items}</tbody></table></div>`;}).join('');
   return `<div class="card span2"><div class="card-h"><h2>📜 드래프트 히스토리</h2><span class="muted small">우리가 뽑은 선수와, 그 순번에서 대신 고를 수 있었던 선수들의 현재</span></div>${rows}</div>`;
 }
+function rookieGrowthHtml(){
+  const H=(S.dHist||[]).filter(h=>h.picks.length);if(!H.length)return '';
+  const ys=H.map(h=>h.y),sel=ys.includes(ui.rgY)?ui.rgY:ys[0],h=H.find(x=>x.y===sel);
+  const rows=h.picks.map(e=>{const p=P(e.id),now=p?ovr(p):null,g=now!=null?now-e.o0:null,t=p&&p.team!=null?T(p.team):null;return {e,p,now,g,t};});
+  const pend=!rows.some(r=>(r.e.og||[]).length),alive=rows.filter(r=>r.p),avg=alive.length?alive.reduce((a,r)=>a+r.g,0)/alive.length:0,best=[...alive].sort((a,b)=>b.g-a.g)[0],first=rows.filter(r=>r.p&&r.p.team===S.user&&r.p.act).length;
+  const maxN=Math.max(0,...rows.map(r=>(r.e.og||[]).length));
+  const gc=g=>g==null?'<span class="muted">-</span>':`<b style="color:${g>=8?'var(--good,#2a7)':g<0?'var(--bad,#c33)':'inherit'}">${g>0?'+':''}${g}</b>`;
+  const st=r=>!r.p?'<span class="muted">은퇴</span>':r.t&&r.t.id!==S.user?`${chip(r.t)} 이적`:r.p.act?'1군':'2군';
+  return `<div class="card span2"><div class="card-h"><h2>🌱 신인 성장 기록</h2><span class="muted small">우리가 뽑은 신인들의 지명 당시 OVR과 지금</span></div>
+   <div class="btn-group" style="margin-bottom:10px;flex-wrap:wrap">${ys.map(y=>`<button class="btn sm ${y===sel?'primary':''}" data-act="rgY" data-arg="${y}" aria-pressed="${y===sel}">${y} 신인</button>`).join('')}</div>
+   <div class="row" style="gap:16px;flex-wrap:wrap;margin-bottom:10px"><div><div class="eyebrow">지명</div><b>${rows.length}명</b></div>${pend?'':`<div><div class="eyebrow">평균 성장</div><b>${avg>0?'+':''}${avg.toFixed(1)}</b></div>`}<div><div class="eyebrow">현재 1군</div><b>${first}명</b></div>${best&&!pend?`<div><div class="eyebrow">최고 성장</div><b>${esc(best.p.name)} ${gc(best.g)}</b></div>`:''}</div>
+   <div class="tw"><table class="tbl"><thead><tr><th>순번</th><th class="l">선수</th><th>지명 당시</th>${Array.from({length:maxN},(_,i)=>`<th>${i+1}년차 후</th>`).join('')}<th>현재</th><th>성장</th><th>잠재력</th><th class="l">상태</th><th class="l">최근 성적</th></tr></thead><tbody>
+   ${rows.map(r=>{const og=r.e.og||[];return `<tr><td>${r.e.n}순위</td><td class="l">${r.p?nameBtn(r.p):esc(r.e.name)} <span class="muted small">${esc(r.e.school||'')} · ${POS_KO[r.e.pos]||''}</span>${r.e.hit?' <span class="tag f">성공</span>':''}</td><td class="num">${r.e.o0}</td>${Array.from({length:maxN},(_,i)=>`<td class="num">${og[i]?og[i].o:'<span class="muted">-</span>'}</td>`).join('')}<td class="num"><span class="ovr">${r.now??'-'}</span></td><td class="num">${(r.e.og||[]).length?gc(r.g):'<span class="muted small">데뷔 시즌</span>'}</td><td class="num">${r.p?r.p.pot:'-'}</td><td class="small l">${st(r)}</td><td class="small l">${r.p?histBrief(r.p):'-'}</td></tr>`;}).join('')}
+   </tbody></table></div>
+   <p class="small muted" style="margin:8px 0 0">${pend?'아직 데뷔 시즌을 치르지 않은 신인들이에요. ':''}연차별 OVR은 매 시즌이 끝난 뒤 기록돼요.</p></div>`;
+}
 function draftEval(){
   for(const h of (S.dHist||[]))for(const e of h.picks){
     const p=P(e.id),o=p?ovr(p):null;
+    if(p&&S.year>=h.y){e.og=e.og||[];if(!e.og.some(x=>x.y===S.year))e.og.push({y:S.year,o,t:p.team});}
     if(p&&!e.hit&&(o>=60||(p.awards||[]).includes('신인왕'))){e.hit=1;
       if(p.team===S.user){S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+1,0,100);news(`🎯 ${h.y} 드래프트 ${e.n}순위로 뽑은 ${p.name}(${e.school})이(가) OVR ${e.o0}에서 ${o}까지 성장했습니다. 스카우트 안목이 빛났습니다 (구단주 신뢰 +1).`,'good');fanEv(`${e.n}순위 ${p.name} 뽑은 스카우트 팀 칭찬해`,'good');}
       else news(`${h.y} 드래프트에서 우리가 뽑았던 ${p.name}이(가) ${tname(T(p.team))}에서 꽃을 피웠습니다 (OVR ${o}).`);}
@@ -3987,6 +4004,7 @@ function renderTeamStats(){
   const bq=r=>r.s.pa>=qPA,pq=r=>r.s.outs>=qOut;
   const yrBtns=[...(curHas||S.phase!=='off'?['cur']:[]),...years.filter(y=>!(y===S.year&&curHas))].map(y=>`<button class="btn sm ${sel===y?'primary':''}" data-act="tsYear" data-arg="${y}" aria-pressed="${sel===y}">${y==='cur'?S.year+(S.phase==='season'?' (진행 중)':''):y}</button>`).join('');
   return `<div class="stack">
+   ${rookieGrowthHtml()}
    ${draftHistHtml(true)}
    <div class="card"><div class="card-h"><h2>${esc(tname(ut))} · ${title}</h2><span class="muted small">${sub}</span></div>
     <div class="row" style="margin-bottom:12px"><span class="eyebrow">시즌</span><div class="btn-group">${yrBtns||'<span class="muted small">기록이 없습니다</span>'}</div></div>
@@ -4626,6 +4644,7 @@ function act(a,v,el,e){
     case 'ppRec':{const c=(S.protPend||[])[+v];if(!c)return;c.sel=ppRec(c);toast(`가치 높은 순으로 ${c.sel.length}명을 채웠어요. 원하면 바꿔 보세요.`);commit();return;}
     case 'ppClr':{const c=(S.protPend||[])[+v];if(!c)return;c.sel=[];commit();return;}
     case 'ppDone':{const c=(S.protPend||[])[+v];if(!c)return;if(c.sel.length!==ppNeed(c)){toast(`${ppNeed(c)}명을 골라야 제출할 수 있어요.`);return;}settleProt(c,c.sel);commit();return;}
+    case 'rgY':ui.rgY=+v;render();return;
     case 'compPopOk':(S.compLost||[]).forEach(c=>c.pop=0);commit();return;
     case 'compLostOk':(S.compLost||[]).forEach(c=>c.seen=1);commit();return;
     case 'protGo':ui.tab='fa';ui.modal=null;ui.protOpen=true;render();setTimeout(()=>{const e=document.getElementById('protCard');if(e)e.scrollIntoView({block:'start'});},50);return;
@@ -4794,8 +4813,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-9';
+const APP_VER='2026.12.05-10';
 const CHANGELOG=[
+ {v:'2026.12.05-10',d:'12월 5일',t:'신인 성장 기록',items:['연도별 신인 성장 기록 추가']},
  {v:'2026.12.05-9',d:'12월 5일',t:'난이도 조정',items:['구단 수입이 성적에 더 영향을 받도록 변경','구단 운영비 조정','AI 구단 FA · 트레이드 · 육성 강화','구단주 평가 강화']},
  {v:'2026.12.05-8',d:'12월 5일',t:'드래프트 추천',items:['스카우트 드래프트 추천 방식 변경']},
  {v:'2026.12.05-7',d:'12월 5일',t:'FA 보상 선택',items:['FA 보상을 보상선수 · 보상금 중에서 선택 가능']},

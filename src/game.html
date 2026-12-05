@@ -729,7 +729,7 @@ function spOffers(){
 }
 function spBonus(sp){
   if(!sp||!sp.F)return 0;const r=myRank(),F=sp.F;let b=0;
-  if(sp.k==='perf'){if(r&&r<=5)b+=F*0.5;if(r&&r<=2)b+=F*0.4;if(wonChamp())b+=F*0.6;}
+  if(sp.k==='perf'){const rg=regRankOf(S.user);if(r&&r<=5)b+=F*0.5;if(rg&&rg<=2)b+=F*0.4;if(wonChamp())b+=F*0.6;}
   if(sp.k==='fan'){const f=S.fin||{},avg=f.homeG?f.att/f.homeG:0;b+=Math.max(0,avg-9000)/1000*F*0.12;if(S.fans>=70)b+=F*0.2;}
   return sr(b);
 }
@@ -1368,12 +1368,20 @@ function startPost(){
     }
   }
   const seeds=st.slice(0,5).map(t=>t.id);
-  S.finalRank=st.map(t=>t.id);S.offers=[];
+  S.finalRank=st.map(t=>t.id);S.regRank=[...S.finalRank];S.offers=[];
   S.phase='post';
   S.post={round:0,seeds,results:[],champion:null,series:{name:ROUNDS[0],hi:seeds[3],lo:seeds[4],need:2,wins:[1,0],games:[]}};
   const ur=S.finalRank.indexOf(S.user)+1;
-  news(`정규시즌 종료. 우리 팀 최종 ${ur}위.${ur<=5?' 가을야구 진출!':''}`,ur<=5?'good':'bad');
+  news(`정규시즌 종료. 우리 팀 정규시즌 ${ur}위.${ur<=5?' 가을야구 진출!':''}`,ur<=5?'good':'bad');
   if(ur<=5)S.fans=clamp(S.fans+5,0,100);
+}
+function regRankOf(id){const r=S.regRank||S.finalRank;return r?r.indexOf(id)+1:null;}
+function postFinalRank(po){
+  const r=po.results;if(!r||r.length<4)return;
+  const top=[r[3].w,r[3].l,r[2].l,r[1].l,r[0].l],rest=(S.regRank||S.finalRank).filter(id=>!top.includes(id));
+  S.finalRank=[...top,...rest];
+  const me=S.finalRank.indexOf(S.user)+1,rr=regRankOf(S.user);
+  news(`🏁 ${S.year} 최종 순위 확정 (포스트시즌 반영): ${top.map((id,i)=>`${i+1}위 ${T(id).short}`).join(' · ')}${me<=5?` — 우리 팀 최종 ${me}위${rr!==me?` (정규시즌 ${rr}위)`:''}`:''}`,me<=5&&me<rr?'good':'');
 }
 function simPostGame(){
   const po=S.post;if(po.champion!==null)return;
@@ -1394,13 +1402,13 @@ function simPostGame(){
     po.results.push({name:se.name,w,l,wins:[...se.wins].sort((x,y)=>y-x)});
     if(w===S.user){news(`${se.name} 승리! ${tname(T(l))}를 꺾었습니다.`,'good');S.fans=clamp(S.fans+4,0,100);}
     else if(l===S.user)news(`${se.name}에서 ${tname(T(w))}에 패해 시즌을 마쳤습니다.`,'bad');
-    if(po.round===3){po.champion=w;onChampion(w,l,se);}
+    if(po.round===3){po.champion=w;onChampion(w,l,se);try{postFinalRank(po);}catch(e){console.warn(e);}}
     else{po.round++;const hi=po.seeds[3-po.round];po.series={name:ROUNDS[po.round],hi,lo:w,need:po.round===3?4:3,wins:[0,0],games:[]};}
   }
 }
 function onChampion(w,l,se){
   if(w===S.user)fanEv('우승이다!!! 평생 잊지 못할 시즌','good');
-  const ct=T(w),po=S.post,integ=S.finalRank&&S.finalRank[0]===w;
+  const ct=T(w),po=S.post,integ=(S.regRank||S.finalRank||[])[0]===w;
   (ct.titles=ct.titles||[]).push(S.year);(S.champs=S.champs||[]).unshift({y:S.year,t:w,opp:l,integ});
   news(`${tname(ct)}, ${S.year} 한국시리즈 우승!${integ?' 정규시즌 1위에 이은 통합 우승입니다.':''}`,w===S.user?'good':'');
   if(w!==S.user)return;
@@ -1557,7 +1565,7 @@ function ceremonyHtml(){
 const gmTrack=(n,p)=>{try{if(window.gmTrack)window.gmTrack(n,p||{});}catch(e){}};
 function enterReview(){
   gmTrack('season_complete',{season_no:(S.history||[]).length+1});
-  const ur=S.finalRank.indexOf(S.user)+1,po=S.post;
+  const ur=S.finalRank.indexOf(S.user)+1,po=S.post,rr=regRankOf(S.user)||ur;
   const ut=T(S.user),pr=capPayroll(ut),over=Math.max(0,pr-CAP);
   if(over>0)S.capViol=(S.capViol||0)+1;else S.capViol=0;
   const rate=over>0?[0.5,1,1.5][Math.min(S.capViol,3)-1]:0,tax=r1(over*rate);
@@ -1570,7 +1578,7 @@ function enterReview(){
   let optPaid=0;for(const p of ut.roster.map(P))if(p.k&&p.k.opt>0&&optEarned(p))optPaid+=p.k.opt;
   if(optPaid){optPaid=sr(optPaid);S.cash-=optPaid;S.fin.opt=(S.fin.opt||0)+optPaid;news(`옵션 조건을 채운 선수들에게 옵션 ${won(optPaid)}을 지급했습니다.`);}
   let delta=(S.target-ur)*(S.target>=ur?3:7),lines=[];
-  lines.push(`목표 ${S.target}위 · 결과 ${ur}위 → ${delta>=0?'+':''}${delta}`);
+  lines.push(`목표 ${S.target}위 · 최종 ${ur}위${rr!==ur?` (정규시즌 ${rr}위)`:''} → ${delta>=0?'+':''}${delta}`);
   {const yr=gmYear(),dc=yr>=4?-8:yr>=2?-5:-2;delta+=dc;lines.push(`해가 갈수록 높아지는 구단주 기대치 ${dc}`);}
   try{if(farmSum(T(S.user))>=4&&ur>=6&&delta<0){const rb=Math.min(5,Math.round(-delta*0.3));if(rb>0){delta+=rb;lines.push(`리빌딩 계획 인정 (2군 육성 투자 ${farmSum(T(S.user))}단계) +${rb}`);}}}catch(e){}
   if(ur<=5){delta+=3;lines.push('가을야구 진출 +3');}
@@ -1583,10 +1591,10 @@ function enterReview(){
     add((pr.ops>=9?-2:pr.ops<=2?1:0)+(pr.era>=9?-2:pr.era<=2?1:0),`팀 OPS ${pr.ops}위 · 팀 ERA ${pr.era}위`);
     add(k.maxL>=10?-3:k.maxL>=7?-1:0,`시즌 최장 ${k.maxL}연패`);
     add(k.blow>=8?-2:0,`10점 차 이상 대패 ${k.blow}회`);
-    if(k.dl)add(ur-k.dl>=3?-3:0,`후반기 추락 (마감일 ${k.dl}위 → 최종 ${ur}위)`);
-    if(ur===1&&po.champion!==S.user)add(-3,'정규시즌 1위 · 통합 우승 실패');
-    else if(ur===2&&!sw)add(-3,'2위로 가을야구 첫 시리즈 탈락');
-    else if(ur>=3&&ur<=5&&!sw&&S.target<=3)add(-2,'가을야구 첫판 탈락');
+    if(k.dl)add(rr-k.dl>=3?-3:0,`후반기 추락 (마감일 ${k.dl}위 → 정규시즌 ${rr}위)`);
+    if(rr===1&&po.champion!==S.user)add(-3,'정규시즌 1위 · 통합 우승 실패');
+    else if(rr===2&&!sw)add(-3,'2위로 가을야구 첫 시리즈 탈락');
+    else if(rr>=3&&rr<=5&&!sw&&S.target<=3)add(-2,'가을야구 첫판 탈락');
     const ha=S.fin.homeG?S.fin.att/S.fin.homeG:null;if(ha&&S.prevAtt){const r=ha/S.prevAtt-1;add(r<=-0.1?-2:r>=0.1?1:0,`평균 관중 ${r>=0?'+':''}${Math.round(r*100)}%`);}
   }
   if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}else if(S.cash>60){delta+=2;lines.push('흑자 운영 +2');}
@@ -1604,7 +1612,7 @@ function enterReview(){
   if(g){earn=g.sal+(ur<=5||po.seeds.includes(S.user)?0.5:0)+(po.champion===S.user?g.winBonus:0);S.gmEarn=(S.gmEarn||0)+earn;
     if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=58;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
   S.review={gmEnd,earn,year:S.year,rank:ur,champ:po.champion,results:po.results,awards:computeAwards(),delta,lines,owner:S.owner,fired,fireWhy,record:`${ut.w}승 ${ut.l}패 ${ut.d}무`,fin:{...S.fin},cash:S.cash};
-  S.history.unshift({y:S.year,rank:ur,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
+  S.history.unshift({y:S.year,rank:ur,rr,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
   try{const pr=perfRanks(),m=mz();S.history[0].x={ops:pr.ops,era:pr.era,rd:ut.rs-ut.ra,cash:Math.round(S.cash),att:S.fin&&S.fin.homeG?Math.round(S.fin.att/S.fin.homeG):0,merch:Math.round([...m.done,...m.run].reduce((a,x)=>a+x.gross-x.cost,0)*10)/10};}catch(e){console.warn(e);}
   try{const gg=computeGG(),rk=computeRookie(),aw=S.review.awards,mv=Object.values(S.players).find(p=>p.team!=null&&aw[0]&&aw[0][1]===`${p.name} (${T(p.team).short})`);
     gg.forEach(g=>giveAward(P(g.id),'골든글러브'));if(rk)giveAward(rk,'신인왕');if(mv)giveAward(mv,'MVP');
@@ -2870,7 +2878,7 @@ function save(){if(!S)return;S.savedAt=Date.now();try{localStorage.setItem(LS_KE
 const recW=h=>+String(h.rec).split('-')[0]||0,recL=h=>+String(h.rec).split('-')[1]||0;
 const okH=h=>h.post!=='시즌 중 경질',cntH=(c,f)=>c.H.filter(h=>okH(h)&&f(h)).length;
 const runH=(c,f)=>{let r=0,m=0;for(const h of c.H){r=okH(h)&&f(h)?r+1:0;m=Math.max(m,r);}return m;};
-const pctH=h=>{const w=recW(h),l=recL(h);return w+l>=100?w/(w+l):0;},X=h=>h.x||{};
+const RR=h=>h.rr??h.rank,pctH=h=>{const w=recW(h),l=recL(h);return w+l>=100?w/(w+l):0;},X=h=>h.x||{};
 const ACH_CH=[
  {k:'fall',n:'가을의 단골',st:[
   {id:'ps1',ic:'🍂',n:'첫 가을야구',d:'정규시즌 5위 안에 들기',pt:20,f:c=>cntH(c,h=>h.rank<=5)>=1},
@@ -2878,10 +2886,10 @@ const ACH_CH=[
   {id:'ks5',ic:'🎯',n:'5년 연속 가을야구',d:'5시즌 연속 정규시즌 5위 이내',pt:80,f:c=>runH(c,h=>h.rank<=5)>=5},
   {id:'ks8',ic:'🗻',n:'가을의 지배자',d:'8시즌 연속 가을야구',pt:160,f:c=>runH(c,h=>h.rank<=5)>=8}]},
  {k:'reg',n:'정규시즌 제패',st:[
-  {id:'reg1',ic:'🥇',n:'정규시즌 1위',d:'정규시즌을 1위로 마치기',pt:50,f:c=>cntH(c,h=>h.rank===1)>=1},
-  {id:'integ',ic:'💠',n:'통합 우승',d:'같은 해 정규시즌 1위 + 한국시리즈 우승',pt:100,f:c=>cntH(c,h=>h.rank===1&&h.post==='우승')>=1},
-  {id:'reg3',ic:'🏅',n:'페넌트레이스의 제왕',d:'정규시즌 1위 통산 3회',pt:140,f:c=>cntH(c,h=>h.rank===1)>=3},
-  {id:'integ2',ic:'🔱',n:'통합 2연패',d:'2년 연속 통합 우승',pt:220,f:c=>runH(c,h=>h.rank===1&&h.post==='우승')>=2}]},
+  {id:'reg1',ic:'🥇',n:'정규시즌 1위',d:'정규시즌을 1위로 마치기',pt:50,f:c=>cntH(c,h=>RR(h)===1)>=1},
+  {id:'integ',ic:'💠',n:'통합 우승',d:'같은 해 정규시즌 1위 + 한국시리즈 우승',pt:100,f:c=>cntH(c,h=>RR(h)===1&&h.post==='우승')>=1},
+  {id:'reg3',ic:'🏅',n:'페넌트레이스의 제왕',d:'정규시즌 1위 통산 3회',pt:140,f:c=>cntH(c,h=>RR(h)===1)>=3},
+  {id:'integ2',ic:'🔱',n:'통합 2연패',d:'2년 연속 통합 우승',pt:220,f:c=>runH(c,h=>RR(h)===1&&h.post==='우승')>=2}]},
  {k:'ring',n:'우승 반지',st:[
   {id:'champ',ic:'🏆',n:'첫 우승',d:'한국시리즈 우승',pt:60,f:c=>c.titles>=1},
   {id:'b2b',ic:'👑',n:'2연패',d:'2년 연속 우승',pt:80,f:c=>runH(c,h=>h.post==='우승')>=2},
@@ -2913,7 +2921,7 @@ const ACH_CH=[
   {id:'miracle',ic:'🌠',n:'기적의 우승',d:'구단주 목표가 8위 이하였던 해에 우승',pt:200,f:c=>c.H.some(h=>h.tg!=null&&h.tg>=8&&h.post==='우승')}]},
  {k:'phoenix',n:'불사조',st:[
   {id:'phoenix',ic:'🔥',n:'불사조',d:'9·10위를 한 다음 해에 가을야구',pt:50,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank>=9&&h.rank<=5&&okH(h))},
-  {id:'phoenix2',ic:'🐦‍🔥',n:'꼴찌에서 1위로',d:'10위를 한 다음 해에 정규시즌 1위',pt:120,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank===10&&h.rank===1&&okH(h))},
+  {id:'phoenix2',ic:'🐦‍🔥',n:'꼴찌에서 1위로',d:'10위를 한 다음 해에 정규시즌 1위',pt:120,f:c=>c.H.some((h,i)=>i&&RR(c.H[i-1])===10&&RR(h)===1&&okH(h))},
   {id:'phoenix3',ic:'☄️',n:'꼴찌의 반란',d:'10위를 한 다음 해에 우승',pt:220,f:c=>c.H.some((h,i)=>i&&c.H[i-1].rank===10&&h.post==='우승')}]},
  {k:'owner',n:'구단주의 오른팔',st:[
   {id:'trust',ic:'🤝',n:'구단주의 신임',d:'구단주 신뢰 90 이상으로 시즌 마감',pt:30,f:c=>c.H.some(h=>h.owner>=90)},
@@ -3890,8 +3898,9 @@ function renderStandings(){
    ${st.map((t,i)=>{const l=t.last;const l10=`${l.filter(x=>x==='W').length}승${l.filter(x=>x==='D').length?l.filter(x=>x==='D').length+'무':''}${l.filter(x=>x==='L').length}패`;
      return `<tr class="${t.id===S.user?'me':''}" style="${i===4?'border-bottom:2px solid var(--accent)':''}"><td class="l">${i+1}</td><td class="l name">${chip(t)} ${esc(tname(t))}${(t.titles||[]).length?` <span class="stars">★${t.titles.length}</span>`:''}</td><td>${t.w+t.l+t.d}</td><td>${t.w}</td><td>${t.l}</td><td>${t.d}</td><td>${f3(t.w/Math.max(1,t.w+t.l))}</td><td>${i?(((lead.w-t.w)+(t.l-lead.l))/2).toFixed(1):'-'}</td><td>${t.rs}</td><td>${t.ra}</td><td>${l10}</td><td>${t.streak>0?t.streak+'연승':t.streak<0?(-t.streak)+'연패':'-'}</td><td class="l small">${esc(mgrOf(t).name)} ${mgrStyleTag(mgrOf(t))}</td><td>${won(payroll(t))}</td></tr>`;}).join('')}
    </tbody></table></div></div>
+   ${S.post&&S.post.champion!=null&&S.regRank&&S.finalRank?`<div class="card"><div class="card-h"><h2>${S.year} 최종 순위</h2><span class="muted small">KBO 방식 · 1~5위는 포스트시즌 결과, 6~10위는 정규시즌 순위</span></div><div class="tw"><table class="tbl"><thead><tr><th class="l">최종</th><th class="l">팀</th><th>정규시즌</th><th class="l">포스트시즌</th></tr></thead><tbody>${S.finalRank.map((id,i)=>{const r=S.post.results,pst=i===0?'🏆 한국시리즈 우승':i===1?'한국시리즈 준우승':i===2?'플레이오프 탈락':i===3?'준플레이오프 탈락':i===4?'와일드카드 결정전 탈락':'-';return `<tr class="${id===S.user?'me':''}"><td class="l">${i+1}위</td><td class="l name">${chip(T(id))} ${esc(tname(T(id)))}</td><td>${regRankOf(id)}위</td><td class="l small">${pst}</td></tr>`;}).join('')}</tbody></table></div></div>`:''}
    ${(S.champs||[]).length?`<div class="card"><div class="card-h"><h2>역대 우승 팀</h2></div><ul class="news">${S.champs.map(c=>`<li><span class="d">${c.y}</span><span class="t">${chip(T(c.t))} ${esc(tname(T(c.t)))}${c.integ?' <span class="tag f">통합 우승</span>':''} <span class="muted small">한국시리즈 상대 ${esc(T(c.opp).short)}</span></span></li>`).join('')}</ul></div>`:''}
-   ${S.history.length?`<div class="card"><div class="card-h"><h2>역대 성적</h2></div><div class="tw"><table class="tbl"><thead><tr><th class="l">시즌</th><th>순위</th><th>성적</th><th class="l">포스트시즌</th><th>구단주 신뢰</th></tr></thead><tbody>${S.history.map(h=>`<tr><td class="l">${h.y}</td><td>${h.rank}위</td><td>${h.rec}</td><td class="l">${esc(h.post)}</td><td>${Math.round(h.owner)}</td></tr>`).join('')}</tbody></table></div></div>`:''}
+   ${S.history.length?`<div class="card"><div class="card-h"><h2>역대 성적</h2></div><div class="tw"><table class="tbl"><thead><tr><th class="l">시즌</th><th>순위</th><th>성적</th><th class="l">포스트시즌</th><th>구단주 신뢰</th></tr></thead><tbody>${S.history.map(h=>`<tr><td class="l">${h.y}</td><td>${h.rank}위${h.rr&&h.rr!==h.rank?` <span class="muted small">(정규 ${h.rr}위)</span>`:''}</td><td>${h.rec}</td><td class="l">${esc(h.post)}</td><td>${Math.round(h.owner)}</td></tr>`).join('')}</tbody></table></div></div>`:''}
   </div>`;
 }
 function renderStats(){

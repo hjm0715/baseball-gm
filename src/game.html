@@ -953,12 +953,12 @@ const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:0.5,fm:0,inj:1,d:'비용은 �
 const STAD={board:{n:'대형 전광판 교체',i:'📺',c:6,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:12,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:15,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:8,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:5,d:'팬 여론 +2, 구단주 신뢰 +2'}};
 const LEASE=0.07;
 function inv(){return S.inv=S.inv||{ana:0,camp:null,stad:{}};}
-const NS={req:8,own:65,down:100,inst:[100,100,100],maint:4,name:6,nameY:5};
+const NS={req:8,own:65,down:250,inst:[250,250,250],maint:4,name:6,nameY:5};
 function nsOpen(){const n=inv().ns;return !!(n&&n.done);}
 function nsLock(){const y=tenY(),r=[];if(y<NS.req)r.push(`재임 ${y}/${NS.req}시즌`);if(S.owner<NS.own)r.push(`구단주 신뢰 ${Math.round(S.owner)}/${NS.own}`);const fd=inv().fund||0;if(fd<NS.down)r.push(`적립금 ${won(fd)}/${won(NS.down)}`);if(S.phase!=='off')r.push('오프시즌에만 착공');return r;}
 function nsName(){const n=inv().ns;return n&&n.name||`${T(S.user).short} 파크`;}
 function nsHtml(){const I=inv(),n=I.ns,tot=NS.down+NS.inst.reduce((a,x)=>a+x,0),fd=I.fund||0;
-  const fund=`<div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="muted">💰 신구장 적립금 <b>${won(fd)}</b> · 운영 자금과 따로 보관돼 회수되지 않고, 신구장에만 쓸 수 있어요.</span>${[10,30].map(a=>`<button class="btn sm" data-act="nsFund" data-arg="${a}" ${S.cash>=a&&S.phase!=='post'?'':'disabled'}>+${won(a)} 적립</button>`).join('')}</div>`;
+  const fund=`<div class="row small" style="gap:6px;flex-wrap:wrap;margin-top:6px"><span class="muted">💰 신구장 적립금 <b>${won(fd)}</b> · 운영 자금과 따로 보관돼 회수되지 않고, 신구장에만 쓸 수 있어요.</span>${[10,30,50].map(a=>`<button class="btn sm" data-act="nsFund" data-arg="${a}" ${S.cash>=a&&S.phase!=='post'?'':'disabled'}>+${won(a)} 적립</button>`).join('')}</div>`;
   const box=(inner)=>`<div style="margin:10px 0;padding:10px;border:1px dashed var(--line);border-radius:8px">${inner}</div>`;
   if(n&&n.done)return box(`<div class="row small" style="gap:8px;flex-wrap:wrap"><span>🏟️ <b>${esc(nsName())}</b> <span class="muted">${n.done}년 개장 · 관중 +20%, 최대 3만 명, 입장 +15%, 굿즈 +20%, 홈 경기 집중력 상승, 사용료 면제 · 유지비 연 ${won(NS.maint)}${(n.nmLeft||0)>0?` · 명명권 ${won(NS.name)}씩 ${n.nmLeft}시즌 남음`:''}</span></span><span class="tag f">개장</span><button class="btn sm" data-act="nsCerReplay">개장식 다시 보기</button></div>`);
   if(n)return box(`<div class="small">🏗️ <b>${esc(nsName())} 공사 중</b> <span class="muted">· 남은 분할금 ${n.left.map(won).join(' + ')} (매 시즌 시작 때 적립금에서 먼저, 모자라면 운영 자금에서) · ${n.left.length}시즌 뒤 개장</span></div>${fund}`);
@@ -5271,8 +5271,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-36';
+const APP_VER='2026.12.05-37';
 const CHANGELOG=[
+ {v:'2026.12.05-37',d:'12월 5일',t:'신구장 비용 조정',items:['신구장 총비용 1000억으로 상향']},
  {v:'2026.12.05-36',d:'12월 5일',t:'신구장 개편',items:['신구장 비용 대폭 상승 · 적립금 추가','개장식 연출과 개장 보상 추가']},
  {v:'2026.12.05-35',d:'12월 5일',t:'신구장 · 고정 지출',items:['장기 재임 단장 전용 신구장 건설 추가','재임 기간에 따라 늘어나는 고정 지출 추가']},
  {v:'2026.12.05-34',d:'12월 5일',t:'구단 투자',items:['전력분석팀 · 스프링캠프 · 구장 시설 투자 추가','구장 사용료 추가']},

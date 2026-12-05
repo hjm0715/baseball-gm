@@ -1391,11 +1391,13 @@ function evtMake(k,ut){
 }
 function evtTick(){
   if(S.phase!=='season')return;
+  if((S.evtLast??-99)>S.day||(S.evtY!=null&&S.evtY!==S.year))S.evtLast=-99;
+  if(S.evt&&(S.evt.d>S.day||(S.evt.y!=null&&S.evt.y!==S.year)))S.evt=null;
   if(S.evt){if(S.day-S.evt.d>=3){news(`⏱️ '${S.evt.title}'에 결정을 내리지 않아 운영팀이 '${S.evt.opts[S.evt.def][0]}'(으)로 처리했어요.`);evtResolve(S.evt.def);}return;}
   if(S.day<5||S.day>=140||S.day-(S.evtLast??-99)<8||rand()>0.1)return;
   const ut=T(S.user);
   for(let i=0;i<6;i++){const k=pick(['fatigue','feud','scandal','homesick','rookie','rival','rain','slump','owner','mgrClash','playtime','earlyRet','extension','owner','mgrClash','playtime','earlyRet','extension']),e=evtMake(k,ut);
-    if(e){S.evt={...e,k,d:S.day};S.evtLast=S.day;S._evt=true;news(`⚡ 돌발 상황: ${e.title}`,'');return;}}
+    if(e){S.evt={...e,k,d:S.day,y:S.year};S.evtLast=S.day;S.evtY=S.year;S._evt=true;news(`⚡ 돌발 상황: ${e.title}`,'');return;}}
 }
 function evtResolve(i){
   const e=S.evt;if(!e)return;S.evt=null;const p=e.pid!=null?P(e.pid):null,ut=T(S.user);
@@ -2743,6 +2745,7 @@ function bigInjury(t,p){
   else if(ovr(p)>=64)news(`[타 구단] ${T(p.team).short} ${p.name}, ${x[0]}으로 장기 이탈`);
 }
 function startSeason(first){
+  S.evt=null;S.evtLast=-99;
   if(!S.milInit1){S.milInit1=true;for(const p of Object.values(S.players))milInit(p);}
   const prevTg=S.target,prevRk=S.history&&S.history[0]?(S.history[0].rr??S.history[0].rank):null;
   if((S.protPend||[]).length)settleAllProt();
@@ -4948,8 +4951,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-18';
+const APP_VER='2026.12.05-19';
 const CHANGELOG=[
+ {v:'2026.12.05-19',d:'12월 5일',t:'오류 수정',items:['두 번째 시즌부터 돌발 상황이 나오지 않던 오류 수정']},
  {v:'2026.12.05-18',d:'12월 5일',t:'현실감 리뉴얼',items:['유망주 성장 속도 조정 · 성장 정체 추가','부상 빈도 · 노쇠화 조정','팀 분위기 흐름 추가','선수 컨디션 영향 확대']},
  {v:'2026.12.05-17',d:'12월 5일',t:'오류 수정',items:['일부 화면이 열리지 않던 오류 수정']},
  {v:'2026.12.05-16',d:'12월 5일',t:'우승팀 견제',items:['연속 우승 시 견제 강화','우승 후 선수 연봉 인상 요구 추가']},

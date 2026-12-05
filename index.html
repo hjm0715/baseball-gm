@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796452279"></script>
-<script src="firebase-adapter.js?v=1796452279"></script>
-<script src="analytics.js?v=1796452279"></script>
+<script src="config.js?v=1796452527"></script>
+<script src="firebase-adapter.js?v=1796452527"></script>
+<script src="analytics.js?v=1796452527"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1167,7 +1167,7 @@ function simGame(hId,aId,rec,post){
   let leader=-1;const winP=[null,null],loseP=[null,null];
   const maxInn=post?15:11;
   const M=tm.map(mgrOf);
-  const dayC=tm.map(()=>clamp(norm(0,0.013),-0.03,0.03));
+  const dayC=tm.map(t=>{let c=clamp(norm(0,0.017),-0.04,0.04);if(!post&&S.phase==='season'&&S.day>=30&&t.w+t.l>0){const pc=t.w/(t.w+t.l);c-=(pc-0.5)*0.12;}if(!post&&S.day>=110&&raceOn(t))c+=0.004;return c;});
   const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.016+(S.post&&S.post.seeds&&S.post.seeds[0]===tm[i].id?0.024:0):0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)}));
   const spAdj=M.map(m=>(m.style==='starter'?12:m.style==='bullpen'?-15:0)+(m.pit-60)*0.15);
   const limit=(d,p)=>{const si=g.indexOf(d);return d.used[0]===p.id?55+p.sta*0.55+spAdj[si]:12+p.sta*0.35;};
@@ -3903,11 +3903,17 @@ function boxHtml(b){
     <div class="board-meta"><span>${b.y} · ${b.label}</span><span>승 <b>${esc(b.wp)}</b></span><span>패 <b>${esc(b.lp)}</b></span>${b.sv?`<span>세 <b>${esc(b.sv)}</b></span>`:''}${b.r[0]===b.r[1]?'<span><b>무승부</b></span>':''}</div></div>
     <ul class="news" style="margin-top:8px">${b.sp.map(s=>`<li><span class="t small muted">${esc(s)}</span></li>`).join('')}${b.perf.map(s=>`<li><span class="t small">${esc(s)}</span></li>`).join('')}</ul>`;
 }
+function gbOf(a,b){return ((a.w-b.w)+(b.l-a.l))/2;}
+function raceOn(t){const st=standings(),i=st.indexOf(t);if(i<0)return false;const c5=st[4],c6=st[5];return (i>=4&&gbOf(c5,t)<=3)||(i<=4&&gbOf(t,c6)<=3);}
+function raceLine(){if(S.phase!=='season'||S.day<10)return '';const st=standings(),u=T(S.user),i=st.indexOf(u),c5=st[4],c6=st[5];
+  const g1=i?gbOf(st[0],u):0,near=st.filter(t=>t!==u&&Math.abs(gbOf(t,u))<=3).length,cut=i<=4?`6위와 ${gbOf(u,c6).toFixed(1)}경기 앞섬`:`5위와 ${gbOf(c5,u).toFixed(1)}경기 차`;
+  const top3=gbOf(st[0],st[2]),fight=gbOf(st[3],st[6]);
+  return `<p class="small" style="margin:8px 0 0">🔥 <b>순위 경쟁</b> · 1위와 ${g1?g1.toFixed(1)+'경기':'선두'} · ${cut} · 우리 앞뒤 3경기 안에 ${near}팀${fight<=4?` · <span style="color:var(--bad,#c33)">4~7위 ${fight.toFixed(1)}경기 차 대혼전</span>`:''}${top3<=3?` · 선두권 ${top3.toFixed(1)}경기 차 접전`:''}</p>`;}
 function miniStandings(){
   const st=standings(),lead=st[0];
   return `<div class="tw"><table class="tbl"><thead><tr><th class="l">순위</th><th class="l">팀</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>게임차</th></tr></thead><tbody>
-  ${st.map((t,i)=>`<tr class="${t.id===S.user?'me':''}"><td class="l">${i+1}</td><td class="l">${chip(t)}</td><td>${t.w}</td><td>${t.l}</td><td>${t.d}</td><td>${f3(t.w/Math.max(1,t.w+t.l))}</td><td>${i?(((lead.w-t.w)+(t.l-lead.l))/2).toFixed(1):'-'}</td></tr>`).join('')}
-  </tbody></table></div>`;
+  ${st.map((t,i)=>`<tr class="${t.id===S.user?'me':''}"${i===4?' style="border-bottom:2px dashed var(--accent)"':''}><td class="l">${i+1}</td><td class="l">${chip(t)}</td><td>${t.w}</td><td>${t.l}</td><td>${t.d}</td><td>${f3(t.w/Math.max(1,t.w+t.l))}</td><td>${i?(((lead.w-t.w)+(t.l-lead.l))/2).toFixed(1):'-'}</td></tr>`).join('')}
+  </tbody></table></div><p class="muted small" style="margin:4px 0 0">점선 위 5위까지 가을야구</p>${raceLine()}`;
 }
 function newsHtml(){return `<ul class="news">${S.news.slice(0,10).map(n=>`<li class="${n.k}"><span class="d">${n.d}</span><span class="t">${esc(n.t)}</span></li>`).join('')||'<li class="muted">소식이 없습니다.</li>'}</ul>`;}
 /* ---------- 경질 위기 ---------- */
@@ -5173,8 +5179,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-30';
+const APP_VER='2026.12.05-31';
 const CHANGELOG=[
+ {v:'2026.12.05-31',d:'12월 5일',t:'순위 경쟁',items:['정규시즌 순위 경쟁 강화','홈 순위표에 가을야구 커트라인 · 순위 경쟁 현황 추가']},
  {v:'2026.12.05-30',d:'12월 5일',t:'랭킹 등급',items:['단장 등급 · 명예의 전당 기준 강화']},
  {v:'2026.12.05-29',d:'12월 5일',t:'재계약 · 아시아쿼터',items:['감독 · 스카우트 계약 만료 시 재계약 여부 확인','아시아쿼터 선수 유형 · 국적 다양화']},
  {v:'2026.12.05-28',d:'12월 5일',t:'멀티 포지션',items:['멀티 포지션 선수 표시 및 반영']},

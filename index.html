@@ -14,9 +14,9 @@
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta name="theme-color" content="#0b2a5b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796437505"></script>
-<script src="firebase-adapter.js?v=1796437505"></script>
-<script src="analytics.js?v=1796437505"></script>
+<script src="config.js?v=1796438797"></script>
+<script src="firebase-adapter.js?v=1796438797"></script>
+<script src="analytics.js?v=1796438797"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2361,8 +2361,11 @@ function closeFA(){
   setupDraft();
 }
 function scoutGrade(p){const v=p.pot+p.scoutN*[1.4,1,0.75,0.5,0.3][scout().lv-1];return v>=85?'S':v>=77?'A':v>=69?'B':v>=61?'C':'D';}
-const D_HS=['덕수','서울','휘문','충암','배재','장충','신일','경기','선린','성남','야탑','유신','부천','인천','동산','제물포','북일','세광','청주','대전','공주','광주제일','진흥','동성','군산상','전주','대구','경북','상원','포항제철','경남','마산','용마','부산','개성','경남정보','강릉','원주','제주'];
-const D_UNI=['동국대','고려대','연세대','성균관대','한양대','중앙대','경희대','단국대','홍익대','인하대','동아대','원광대','건국대','영남대','경성대','강릉영동대','송원대','한일장신대'];
+const D_HS=['솔빛','윤슬','해오름','미르','늘봄','다솜','라온','가람','도담','해솔','별무리','물빛','달빛','소담','다온','이룸','하람','아라','온새미','새벽별','바람꽃','푸른결','은가람','한누리','꽃노을','늘해랑','모아','들꽃','차오름','파란돌','구름섬','흰여울','너울','서리꽃','하늬','마루','새솔','빛누리','청솔바위'];
+const D_UNI=['해오름대','미르대','은하수대','가람대','늘봄대','온누리대','청람대','라온대','윤슬대','도담대','별무리대','솔빛대','아라대','나래대','한바다대','푸른들대','새빛대','다올대'];
+const OLD_HS=['덕수','서울','휘문','충암','배재','장충','신일','경기','선린','성남','야탑','유신','부천','인천','동산','제물포','북일','세광','청주','대전','공주','광주제일','진흥','동성','군산상','전주','대구','경북','상원','포항제철','경남','마산','용마','부산','개성','경남정보','강릉','원주','제주'];
+const OLD_UNI=['동국대','고려대','연세대','성균관대','한양대','중앙대','경희대','단국대','홍익대','인하대','동아대','원광대','건국대','영남대','경성대','강릉영동대','송원대','한일장신대'];
+function fixSchool(n){if(!n)return n;const u=OLD_UNI.indexOf(n);if(u>=0)return D_UNI[u%D_UNI.length];if(n.endsWith('고')){const h=OLD_HS.indexOf(n.slice(0,-1));if(h>=0)return D_HS[h%D_HS.length]+'고';}return n;}
 function sEst(p){return p.pot+p.scoutN*[1.4,1,0.75,0.5,0.3][scout().lv-1];}
 function dMustCol(tid){const d=S.draft;if(!d)return false;if(d.log.some(x=>x.t===tid&&P(x.id)&&P(x.id).col))return false;const left=d.order.slice(d.pick).filter(t=>t===tid).length;return left<=1&&d.pool.some(id=>P(id)&&P(id).col);}
 function dStyle(p){
@@ -4659,6 +4662,7 @@ function boot(data){
   if(S){if(S.faDay==null)S.faDay=0;if(!S.faLog)S.faLog=[];if(S.phase==='off'&&S.offStage==='fa'){try{sanitizeBids();}catch(e){}}
     if(!S.v2){for(const p of Object.values(S.players)){if(p.ct==null){p.ct=p.foreign||p.asia?'for':'res';p.svc=p.svc??clamp(p.age-22,0,12);p.hs=p.hs??true;p.svcDays=0;}}
       S.teams.forEach(t=>{autoActive(t,false);fixTeam(t);});S.v2=true;}}
+  if(S&&S.teams&&!S.schoolFix1){S.schoolFix1=true;try{for(const p of Object.values(S.players))if(p.school)p.school=fixSchool(p.school);for(const h of (S.dHist||[]))for(const e of h.picks)e.school=fixSchool(e.school);}catch(e){}}
   if(S&&S.teams&&!S.salFix2){S.salFix1=true;S.salFix2=true;try{let n=0,mine=0,save=0;
     for(const p of Object.values(S.players)){if(p.team==null||p.ct!=='res'||p.foreign||p.asia)continue;
       const h=(p.hist||[])[0],lw=h?warOf(p.pos,h):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.06+(p.svc||0)*0.025,0.1,0.3):0;
@@ -4680,8 +4684,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=localStorage.getItem(LS_KEY)||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-2';
+const APP_VER='2026.12.05-3';
 const CHANGELOG=[
+ {v:'2026.12.05-3',d:'12월 5일',t:'가상 학교명',items:['🏫 신인 선수들의 출신 고등학교·대학교가 실제 학교 대신 가상 학교 이름으로 바뀌었어요. 진행 중인 세이브의 학교명도 함께 바뀌어요.']},
  {v:'2026.12.05-2',d:'12월 5일',t:'랭킹 익명 보호',items:['🕶️ 랭킹·명예의 전당에서 다른 단장 이름의 가운데를 가려서 보여 줘요 (예: 김*철). 내 이름만 그대로 보여요.']},
  {v:'2026.12.05-1',d:'12월 5일',t:'업데이트 소식 알림',items:['🆕 이제 게임이 업데이트되면 다음 접속 때 무엇이 바뀌었는지 이 창으로 알려 드려요.','🔄 플레이 중에 새 버전이 나오면 화면 위에 새로고침 안내가 떠요.']},
  {v:'2026.12.04-9',d:'12월 5일',t:'연봉·순위 개편',items:['📑 FA 전 보류 선수 연봉이 KBO 수준으로 내려갔어요. 진행 중인 세이브도 한 번 조정돼요.','🏁 최종 순위가 KBO처럼 포스트시즌 결과(1~5위)로 정해져요. 순위 탭에 최종 순위 표가 생겼어요.','⚠️ 구단주 경고는 새 시즌이 시작되면 초기화돼요.']},

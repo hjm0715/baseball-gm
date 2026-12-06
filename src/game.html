@@ -2420,7 +2420,7 @@ function doOffseason(){
 const F_ORIGINS=[['MLB 풀타임 경력',70,3],['NPB 1군 외국인 주전',68,3],['MLB 40인 로스터 제외',66,3],['트리플A',62,4],['일본 NPB 방출',63,4],['더블A 유망주',58,6],['대만 CPBL',58,4],['멕시칸리그',57,4],['도미니카 윈터리그',56,5]];
 const A_ORIGINS={일본:['일본 NPB 2군','일본 독립리그'],대만:['대만 CPBL'],호주:['호주 ABL']};
 // 아시아쿼터 유형: [국적, 출신, 가중치, 평균, 편차, 최소나이, 최대나이, 투수비율, 특징]
-const A_TYPES=[['일본','일본 NPB 1군 출신 베테랑',11,60,3,28,33,.75,'ctl'],['일본','일본 NPB 2군',16,57,4,22,28,.7,'ctl'],['일본','일본 독립리그',9,54,4,23,30,.65,''],['일본','일본 사회인야구',5,53,4,24,29,.5,'con'],['일본','일본 대학 졸업 유망주',4,51,4,22,23,.6,'pot'],
+const A_TYPES=[['일본','일본 NPB 1군 주전급',3,64,2,27,32,.7,'ctl'],['대만','대만 CPBL MVP 출신',3,63,2,25,30,.45,'con'],['일본','일본 NPB 1군 출신 베테랑',11,60,3,28,33,.75,'ctl'],['일본','일본 NPB 2군',16,57,4,22,28,.7,'ctl'],['일본','일본 독립리그',9,54,4,23,30,.65,''],['일본','일본 사회인야구',5,53,4,24,29,.5,'con'],['일본','일본 대학 졸업 유망주',4,51,4,22,23,.6,'pot'],
  ['대만','대만 CPBL 주전',12,58,3,25,31,.45,'con'],['대만','대만 국가대표',5,61,3,24,30,.6,''],['대만','대만 CPBL 유망주',4,53,4,21,24,.5,'pot'],
  ['호주','호주 ABL',13,56,4,22,31,.75,'stf'],['호주','미국 마이너리그 출신 (호주 국적)',6,58,4,24,30,.7,'stf'],
  ['중국','중국 CBL',4,51,4,21,27,.55,'pot'],['홍콩','홍콩 리그',2,48,4,20,26,.5,'pot'],['필리핀','필리핀 국가대표',3,50,4,21,27,.5,'spd']];
@@ -2443,10 +2443,10 @@ function mkImport(asia,grp,minO){
   let o,pos,p;for(let k=0;k<25;k++){o=minO?pick(F_ORIGINS.slice(0,4)):pick(F_ORIGINS);pos=pp();p=newPlayer(pos,norm(o[1],o[2]),{foreign:true,age:o[0]==='더블A 유망주'?ri(23,26):ri(26,33),yrs:1});if(!minO||ovr(p)>=minO)break;}
   p.origin=o[0];S.players[p.id]=p;S.fa.push(p.id);return p;
 }
-function addImports(nf,na,star){const out=[],bar=fBar(),ns=star??Math.ceil(nf/4);for(let k=0;k<ns&&k<nf;k++)out.push(mkImport(false,k%2?'H':'P',bar+(k<2?0:-2)));for(let k=out.length;k<nf;k++)out.push(mkImport(false));for(let k=0;k<na;k++)out.push(mkImport(true));return out;}
+function addImports(nf,na,star){const out=[],bar=fBar(),ns=star??Math.ceil(nf/4);for(let k=0;k<ns&&k<nf;k++)out.push(mkImport(false,k%2?'H':'P',bar+(k<2?0:-2)));for(let k=out.length;k<nf;k++)out.push(mkImport(false));for(let k=0;k<na;k++){let q=mkImport(true);for(let j=0;j<10&&ovr(q)>70;j++){S.fa=S.fa.filter(x=>x!==q.id);delete S.players[q.id];q=mkImport(true);}if(k===0&&rand()<(na>=5?0.7:na>=3?0.6:0.3)){for(let j=0;j<20&&ovr(q)<63;j++){S.fa=S.fa.filter(x=>x!==q.id);delete S.players[q.id];q=mkImport(true);}}out.push(q);}return out;}
 function pruneImports(){const imp=S.fa.map(P).filter(p=>p&&(p.foreign||p.asia)&&isNewImport(p)).sort((a,b)=>ovr(b)-ovr(a));for(const p of imp.slice(32)){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}}
 function seasonImports(){
-  pruneImports();const arr=addImports(ri(4,6),rand()<0.5?1:0,2);
+  pruneImports();const arr=addImports(ri(4,6),rand()<0.75?1:0,2);
   const best=arr.slice().sort((a,b)=>ovr(b)-ovr(a))[0];
   news(`새 외국인 선수 ${arr.length}명이 시장에 나왔습니다${best?` (스카우트 주목: ${best.name}, ${best.origin} 출신 ${POS_KO[best.pos]} 예상 OVR ~${scoutView(best).est})`:''}. 외국인 영입 탭에서 확인하세요.`);
 }
@@ -3299,7 +3299,7 @@ function buildLeague(){
   for(const t of S.teams){const cp=capPayroll(t),tg=CAP*(0.72+rand()*0.2);if(cp>tg)for(const id of t.roster){const p=P(id);if(!p.foreign&&!p.asia){p.sal=Math.max(0.3,sr(p.sal*tg/cp));refreshK(p);}}}
   for(let k=0;k<16;k++){const p=newPlayer(pick(['SP','RP','RP','1B','3B','LF','RF','C','2B']),norm(49,4),{age:ri(27,35)});S.players[p.id]=p;S.fa.push(p.id);}
   for(let k=0;k<4;k++){const p=newPlayer(k<2?'SP':pick(['1B','LF','RF','DH']),norm(60,3),{foreign:true,age:ri(27,33),yrs:1});S.players[p.id]=p;S.fa.push(p.id);}
-  for(let k=0;k<3;k++){const p=newPlayer(rand()<0.6?'RP':'SP',norm(55,3),{asia:true,age:ri(23,31),yrs:1});S.players[p.id]=p;S.fa.push(p.id);}
+  addImports(0,4);
   S.teams.forEach(autoLineup);ensureMgrs();
   const L=S;S=prev;return L;
 }
@@ -5572,8 +5572,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-64';
+const APP_VER='2026.12.06-65';
 const CHANGELOG=[
+ {v:'2026.12.06-65',d:'12월 6일',t:'아시아쿼터 보강',items:['아시아쿼터 시장에 수준급 선수가 가끔 등장']},
  {v:'2026.12.06-64',d:'12월 6일',t:'예산 회수 조정',items:['구단주·모기업 예산 회수 금액 상향']},
  {v:'2026.12.06-63',d:'12월 6일',t:'백업 수비 표시',items:['백업 추천 선수의 수비 가능 여부 표시']},
  {v:'2026.12.06-62',d:'12월 6일',t:'내년 예상 샐러리캡',items:['구단 운영에 내년 예상 샐러리캡 표시']},

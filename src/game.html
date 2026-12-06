@@ -997,9 +997,9 @@ function farmDev(p,g){
   return g;
 }
 function injCut(t,d){const s=farmOf(t).s;return Math.max(1,Math.round(d*(1-0.1*s)*(t.id===S.user?MED[inv().med||0].len:1)));}
-const MED=[{n:'없음',b:0,c:0,r:1,len:1},{n:'재활 클리닉',b:15,c:6,r:0.88,len:0.9},{n:'스포츠의학 센터',b:40,c:14,r:0.76,len:0.8},{n:'최첨단 메디컬 컴플렉스',b:90,c:28,r:0.62,len:0.68}];
+const MED=[{n:'없음',b:0,c:0,r:1,len:1},{n:'재활 클리닉',b:30,c:10,r:0.85,len:0.85},{n:'스포츠의학 센터',b:80,c:25,r:0.7,len:0.72},{n:'최첨단 메디컬 컴플렉스',b:180,c:50,r:0.55,len:0.6}];
 const SPEND={mkt:{i:'📣',n:'팬 마케팅 캠페인',d:'TV·SNS 광고와 팬 이벤트로 팬 여론을 끌어올려요',cd:20},bon:{i:'💰',n:'선수단 격려금',d:'선수 전원에게 격려금을 줘서 컨디션과 분위기를 끌어올려요',cd:15},don:{i:'🤝',n:'지역사회 공헌 기부',d:'연고지에 대규모 기부. 구단주와 팬 모두 좋아해요 (시즌당 1회)',cd:999}};
-function spendCost(k){const pay=cashPay(T(S.user));return k==='mkt'?r1(10+Math.max(0,S.cash)*0.03):k==='bon'?r1(5+pay*0.04):r1(25+Math.max(0,S.cash)*0.05);}
+function spendCost(k){const pay=cashPay(T(S.user));return k==='mkt'?r1(20+Math.max(0,S.cash)*0.05):k==='bon'?r1(10+pay*0.08):r1(50+Math.max(0,S.cash)*0.08);}
 function spendLeft(k){const I=inv(),x=(I.sp||{})[k];if(!x||x.y!==S.year)return 0;return k==='don'?999:Math.max(0,SPEND[k].cd-(S.day-x.d));}
 function spendHtml(){const I=inv(),lv=I.med||0,nx=lv+1,on=S.phase==='season';
   const row=k=>{const d=SPEND[k],c=spendCost(k),left=spendLeft(k),ok=k==='don'?S.phase!=='post'&&!left:on&&!left;
@@ -5484,9 +5484,9 @@ function act(a,v,el,e){
     case 'medDown':{const I=inv();if(!I.med)return;I.med--;news(`🏥 의무 시설을 ${MED[I.med].n} 단계로 낮췄어요. 다음 시즌부터 유지비가 줄어요.`);commit();return;}
     case 'spend':{const k=v,d=SPEND[k];if(!d||spendLeft(k))return;if(k!=='don'&&S.phase!=='season')return;if(k==='don'&&S.phase==='post')return;const c=spendCost(k);if(S.cash<c)return;
       S.cash-=c;if(S.fin)S.fin.inv=(S.fin.inv||0)+c;const I=inv();(I.sp=I.sp||{})[k]={y:S.year,d:S.day};
-      if(k==='mkt'){const g=S.fans>=85?1:S.fans>=70?2.5:4;S.fans=clamp(S.fans+g,0,100);news(`📣 팬 마케팅 캠페인 집행 (${won(c)}) · 팬 여론 +${g}`,'good');fanEv('요즘 구단 홍보 열심히 하네. 직관 가고 싶다','good');}
-      else if(k==='bon'){const ut=T(S.user);ut.roster.map(P).filter(p=>p&&p.act).forEach(p=>p.fm=Math.min(1,(p.fm||0)+0.25));S.mood=clamp((S.mood||0)+0.002,-0.006,0.006);news(`💰 선수단 격려금 ${won(c)} 지급 · 선수단 컨디션과 분위기가 올라갔어요`,'good');}
-      else{const go=S.owner>=85?2:4,gf=2;S.owner=clamp(S.owner+go,0,100);S.fans=clamp(S.fans+gf,0,100);news(`🤝 지역사회에 ${won(c)} 기부 · 구단주 신뢰 +${go}, 팬 여론 +${gf}`,'good');}
+      if(k==='mkt'){const g=S.fans>=85?2:S.fans>=70?4:7;S.fans=clamp(S.fans+g,0,100);news(`📣 팬 마케팅 캠페인 집행 (${won(c)}) · 팬 여론 +${g}`,'good');fanEv('요즘 구단 홍보 열심히 하네. 직관 가고 싶다','good');}
+      else if(k==='bon'){const ut=T(S.user);ut.roster.map(P).filter(p=>p&&p.act).forEach(p=>p.fm=Math.min(1,(p.fm||0)+0.4));S.mood=clamp((S.mood||0)+0.003,-0.006,0.006);news(`💰 선수단 격려금 ${won(c)} 지급 · 선수단 컨디션과 분위기가 올라갔어요`,'good');}
+      else{const go=S.owner>=85?3:7,gf=4;S.owner=clamp(S.owner+go,0,100);S.fans=clamp(S.fans+gf,0,100);news(`🤝 지역사회에 ${won(c)} 기부 · 구단주 신뢰 +${go}, 팬 여론 +${gf}`,'good');}
       toast(`${d.n} 집행 완료`);commit();return;}
     case 'invAna':{const I=inv(),n=+v,o=I.ana||0;if(S.phase==='post')return;if(n>o&&S.phase==='season'){const c=r1((ANA[n].c-ANA[o].c)*Math.max(0,(144-S.day)/144));S.cash-=c;if(S.fin)S.fin.inv=(S.fin.inv||0)+c;toast(`전력분석팀 강화 · ${won(c)} 지급`);}I.ana=n;news(`📊 전력분석팀: ${ANA[n].n}${ANA[n].c?` (연 ${won(ANA[n].c)})`:''}`);commit();return;}
     case 'invCamp':inv().campPick=v;commit();return;
@@ -5623,8 +5623,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-68';
+const APP_VER='2026.12.06-69';
 const CHANGELOG=[
+ {v:'2026.12.06-69',d:'12월 6일',t:'운영 지출 강화',items:['운영 지출 비용과 효과 상향']},
  {v:'2026.12.06-68',d:'12월 6일',t:'운영 자금 사용처 추가',items:['의무·재활 시설 추가','팬 마케팅·선수단 격려금·지역사회 기부 추가']},
  {v:'2026.12.06-67',d:'12월 6일',t:'최적 라인업 개선',items:['최적 라인업 계산 방식 개선 (컨디션·상대 선발 반영)']},
  {v:'2026.12.06-66',d:'12월 6일',t:'자동 라인업 수비 보완',items:['자동 라인업이 수비 가능한 선수를 우선 배치']},

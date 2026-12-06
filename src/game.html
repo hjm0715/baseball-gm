@@ -991,8 +991,10 @@ const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:0.5,fm:0,inj:1,d:'비용은 �
 const STAD={board:{n:'대형 전광판 교체',i:'📺',c:6,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:12,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:15,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:8,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:5,d:'팬 여론 +2, 구단주 신뢰 +2'}};
 const LEASE=0.07;
 function inv(){return S.inv=S.inv||{ana:0,camp:null,stad:{}};}
-const NS={req:8,own:65,down:1250,inst:[1250,1250,1250],maint:4,name:15,nameY:10,side:10,fans:25,own2:20,att:1.3,cap:35000,rev:1.25,merch:1.35,home:0.014};
-function nsRew(){return [['팬 여론',`+${NS.fans}`],['구단주 신뢰',`+${NS.own2}`],['관중',`+${Math.round((NS.att-1)*100)}% · 최대 ${(NS.cap/10000)}만 명`],['개장 시즌','관중 추가 +10%'],['입장 수입',`+${Math.round((NS.rev-1)*100)}%`],['굿즈 매출',`+${Math.round((NS.merch-1)*100)}%`],['홈 경기','집중력 크게 상승'],['명명권 계약',`${won(NS.name)} × ${NS.nameY}시즌`],['구장 부대수입',`매 시즌 ${won(NS.side)} (콘서트·대관)`],['업적','🏟️ 신구장 시대 (+600점)'],['구장 사용료·노후 보수비','면제']];}
+const NS={req:8,own:65,down:1250,inst:[1250,1250,1250],maint:4,name:40,nameY:15,side:30,fans:30,own2:30,att:1.4,cap:40000,rev:1.35,merch:1.5,home:0.02,shield:3,bc:10};
+function nsRew(){return [['팬 여론',`+${NS.fans}`],['구단주 신뢰',`+${NS.own2}`],['관중',`+${Math.round((NS.att-1)*100)}% · 최대 ${(NS.cap/10000)}만 명`],['개장 시즌','관중 추가 +10%'],['입장 수입',`+${Math.round((NS.rev-1)*100)}%`],['굿즈 매출',`+${Math.round((NS.merch-1)*100)}%`],['홈 경기','집중력 크게 상승'],['명명권 계약',`${won(NS.name)} × ${NS.nameY}시즌`],['구장 부대수입',`매 시즌 ${won(NS.side)} (콘서트·대관)`],['모기업 지원금',`매 시즌 +${won(NS.bc)}`],['단장 해임 면제',`개장 후 ${NS.shield}시즌`],['업적','🏟️ 신구장 시대 (+1500점)'],['구장 사용료·노후 보수비','면제']];}
+function nsShield(){const n=S.inv&&S.inv.ns;return !!(n&&n.done&&S.year-n.done<NS.shield);}
+function fundCap(){return 100+80*tenY();}
 const LOAN_R=0.06;
 function loanBal(){return (S.loan&&S.loan.bal)||0;}
 function aiStadTick(){for(const t of S.teams){if(t.id===S.user)continue;
@@ -1024,7 +1026,7 @@ const NS_SVG=(lit)=>`<svg class="ns-svg" viewBox="0 0 320 120" aria-hidden="true
   </svg>`;
 function nsBar(v,max,lab,sub){const pc=Math.max(0,Math.min(100,max?v/max*100:0));return `<div class="ns-bar"><div class="ns-bl"><span>${lab}</span><b>${sub}</b></div><div class="ns-track"><i style="width:${pc}%"></i></div></div>`;}
 function nsHtml(){const I=inv(),n=I.ns,tot=NS.down+NS.inst.reduce((a,x)=>a+x,0),fd=I.fund||0,t=T(S.user);
-  const fundBtns=`<div class="ns-fund"><span>💰 적립금 <b>${won(fd)}</b></span>${[10,30,50,100].map(a=>`<button class="btn sm" data-act="nsFund" data-arg="${a}" ${S.cash>=a&&S.phase!=='post'?'':'disabled'}>+${won(a)}</button>`).join('')}<span class="muted small">적립금은 회수되지 않고 신구장에만 써요.</span></div>`;
+  const fundBtns=`<div class="ns-fund"><span>💰 적립금 <b>${won(fd)}</b></span>${[10,30,50,100].map(a=>`<button class="btn sm" data-act="nsFund" data-arg="${a}" ${S.cash>=a&&S.phase!=='post'?'':'disabled'}>+${won(a)}</button>`).join('')}<span class="muted small">적립금은 회수되지 않고 신구장에만 써요. 누적 적립 한도 ${won(fundCap())} (재임 1시즌마다 +${won(80)}) · 지금까지 ${won(I.dep||0)}</span></div>`;
   const rew=`<div class="ns-rew">${nsRew().map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   const wrap=(cls,inner)=>`<div class="card span2 ns-card ${cls}" style="--tc:${t.color}">${inner}</div>`;
   if(n&&n.done)return wrap('open',`<div class="ns-hero">${NS_SVG(true)}<div class="ns-ht"><div class="ns-eb">🏟️ 우리 홈구장 · ${n.done}년 개장</div><h2 class="ns-title">${esc(nsName())}</h2><div class="ns-sub">총 ${won(tot)} 투입 · 최대 ${(NS.cap/10000)}만 관중 · 유지비 연 ${won(NS.maint)}${(n.nmLeft||0)>0?` · 명명권 ${won(NS.name)}씩 ${n.nmLeft}시즌 남음`:''}</div></div></div>${rew}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sm" data-act="nsCerReplay">🎆 개장식 다시 보기</button></div>${aiStadLine()}`);
@@ -1055,7 +1057,7 @@ function invSeasonStart(first){
   if(I.ana){const c=ANA[I.ana].c;tot+=c;parts.push(`전력분석 ${won(c)}`);}
   const mt=stadMaint();if(mt){tot+=mt;parts.push(`구장 시설 유지비 ${won(mt)}`);}
   if(I.ns&&!I.ns.done&&I.ns.left.length){const c=I.ns.left.shift(),fu=Math.min(I.fund||0,c);I.fund=r1((I.fund||0)-fu);const fromCash=r1(c-fu);tot+=fromCash;parts.push(`신구장 분할금 ${won(c)}${fu?` (적립금 ${won(fu)} 사용)`:''}`);if(!I.ns.left.length)nsOpenNow();}
-  if(I.ns&&I.ns.done){S.cash+=NS.side;if(S.fin)S.fin.spon=(S.fin.spon||0)+NS.side;news(`🎤 ${esc(nsName())} 부대수입 (콘서트·대관) ${won(NS.side)}`,'good');}
+  if(I.ns&&I.ns.done){S.cash+=NS.side+NS.bc;if(S.fin)S.fin.spon=(S.fin.spon||0)+NS.side+NS.bc;news(`🎤 ${esc(nsName())} 부대수입 (콘서트·대관) ${won(NS.side)} · 모기업 신구장 지원금 ${won(NS.bc)}`,'good');}
   if(I.ns&&I.ns.done&&(I.ns.nmLeft||0)>0){I.ns.nmLeft--;S.cash+=NS.name;if(S.fin)S.fin.spon=(S.fin.spon||0)+NS.name;news(`💼 ${esc(nsName())} 명명권 수입 ${won(NS.name)}`,'good');}
   if(loanBal()>0){const it=r1(loanBal()*LOAN_R);tot+=it;parts.push(`대출 이자 ${won(it)}`);if(S.fin)S.fin.int=(S.fin.int||0)+it;}
   try{aiStadTick();}catch(e){console.warn(e);}
@@ -2089,10 +2091,11 @@ function enterReview(){
   const fa_=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
   S.missN=ur>S.target?(S.missN||0)+1:0;
   let fired=S.owner<(gmYear()===1?20:35),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
-  if(!fired&&S.missN>=3){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
-  if(!fired&&S.missN>=2&&S.owner<60&&gmYear()>=2){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
-  if(!fired&&S.owner<(gmYear()===1?35:50)&&fa_<40){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
-  if(!fired&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:48)){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  if(fired&&nsShield()){fired=false;fireWhy='';lines.push('신구장 개장 효과로 구단주가 해임을 보류');}
+  if(!fired&&S.missN>=3&&!nsShield()){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
+  if(!fired&&S.missN>=2&&S.owner<60&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  if(!fired&&S.owner<(gmYear()===1?35:50)&&fa_<40&&!nsShield()){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
+  if(!fired&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:48)&&!nsShield()){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
   const g=S.gmc;let gmEnd=null,earn=0;
   if(g){earn=g.sal+(ur<=5||po.seeds.includes(S.user)?0.5:0)+(po.champion===S.user?g.winBonus:0);S.gmEarn=(S.gmEarn||0)+earn;
@@ -3662,7 +3665,7 @@ const ACH_CH=[
   {id:'att18',ic:'🏟️',n:'인기 구단',d:'시즌 평균 관중 18,000명 이상',pt:50,f:c=>c.H.some(h=>(X(h).att||0)>=18000)},
   {id:'att21',ic:'🎆',n:'매진 행렬',d:'시즌 평균 관중 21,000명 이상',pt:110,f:c=>c.H.some(h=>(X(h).att||0)>=21000)}]},
  {k:'park',n:'구장의 주인',st:[
-  {id:'newpark',ic:'🏟️',n:'신구장 시대',d:'신구장을 지어 개장',pt:600,f:c=>!!(S.inv&&S.inv.ns&&S.inv.ns.done)}]}
+  {id:'newpark',ic:'🏟️',n:'신구장 시대',d:'신구장을 지어 개장',pt:1500,f:c=>!!(S.inv&&S.inv.ns&&S.inv.ns.done)}]}
 ];
 ACH_CH.forEach(ch=>ch.st.forEach((a,i)=>{a.ch=ch.k;a.lv=i+1;a.chn=ch.n;a.of=ch.st.length;}));
 const ACH=ACH_CH.flatMap(ch=>ch.st);
@@ -4271,12 +4274,12 @@ function hotSeatCheck(){
     S.strikes++;S.lastStrike=S.day;
     if(S.strikes===1)news(`구단주가 단장에게 공식 경고를 보냈습니다: "${h.rs.slice(0,2).join(', ')}. 이대로면 곤란합니다."`,'bad');
     else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
-    else if(S.day>=40&&(gmYear()===1?((h.lv===3&&S.owner<35)||S.owner<18)&&S.owner<22:((h.lv>=3&&S.owner<45)||S.owner<25)))return fireMid(h);
+    else if(S.day>=40&&!nsShield()&&(gmYear()===1?((h.lv===3&&S.owner<35)||S.owner<18)&&S.owner<22:((h.lv>=3&&S.owner<45)||S.owner<25)))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
   }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
   else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
   try{fanTick();}catch(e){}
-  if(S.owner<(gmYear()===1?12:18)&&S.fans<(gmYear()===1?30:35)&&S.day>=30)return fireMid(h);
+  if(!nsShield()&&S.owner<(gmYear()===1?12:18)&&S.fans<(gmYear()===1?30:35)&&S.day>=30)return fireMid(h);
 }
 function fireMid(h){
   const ut=T(S.user),rank=standings().indexOf(ut)+1;
@@ -5343,7 +5346,7 @@ function act(a,v,el,e){
     case 'rnumNo':rnumDecide(false);commit();return;
     case 'tipOk':(S.tipSeen=S.tipSeen||[]).push(v);commit();return;
     case 'tipGo':{(S.tipSeen=S.tipSeen||[]).push(v);const x=TIPS.find(t=>t.k===v);if(x)ui.tab=x.tab;commit();return;}
-    case 'nsFund':{const a=+v,I=inv();if(!(a>0)||S.cash<a||S.phase==='post')return;S.cash-=a;I.fund=r1((I.fund||0)+a);toast(`신구장 적립금 ${won(I.fund)}`);commit();return;}
+    case 'nsFund':{const a=+v,I=inv();if(!(a>0)||S.cash<a||S.phase==='post')return;const room=r1(fundCap()-(I.dep||0));if(room<a){toast(room>0?`지금 재임 기간으로는 ${won(room)}까지만 더 적립할 수 있어요.`:`적립 한도에 닿았어요. 시즌을 더 치르면 한도가 늘어나요 (시즌당 ${won(80)}).`);return;}S.cash-=a;I.fund=r1((I.fund||0)+a);I.dep=r1((I.dep||0)+a);toast(`신구장 적립금 ${won(I.fund)}`);commit();return;}
     case 'nsCerNext':if(S.nsCer){S.nsCer.step=(S.nsCer.step||0)+1;if(S.nsCer.step>2)S.nsCer=null;}commit();return;
     case 'nsCerSkip':S.nsCer=null;commit();return;
     case 'nsCerReplay':{const n=inv().ns;if(n&&n.done){S.nsCer={step:0,pitcher:null,pitcherWhy:''};}commit();return;}
@@ -5438,6 +5441,7 @@ function boot(data){
   if(data&&data.S){S=data.S;if(data.tab)ui.tab=data.tab;}
   else{try{const raw=lsRead();if(raw)S=JSON.parse(raw);}catch(e){S=null;}}
   if(S&&(!S.teams||S.user==null))S=null;
+  if(S&&S.inv&&!S.inv.fixDep){S.inv.fixDep=1;const cap=100+80*((S.history||[]).length),f=S.inv.fund||0;if(f>cap){(S.news=S.news||[]).unshift({y:S.year,d:'알림',t:`🏦 신구장 적립금이 재임 기간에 비해 비정상적으로 많아 ${won(cap)}으로 조정했어요 (기존 ${won(f)}).`,k:''});S.inv.fund=cap;}S.inv.dep=Math.max(S.inv.dep||0,S.inv.fund||0);}
   if(S&&S.loan&&S.loan.bal>0){S.cash=r1(S.cash-S.loan.bal);(S.news=S.news||[]).unshift({y:S.year,d:'알림',t:`🏦 은행 대출 제도가 없어지면서 남은 대출 ${won(S.loan.bal)}을 운영 자금으로 정산했어요.`,k:''});S.loan=null;}
   if(S&&S.players){for(const p of Object.values(S.players))if(!p.throws)assignHands(p);}
   if(S&&S.teams&&S.user!=null){try{ensureMgrs();}catch(e){}
@@ -5469,8 +5473,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-48';
+const APP_VER='2026.12.06-49';
 const CHANGELOG=[
+ {v:'2026.12.06-49',d:'12월 6일',t:'신구장 보상 · 적립금 정리',items:['신구장 개장 보상 대폭 강화','비정상적으로 불어난 적립금 조정 · 적립 한도 추가']},
  {v:'2026.12.06-48',d:'12월 6일',t:'신구장 비용 조정',items:['신구장 총비용 5000억으로 상향']},
  {v:'2026.12.05-47',d:'12월 5일',t:'자동 라인업',items:['매 경기 최적 라인업 자동 편성 (직접 편성 시 유지)']},
  {v:'2026.12.05-46',d:'12월 5일',t:'부상 복귀 자동화',items:['부상 회복 선수 1군 자동 등록 · 라인업 자동 반영 강화']},

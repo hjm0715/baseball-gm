@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796537668"></script>
-<script src="firebase-adapter.js?v=1796537668"></script>
-<script src="analytics.js?v=1796537668"></script>
+<script src="config.js?v=1796537968"></script>
+<script src="firebase-adapter.js?v=1796537968"></script>
+<script src="analytics.js?v=1796537968"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -967,9 +967,9 @@ function genTeam(i){
   const q=norm(52,2.5);
   ['C','C','1B','2B','3B','SS','LF','CF','RF'].forEach(ps=>addTo(t,newPlayer(ps,q)));
   for(let k=0;k<4;k++)addTo(t,newPlayer(pick(['1B','2B','3B','SS','LF','CF','RF','DH']),q-4));
-  addTo(t,newPlayer(pick(['1B','3B','LF','RF','DH']),norm(68,3),{foreign:true,age:ri(27,33),yrs:1}));
+  addTo(t,newPlayer(pick(['1B','3B','LF','RF','DH']),norm(71,3),{foreign:true,age:ri(27,33),yrs:1}));
   for(let k=0;k<4;k++)addTo(t,newPlayer('SP',q));
-  for(let k=0;k<2;k++)addTo(t,newPlayer('SP',norm(69,3),{foreign:true,age:ri(26,33),yrs:1}));
+  for(let k=0;k<2;k++)addTo(t,newPlayer('SP',norm(72,3),{foreign:true,age:ri(26,33),yrs:1}));
   for(let k=0;k<8;k++)addTo(t,newPlayer('RP',q-1));
   {const r=rand();addTo(t,newPlayer(r<0.5?'RP':r<0.75?'SP':pick(['2B','SS','CF','LF']),norm(57,3),{asia:true,age:ri(23,31),yrs:1}));}
   for(let k=0;k<10;k++)addTo(t,newPlayer(rand()<0.5?(rand()<0.5?'SP':'RP'):pick(['C','1B','2B','3B','SS','LF','CF','RF']),norm(42,4),{age:ri(19,24)}));
@@ -1001,7 +1001,7 @@ function scoutPool(){
 }
 function scSd(p){const c=scout(),inReg=c.reg==='all'||(c.reg==='us'?p.foreign:p.asia);return SC_SD[c.lv-1]*(c.reg==='all'?1.15:inReg?1:1.6);}
 function hN(seed){let h=seed>>>0;const u=()=>{h=(h*1103515245+12345)>>>0;return (h%10000)/10000;};return (u()+u()+u()-1.5)*2;}
-function kAdj(p){if(p.kAdj==null)p.kAdj=clamp(Math.round(norm(-1.5,4.5)),-12,6);return p.kAdj;}
+function kAdj(p){if(p.kAdj==null)p.kAdj=clamp(Math.round(norm(-0.5,4)),-10,6);return p.kAdj;}
 function scoutView(p){
   const c=scout(),sd=scSd(p),ae=kAdj(p)+hN(p.id*7919+c.id*31)*sd*0.55,est=Math.round(ovr(p)+kAdj(p)+hN(p.id*104729+c.id*17)*sd*0.6);
   const g=[],b=[];
@@ -1024,9 +1024,9 @@ function scoutCell(p){
   const x=scoutView(p);return `<span class="tag ${x.v[2]}" title="${esc(x.full)}">${x.v[0]} ${x.v[1]}</span> <span class="small">${esc(x.short)}</span><div class="small muted">${esc(x.ad)}</div>`;
 }
 const FARM={
- c:{n:'2군 코칭스태프',i:'🧑‍🏫',cost:[0,1.5,3.5,6],up:[0,0,0,0],d:'25세 이하 선수의 성장 폭이 커집니다. 2단계부터 2군에서 시즌을 보낸 선수가 추가로 성장합니다.',lv:['없음','전담 코치 보강','육성 전문 코치진','메이저리그식 육성 시스템']},
- f:{n:'2군 훈련 시설',i:'🏗️',cost:[0,0.5,1,1.5],up:[0,5,10,18],d:'공사비를 한 번 내고 매년 유지비를 냅니다. 24세 이하 선수의 잠재력(POT)이 오를 확률이 생깁니다.',lv:['낡은 구장','실내 훈련장','2군 전용 구장','최첨단 육성 센터']},
- s:{n:'스포츠 과학팀',i:'🔬',cost:[0,1,2.5,4],up:[0,0,0,0],d:'부상 기간이 줄고(단계당 10%), 31세 이상 선수의 노쇠화가 느려집니다.',lv:['없음','트레이너 보강','바이오메카닉스 분석','스포츠 과학 센터']}
+ c:{n:'2군 코칭스태프',i:'🧑‍🏫',cost:[0,4.5,10.5,18],up:[0,0,0,0],d:'25세 이하 선수의 성장 폭이 커집니다. 2단계부터 2군에서 시즌을 보낸 선수가 추가로 성장합니다.',lv:['없음','전담 코치 보강','육성 전문 코치진','메이저리그식 육성 시스템']},
+ f:{n:'2군 훈련 시설',i:'🏗️',cost:[0,1.5,3,4.5],up:[0,15,30,54],d:'공사비를 한 번 내고 매년 유지비를 냅니다. 24세 이하 선수의 잠재력(POT)이 오를 확률이 생깁니다.',lv:['낡은 구장','실내 훈련장','2군 전용 구장','최첨단 육성 센터']},
+ s:{n:'스포츠 과학팀',i:'🔬',cost:[0,3,7.5,12],up:[0,0,0,0],d:'부상 기간이 줄고(단계당 10%), 31세 이상 선수의 노쇠화가 느려집니다.',lv:['없음','트레이너 보강','바이오메카닉스 분석','스포츠 과학 센터']}
 };
 function farmOf(t){if(!t)return {c:0,f:0,s:0};if(t.id===S.user)return S.farm=S.farm||{c:0,f:0,s:0};return t.farm=t.farm||{c:0,f:0,s:0};}
 function farmSum(t){const f=farmOf(t);return f.c+f.f+f.s;}
@@ -1040,9 +1040,9 @@ function farmDev(p,g){
   return g;
 }
 function injCut(t,d){const s=farmOf(t).s;return Math.max(1,Math.round(d*(1-0.1*s)*(t.id===S.user?MED[inv().med||0].len:1)));}
-const MED=[{n:'없음',b:0,c:0,r:1,len:1},{n:'재활 클리닉',b:30,c:10,r:0.85,len:0.85},{n:'스포츠의학 센터',b:80,c:25,r:0.7,len:0.72},{n:'최첨단 메디컬 컴플렉스',b:180,c:50,r:0.55,len:0.6}];
+const MED=[{n:'없음',b:0,c:0,r:1,len:1},{n:'재활 클리닉',b:60,c:20,r:0.85,len:0.85},{n:'스포츠의학 센터',b:160,c:50,r:0.7,len:0.72},{n:'최첨단 메디컬 컴플렉스',b:360,c:100,r:0.55,len:0.6}];
 const SPEND={mkt:{i:'📣',n:'팬 마케팅 캠페인',d:'TV·SNS 광고와 팬 이벤트로 팬 여론을 끌어올려요',cd:20},bon:{i:'💰',n:'선수단 격려금',d:'선수 전원에게 격려금을 줘서 컨디션과 분위기를 끌어올려요',cd:15},don:{i:'🤝',n:'지역사회 공헌 기부',d:'연고지에 대규모 기부. 구단주와 팬 모두 좋아해요 (시즌당 1회)',cd:999}};
-function spendCost(k){const pay=cashPay(T(S.user));return k==='mkt'?r1(20+Math.max(0,S.cash)*0.05):k==='bon'?r1(10+pay*0.08):r1(50+Math.max(0,S.cash)*0.08);}
+function spendCost(k){const pay=cashPay(T(S.user));return k==='mkt'?r1(40+Math.max(0,S.cash)*0.08):k==='bon'?r1(20+pay*0.12):r1(100+Math.max(0,S.cash)*0.12);}
 function spendLeft(k){const I=inv(),x=(I.sp||{})[k];if(!x||x.y!==S.year)return 0;return k==='don'?999:Math.max(0,SPEND[k].cd-(S.day-x.d));}
 function spendHtml(){const I=inv(),lv=I.med||0,nx=lv+1,on=S.phase==='season';
   const row=k=>{const d=SPEND[k],c=spendCost(k),left=spendLeft(k),ok=k==='don'?S.phase!=='post'&&!left:on&&!left;
@@ -1062,9 +1062,9 @@ function aiFarmPlan(){
     if(rand()<0.25){const k=pick(['c','f','s']);f[k]=Math.max(0,f[k]-1);}}
 }
 /* ---------- 구단 투자: 전력분석 · 스프링캠프 · 구장 시설 ---------- */
-const ANA=[{n:'없음',c:0},{n:'데이터 분석원 2명',c:2},{n:'트래킹 데이터 도입',c:4},{n:'전력분석 센터',c:7}];
-const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:0.5,fm:0,inj:1,d:'비용은 싸지만 효과는 없어요.'},{k:'tw',n:'대만 가오슝',c:2.5,fm:0.1,inj:0.9,d:'따뜻한 날씨로 컨디션 소폭 상승.'},{k:'jp',n:'일본 오키나와',c:4.5,fm:0.2,inj:0.85,d:'연습경기 상대가 많아 개막 컨디션과 초반 부상 예방에 좋아요.'},{k:'us',n:'미국 애리조나',c:7,fm:0.25,inj:0.8,d:'최고 시설. 25세 이하 선수가 성장할 기회도 생겨요.'}];
-const STAD={board:{n:'대형 전광판 교체',i:'📺',c:6,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:12,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:15,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:8,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:5,d:'팬 여론 +2, 구단주 신뢰 +2'}};
+const ANA=[{n:'없음',c:0},{n:'데이터 분석원 2명',c:6},{n:'트래킹 데이터 도입',c:12},{n:'전력분석 센터',c:21}];
+const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:1.5,fm:0,inj:1,d:'비용은 싸지만 효과는 없어요.'},{k:'tw',n:'대만 가오슝',c:7.5,fm:0.1,inj:0.9,d:'따뜻한 날씨로 컨디션 소폭 상승.'},{k:'jp',n:'일본 오키나와',c:13.5,fm:0.2,inj:0.85,d:'연습경기 상대가 많아 개막 컨디션과 초반 부상 예방에 좋아요.'},{k:'us',n:'미국 애리조나',c:21,fm:0.25,inj:0.8,d:'최고 시설. 25세 이하 선수가 성장할 기회도 생겨요.'}];
+const STAD={board:{n:'대형 전광판 교체',i:'📺',c:18,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:36,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:45,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:24,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:15,d:'팬 여론 +2, 구단주 신뢰 +2'}};
 const LEASE=0.07;
 function inv(){return S.inv=S.inv||{ana:0,camp:null,stad:{}};}
 const NS={req:8,own:65,down:1250,inst:[1250,1250,1250],maint:4,name:40,nameY:15,side:30,fans:30,own2:30,att:1.4,cap:40000,rev:1.35,merch:1.5,home:0.02,shield:3,bc:10};
@@ -1179,7 +1179,7 @@ function farmHtml(){
      <span class="btn-group">${nx<=3?`<button class="btn sm primary" data-act="farmUp" data-arg="${k}" ${S.phase==='post'?'disabled':''}>▲ ${d.lv[nx]} · ${d.up[nx]?`공사비 ${won(d.up[nx])} + `:''}연 ${won(d.cost[nx])}</button>`:'<span class="small txt-good">최고 단계</span>'}${lv?`<button class="btn sm" data-act="farmDown" data-arg="${k}">한 단계 줄이기</button>`:''}</span></div>
      <div class="muted small" style="margin-top:4px">${d.d}${lv?` · 현재 연 ${won(d.cost[lv])}`:''}</div></div>`;};
   const young=T(S.user).roster.map(P).filter(eduOk).sort((a,b)=>(b.pot-ovr(b))-(a.pot-ovr(a))).slice(0,8),edu=S.edu&&S.edu.y===S.year?S.edu.ids:[];
-  const eduPart=S.phase==='off'?`<div class="eyebrow" style="margin-top:12px">🌏 해외 교육리그 파견 <span class="muted small">· 오프시즌 · 1명당 ${won(0.8)} · 최대 3명 · ${edu.length}/3</span></div>
+  const eduPart=S.phase==='off'?`<div class="eyebrow" style="margin-top:12px">🌏 해외 교육리그 파견 <span class="muted small">· 오프시즌 · 1명당 ${won(2.5)} · 최대 3명 · ${edu.length}/3</span></div>
     <div class="stack" style="gap:4px;margin-top:6px">${young.map(p=>`<div class="row small" style="gap:8px;flex-wrap:wrap"><span style="min-width:200px">${esc(p.name)} <span class="muted">${POS_KO[p.pos]} · ${p.age}세 · OVR ${ovr(p)} · POT ${p.pot}</span></span>${edu.includes(p.id)?'<span class="txt-good">파견 완료</span>':`<button class="btn sm" data-act="eduSend" data-arg="${p.id}" ${edu.length>=3||S.cash<0.8?'disabled':''}>파견</button>`}</div>`).join('')||'<span class="muted small">25세 이하 국내 선수가 없습니다.</span>'}</div>
     <p class="muted small" style="margin:4px 0 0">바로 능력치가 오르고, 가끔 기량이 확 피는 선수가 나옵니다.</p>`:'';
   const ai=S.teams.filter(t=>t.id!==S.user).map(t=>({t,n:farmSum(t)})).sort((a,b)=>b.n-a.n);
@@ -1438,7 +1438,7 @@ function simGame(hId,aId,rec,post){
   const maxInn=post?15:11;
   const M=tm.map(mgrOf);
   const dayC=tm.map(t=>{let c=clamp(norm(0,0.017),-0.04,0.04);if(!post&&S.phase==='season'&&S.day>=30&&t.w+t.l>0){const pc=t.w/(t.w+t.l);c-=(pc-0.5)*0.12;}if(!post&&S.day>=110&&raceOn(t))c+=0.004;return c;});
-  const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.03+(S.post&&S.post.seeds&&S.post.seeds[0]===tm[i].id?0.012:0):0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)+(tm[i].id===S.user?(inv().ana||0)*0.0015+(i===1&&nsOpen()?NS.home:0):0)-(tm[1-i].id===S.user?(inv().ana||0)*0.001:0)}));
+  const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.05+(S.post&&S.post.seeds&&S.post.seeds[0]===tm[i].id?0.006:0):0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)+(tm[i].id===S.user?(inv().ana||0)*0.0015+(i===1&&nsOpen()?NS.home:0):0)-(tm[1-i].id===S.user?(inv().ana||0)*0.001:0)}));
   const spAdj=M.map(m=>(m.style==='starter'?12:m.style==='bullpen'?-15:0)+(m.pit-60)*0.15);
   const limit=(d,p)=>{const si=g.indexOf(d);return d.used[0]===p.id?55+p.sta*0.55+spAdj[si]:12+p.sta*0.35;};
 
@@ -2240,7 +2240,7 @@ function enterReview(){
   if(optPaid){optPaid=sr(optPaid);S.cash-=optPaid;S.fin.opt=(S.fin.opt||0)+optPaid;news(`옵션 조건을 채운 선수들에게 옵션 ${won(optPaid)}을 지급했습니다.`);}
   let delta=(S.target-ur)*(S.target>=ur?3:7),lines=[];
   lines.push(`목표 ${S.target}위 · 최종 ${ur}위${rr!==ur?` (정규시즌 ${rr}위)`:''} → ${delta>=0?'+':''}${delta}`);
-  {const yr=gmYear(),dc=yr>=4?-8:yr>=2?-5:-2;delta+=dc;lines.push(`해가 갈수록 높아지는 구단주 기대치 ${dc}`);}
+  {const yr=gmYear(),dc=yr>=4?-10:yr>=2?-6:-3;delta+=dc;lines.push(`해가 갈수록 높아지는 구단주 기대치 ${dc}`);}
   try{if(farmSum(T(S.user))>=4&&ur>=6&&delta<0){const rb=Math.min(5,Math.round(-delta*0.3));if(rb>0){delta+=rb;lines.push(`리빌딩 계획 인정 (2군 육성 투자 ${farmSum(T(S.user))}단계) +${rb}`);}}}catch(e){}
   if(ur<=5){delta+=3;lines.push('가을야구 진출 +3');}
   if(ur>=9){delta-=4;lines.push('최하위권 추락 -4');}
@@ -2269,10 +2269,10 @@ function enterReview(){
   S.owner=clamp(S.owner+delta,0,100);
   const fa_=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
   S.missN=ur>S.target?(S.missN||0)+1:0;
-  let fired=S.owner<(gmYear()===1?20:35),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
+  let fired=S.owner<(gmYear()===1?25:40),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
   if(fired&&nsShield()){fired=false;fireWhy='';lines.push('신구장 개장 효과로 구단주가 해임을 보류');}
   if(!fired&&S.missN>=3&&!nsShield()){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
-  if(!fired&&S.missN>=2&&S.owner<60&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  if(!fired&&S.missN>=2&&S.owner<65&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired&&S.owner<(gmYear()===1?35:50)&&fa_<40&&!nsShield()){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
   if(!fired&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:48)&&!nsShield()){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
@@ -2508,7 +2508,7 @@ function doOffseason(){
   const hot=S.fa.filter(id=>(P(id).bids||[]).length).length;
   news(`FA 시장이 열렸습니다. 첫날부터 ${hot}명에게 영입 제안이 들어갔습니다.`,'good');
 }
-const F_ORIGINS=[['MLB 풀타임 경력',72,3],['NPB 1군 외국인 주전',70,3],['MLB 40인 로스터 제외',68,3],['트리플A',65,4],['일본 NPB 방출',66,4],['더블A 유망주',60,6],['대만 CPBL',60,4],['멕시칸리그',59,4],['도미니카 윈터리그',58,5]];
+const F_ORIGINS=[['MLB 풀타임 경력',75,3],['NPB 1군 외국인 주전',73,3],['MLB 40인 로스터 제외',71,3],['트리플A',68,4],['일본 NPB 방출',68,4],['더블A 유망주',64,6],['대만 CPBL',64,4],['멕시칸리그',63,4],['도미니카 윈터리그',62,5]];
 const A_ORIGINS={일본:['일본 NPB 2군','일본 독립리그'],대만:['대만 CPBL'],호주:['호주 ABL']};
 // 아시아쿼터 유형: [국적, 출신, 가중치, 평균, 편차, 최소나이, 최대나이, 투수비율, 특징]
 const A_TYPES=[['일본','일본 NPB 1군 주전급',3,64,2,27,32,.7,'ctl'],['대만','대만 CPBL MVP 출신',3,63,2,25,30,.45,'con'],['일본','일본 NPB 1군 출신 베테랑',11,60,3,28,33,.75,'ctl'],['일본','일본 NPB 2군',16,57,4,22,28,.7,'ctl'],['일본','일본 독립리그',9,54,4,23,30,.65,''],['일본','일본 사회인야구',5,53,4,24,29,.5,'con'],['일본','일본 대학 졸업 유망주',4,51,4,22,23,.6,'pot'],
@@ -2534,7 +2534,7 @@ function mkImport(asia,grp,minO){
   let o,pos,p;for(let k=0;k<25;k++){o=minO?pick(F_ORIGINS.slice(0,4)):pick(F_ORIGINS);pos=pp();p=newPlayer(pos,norm(o[1],o[2]),{foreign:true,age:o[0]==='더블A 유망주'?ri(23,26):ri(26,33),yrs:1});if(!minO||ovr(p)>=minO)break;}
   p.origin=o[0];S.players[p.id]=p;S.fa.push(p.id);return p;
 }
-function addImports(nf,na,star){const out=[],bar=Math.min(70,fBar()),ns=star??Math.ceil(nf/4);for(let k=0;k<ns&&k<nf;k++)out.push(mkImport(false,k%2?'H':'P',bar+(k<2?0:-2)));for(let k=out.length;k<nf;k++)out.push(mkImport(false));for(let k=0;k<na;k++){let q=mkImport(true);for(let j=0;j<10&&ovr(q)>70;j++){S.fa=S.fa.filter(x=>x!==q.id);delete S.players[q.id];q=mkImport(true);}if(k===0&&rand()<(na>=5?0.7:na>=3?0.6:0.3)){for(let j=0;j<20&&ovr(q)<63;j++){S.fa=S.fa.filter(x=>x!==q.id);delete S.players[q.id];q=mkImport(true);}}out.push(q);}return out;}
+function addImports(nf,na,star){const out=[],bar=Math.min(72,Math.max(69,fBar())),ns=star??Math.ceil(nf/2);for(let k=0;k<ns&&k<nf;k++)out.push(mkImport(false,k%2?'H':'P',bar+(k<2?0:-2)));for(let k=out.length;k<nf;k++)out.push(mkImport(false));for(let k=0;k<na;k++){let q=mkImport(true);for(let j=0;j<10&&ovr(q)>70;j++){S.fa=S.fa.filter(x=>x!==q.id);delete S.players[q.id];q=mkImport(true);}if(k===0&&rand()<(na>=5?0.7:na>=3?0.6:0.3)){for(let j=0;j<20&&ovr(q)<63;j++){S.fa=S.fa.filter(x=>x!==q.id);delete S.players[q.id];q=mkImport(true);}}out.push(q);}return out;}
 function pruneImports(){const imp=S.fa.map(P).filter(p=>p&&(p.foreign||p.asia)&&isNewImport(p)).sort((a,b)=>ovr(b)-ovr(a));for(const p of imp.slice(32)){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}}
 function seasonImports(){
   pruneImports();const arr=addImports(ri(4,6),rand()<0.75?1:0,2);
@@ -4214,7 +4214,7 @@ function secItems(){
   if(S.teams&&S.phase==='season'&&S.day<F_SWAP_DAY){const sw=T(S.user).roster.map(P).filter(p=>p.foreign&&fVerdict(p).k==='swap');if(sw.length)add('todo',`외국인 ${sw.map(p=>p.name).join(', ')} 선수가 부진해요 (스카우트: 교체 검토). 교체 마감까지 ${F_SWAP_DAY-S.day}경기 남았어요.`,'tab','intl','외국인 영입');}
   {const mh=S.teams&&mgrHeat();if(mh&&mh.lv>=2)add(mh.lv===3?'urgent':'todo',`감독 여론이 '${mh.name}'이에요. 감독을 바꾸거나 성적을 끌어올리지 않으면 단장도 비판받아요.`,'tab','mgr','감독 보기');}
   if(S.teams&&par().lv<=1)add(par().lv===0?'urgent':'todo',`모기업이 '${PARENT[par().lv].n}' 상태예요. 지원금이 줄었으니 연봉 지출을 조심하세요.`,'tab','office','모기업 사정');
-  if(S.owner<(gmYear()===1?30:45))add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. ${gmYear()===1?20:35} 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
+  if(S.owner<(gmYear()===1?35:50))add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. ${gmYear()===1?25:40} 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
   const o={urgent:0,todo:1,info:2};return it.sort((a,b)=>o[a.lv]-o[b.lv]);
 }
 function secGreeting(){
@@ -4443,24 +4443,24 @@ function hotSeat(){
   if(S.fans>=70){cut+=4;gs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
   const good=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='in')===(x.flag==='hot'))&&!x.reb).length;if(good){cut+=Math.min(6,good*3);gs.push(`성공한 선수 이동 ${good}건`);}
   sc=Math.max(0,sc-cut);
-  const lv=sc<10?0:sc<22?1:sc<36?2:3;
+  const lv=sc<8?0:sc<18?1:sc<30?2:3;
   return {sc:Math.round(sc),lv,rs,gs,cut:Math.round(cut),name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
 }
 function hotSeatCheck(){
   if(S.phase!=='season'||S.firedMid||S.day<20)return;
   const ut=T(S.user),gap=standings().indexOf(ut)+1-S.target;
-  const pd=gap>=5?-3:gap>=3?-2:gap>=2?-1.2:gap>=1?-0.5:gap<=-3?1:gap<=-1?0.3:0;
+  const pd=gap>=5?-4:gap>=3?-2.8:gap>=2?-1.8:gap>=1?-0.8:gap<=-3?1:gap<=-1?0.3:0;
   if(pd){S.owner=clamp(S.owner+pd,0,100);if(pd<=-2)news(`구단주가 성적 부진에 불만을 드러냈습니다. 목표 ${S.target}위인데 현재 ${S.target+gap}위입니다 (구단주 신뢰 ${pd}).`,'bad');}
   {const th=perfThreats();if(th.length){const od=th.reduce((a,x)=>a+x.od,0);S.owner=clamp(S.owner+od,0,100);
     news(`구단주가 팀 경기력을 문제 삼았습니다: ${th.map(x=>x.t).join(', ')} (구단주 신뢰 ${od.toFixed(1)}).`,'bad');
     if(th.some(x=>x.k==='streak'))fanEv(`${-T(S.user).streak}연패… 단장은 대체 뭐 하는 거냐`,'bad');}}
   try{mgrHeatTick();}catch(e){}
   const h=hotSeat();S.strikes=S.strikes||0;
-  if(h.lv>=2&&S.day-(S.lastStrike??-99)>=22){
+  if((h.lv>=2||(h.lv>=1&&gap>=2))&&S.day-(S.lastStrike??-99)>=15){
     S.strikes++;S.lastStrike=S.day;
     if(S.strikes===1)news(`구단주가 단장에게 공식 경고를 보냈습니다: "${h.rs.slice(0,2).join(', ')}. 이대로면 곤란합니다."`,'bad');
     else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
-    else if(S.day>=40&&!nsShield()&&(gmYear()===1?((h.lv===3&&S.owner<35)||S.owner<18)&&S.owner<22:((h.lv>=3&&S.owner<45)||S.owner<25)))return fireMid(h);
+    else if(S.day>=40&&!nsShield()&&(gmYear()===1?((h.lv===3&&S.owner<35)||S.owner<18)&&S.owner<22:((h.lv>=3&&S.owner<50)||S.owner<30)))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
   }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
   else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
@@ -5572,8 +5572,8 @@ function act(a,v,el,e){
       news(`🌱 ${d.n}을(를) 「${d.lv[nx]}」 단계로 올렸습니다${up?` (공사비 ${won(up)})`:''}${now>0?` · 올해 추가 유지비 ${won(now)}`:''}.`,'good');
       if(farmSum(T(S.user))===4)toast('육성 투자 4단계 달성: 구단주가 리빌딩 계획을 인정합니다.');commit();return;}
     case 'farmDown':{const f=farmOf(T(S.user));if(!f[v])return;f[v]--;news(`${FARM[v].n}을(를) 「${FARM[v].lv[f[v]]}」 단계로 줄였습니다.`);if(v==='f')toast('시설은 줄여도 공사비는 돌려받지 못합니다.');commit();return;}
-    case 'eduSend':{const p=P(+v);if(!eduOk(p)||S.phase!=='off')return;S.edu=S.edu&&S.edu.y===S.year?S.edu:{y:S.year,ids:[]};if(S.edu.ids.length>=3||S.edu.ids.includes(p.id))return;if(S.cash<0.8){toast('운영 자금이 부족합니다.');return;}
-      S.cash-=0.8;if(S.fin)S.fin.farm=(S.fin.farm||0)+0.8;S.edu.ids.push(p.id);const o0=ovr(p),boom=rand()<0.06+0.02*farmOf(T(S.user)).c,keys=isP(p)?['stf','ctl','sta']:['con','pow','eye','spd','def'];
+    case 'eduSend':{const p=P(+v);if(!eduOk(p)||S.phase!=='off')return;S.edu=S.edu&&S.edu.y===S.year?S.edu:{y:S.year,ids:[]};if(S.edu.ids.length>=3||S.edu.ids.includes(p.id))return;if(S.cash<2.5){toast('운영 자금이 부족합니다.');return;}
+      S.cash-=2.5;if(S.fin)S.fin.farm=(S.fin.farm||0)+2.5;S.edu.ids.push(p.id);const o0=ovr(p),boom=rand()<0.06+0.02*farmOf(T(S.user)).c,keys=isP(p)?['stf','ctl','sta']:['con','pow','eye','spd','def'];
       for(const k of keys)p[k]=clamp(p[k]+ri(0,1)+(boom&&k!=='sta'&&k!=='spd'?ri(1,3):0),20,97);if(boom)p.pot=clamp(p.pot+ri(1,3),20,95);if(ovr(p)>p.pot)p.pot=ovr(p);
       (S.eduLog=S.eduLog||[]).unshift({y:S.year,id:p.id,name:p.name,pos:p.pos,age:p.age,o0,o1:ovr(p),boom});if(S.eduLog.length>40)S.eduLog.length=40;
       news(`🌏 ${p.name} 해외 교육리그 파견: OVR ${o0} → ${ovr(p)}${boom?' · 기량이 확 피었습니다!':''}`,boom?'good':'');toast(`${p.name} OVR ${o0} → ${ovr(p)}${boom?' 🌟 대박!':''}`);commit();return;}
@@ -5672,8 +5672,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-73';
+const APP_VER='2026.12.06-74';
 const CHANGELOG=[
+ {v:'2026.12.06-74',d:'12월 6일',t:'경질 압박 · 투자 비용 · 외국인',items:['단장 경질 압박 강화','구단 투자 비용 대폭 상향','외국인 선수 수준 상향','우승 난이도 상향']},
  {v:'2026.12.06-73',d:'12월 6일',t:'FA 시장 활성화',items:['유망주 성장 속도 하향 · 전성기 유지','FA 시장 이적 활성화']},
  {v:'2026.12.06-71',d:'12월 6일',t:'AI 구단 운영 강화',items:['AI 구단 라인업·엔트리·외국인 교체·FA 운영 대폭 강화']},
  {v:'2026.12.06-70',d:'12월 6일',t:'우승 난이도 · 외국인 비중',items:['우승 난이도 대폭 상향','외국인 선수 영향력 현실화']},

@@ -1647,7 +1647,7 @@ function formTick(){
 function teamMoTick(){for(const t of S.teams){const o=t.mo||0;t.mo=clamp(o*0.92+(rand()-0.5)*0.011,-0.018,0.018);
   if(t.id===S.user){if(o<0.009&&t.mo>=0.009)news('📈 팀 분위기가 확 살아났어요. 타선이 뜨거워요.','good');else if(o>-0.009&&t.mo<=-0.009)news('📉 팀 전체가 침체에 빠졌어요. 방망이가 차갑게 식었어요.','bad');}}}
 function fmTag(p){if(p.team==null||S.phase==='off')return '';const f=p.fm||0;return f>=0.5?'<span class="tag" title="컨디션 최고조">🔥</span>':f<=-0.5?'<span class="tag" title="슬럼프">🥶</span>':'';}
-function outFor(p,d,why){const t=T(p.team);if(!t)return;if(t.id===S.user){const sl=p.act?slotOf(t,p):null;if(sl)p.injSlot=sl;if(why!=='국가대표')news(`🚪 ${jos(p.name,'이','가')} ${OUT_LBL[why]?OUT_LBL[why][0]:why}(으)로 ${d}경기 동안 자리를 비워요${sl?` (${slotText(sl)})`:''}.`,'bad');}p.inj=Math.max(p.inj||0,d);p.act=false;p.il=true;p.outWhy=why;}
+function outFor(p,d,why){const t=T(p.team);if(!t)return;if(t.id===S.user){const sl=p.act?slotOf(t,p):null;if(sl){p.injSlot=sl;absMark(t,p,sl);}if(why!=='국가대표')news(`🚪 ${jos(p.name,'이','가')} ${OUT_LBL[why]?OUT_LBL[why][0]:why}(으)로 ${d}경기 동안 자리를 비워요${sl?` (${slotText(sl)})`:''}.`,'bad');}p.inj=Math.max(p.inj||0,d);p.act=false;p.il=true;p.outWhy=why;}
 function evtMake(k,ut){
   const act=ut.roster.map(P).filter(p=>p&&p.act&&!p.inj),lu=ut.lineup.map(e=>P(e.id)).filter(p=>p&&p.act&&!p.inj);
   const rot=ut.rot.map(P).filter(p=>p&&p.act&&!p.inj),key=[...lu,...rot].sort((a,b)=>ovr(b)-ovr(a));
@@ -1771,7 +1771,27 @@ function retFit(t,p){
   if(!isP(p)){let bi=-1,gain=0;t.lineup.forEach((e,i)=>{const q=P(e.id);if(e.id===p.id)return;const ok=e.pos==='DH'||canPlay(p,e.pos);if(!ok)return;const pen=e.pos!=='DH'&&p.pos!==e.pos?3:0;const d=ovr(p)-pen-(q&&q.act&&!q.inj?ovr(q):0);if(d>=3&&d>gain){gain=d;bi=i;}});return bi>=0?{type:'lu',i:bi,pos:t.lineup[bi].pos,rep:t.lineup[bi].id}:null;}
   if(p.pos==='SP'){let wi=-1,wo=999;t.rot.forEach((id,i)=>{const q=P(id);const o=q&&q.act&&!q.inj?ovr(q):0;if(o<wo){wo=o;wi=i;}});if(wi>=0&&ovr(p)-wo>=3)return {type:'rot',i:wi,rep:t.rot[wi]};if(t.rot.length<5)return {type:'rot',i:t.rot.length};}
   return null;}
+function absMark(t,p,sl){if(!sl||t.id!==S.user||S.phase!=='season')return;const snap={};for(const id of t.roster){const q=P(id);if(q)snap[id]=[q.st.pa,q.st.ab,q.st.h,q.st.d,q.st.t,q.st.hr,q.st.bb,q.ps.gs,q.ps.outs,q.ps.er,q.ps.sv,q.ps.w,q.ps.l];}
+  p.absS={y:S.year,d:S.day,w:t.w,l:t.l,rot:t.rot.slice(),lu:t.lineup.map(e=>e.id),snap};}
+function absReport(t,p,why){const a=p.absS;p.absS=null;const sl=p.injSlot;if(!a||!sl||a.y!==S.year||S.phase!=='season'||S.day-a.d<3)return;
+  const z=[0,0,0,0,0,0,0,0,0,0,0,0,0],D=q=>{const o=a.snap[q.id]||z;return [q.st.pa,q.st.ab,q.st.h,q.st.d,q.st.t,q.st.hr,q.st.bb,q.ps.gs,q.ps.outs,q.ps.er,q.ps.sv,q.ps.w,q.ps.l].map((v,i)=>v-(o[i]||0));};
+  const L=t.roster.map(P).filter(q=>q&&q.id!==p.id),gw=t.w-a.w,gl=t.l-a.l,rec=`그동안 팀 ${gw}승 ${gl}패`,lab=OUT_LBL[why]?OUT_LBL[why][0]:'부상';
+  const ops=x=>{const ab=x[1],pa=x[0];if(pa<1)return 0;const tb=x[2]+x[3]+2*x[4]+3*x[5];return (x[2]+x[6])/Math.max(1,ab+x[6])+tb/Math.max(1,ab);};
+  const own=a.snap[p.id]||z;let rep=null,txt='',v=0;
+  if(sl.type==='lu'){const c=L.filter(q=>!isP(q)).map(q=>({q,x:D(q)})).filter(o=>o.x[0]>=8).sort((A,B)=>(B.q.pos===sl.pos)-(A.q.pos===sl.pos)||B.x[0]-A.x[0]);
+    const nw=c.filter(o=>!(a.lu||[]).includes(o.q.id)),pool=nw.length?nw:c,pos=pool.filter(o=>o.q.pos===sl.pos||canPlay(o.q,sl.pos));const o=(pos.length?pos:pool).sort((A,B)=>B.x[0]-A.x[0])[0];if(!o)return;rep=o.q;
+    const r=ops(o.x),base=own[0]>=60?ops(own):0.72,avg=o.x[1]?(o.x[2]/o.x[1]).toFixed(3).replace(/^0/,''):'.000';v=r>=base-0.03&&r>=0.68?1:r<=base-0.12||r<0.58?-1:0;
+    txt=`${o.x[0]}타석 타율 ${avg} ${o.x[5]}홈런 · OPS ${r.toFixed(3).replace(/^0/,'')}`;}
+  else if(sl.type==='rot'){const c=L.filter(q=>isP(q)).map(q=>({q,x:D(q)})).filter(o=>o.x[7]>0&&!a.rot.includes(o.q.id)).sort((A,B)=>B.x[7]-A.x[7]);const o=c[0];if(!o)return;rep=o.q;
+    const era=o.x[8]?o.x[9]*27/o.x[8]:9,base=own[8]>=60?own[9]*27/own[8]:4.6;v=era<=base+0.5&&era<=5?1:era>=base+1.8||era>=6.2?-1:0;
+    txt=`${o.x[7]}경기 선발 ${o.x[11]}승 ${o.x[12]}패 · ${Math.floor(o.x[8]/3)}이닝 평균자책 ${era.toFixed(2)}`;}
+  else if(sl.type==='cl'){const c=L.filter(q=>isP(q)).map(q=>({q,x:D(q)})).filter(o=>o.x[10]>0).sort((A,B)=>B.x[10]-A.x[10]);const o=c[0];if(!o)return;rep=o.q;
+    const era=o.x[8]?o.x[9]*27/o.x[8]:9;v=era<=3.2?1:era>=5.5?-1:0;txt=`${o.x[10]}세이브 · 평균자책 ${era.toFixed(2)}`;}
+  if(!rep)return;const wp=gw+gl>=5?gw/(gw+gl):0.5;if(v===0)v=wp>=0.6?1:wp<=0.35?-1:0;else if(v<0&&wp>=0.55)v=0;
+  news(`${v>0?'👍':v<0?'😟':'📋'} ${p.name} ${lab} 공백 결산: 대신 나선 ${rep.name} ${txt}. ${rec}. ${v>0?'빈자리를 잘 메웠어요!':v<0?`${p.name}의 공백이 크게 느껴졌어요.`:'그럭저럭 버텼어요.'}`,v>0?'good':v<0?'bad':'');
+  if(v>0&&rep.fm!=null)rep.fm=Math.min(1,(rep.fm||0)+0.1);}
 function returnFromIL(t,p,why){
+  try{absReport(t,p,why);}catch(e){p.absS=null;}
   const rt=why&&OUT_LBL[why]?OUT_LBL[why][2]:'부상에서 복귀';
   let sl=p.injSlot;const auto=S.autoReturn!==false;p.injSlot=null;let down=null,placed=true,fit=null;
   if(auto&&!sl){fit=retFit(t,p);if(fit)sl=fit;}
@@ -1809,7 +1829,7 @@ function simDay(){
       const p=P(id);
       if(p.act||p.il)p.svcDays=(p.svcDays||0)+1;
       if(p.inj>0){p.inj--;if(p.inj===0){p.il=false;const why=p.outWhy;p.outWhy=null;if(t.id===S.user)returnFromIL(t,p,why);}}
-      else if(p.act&&rand()<0.0021*(t.id===S.user&&S.day<35&&campOf()?campOf().inj:1)*(p.frag??(p.frag=0.6+rand()*0.9))*(p.age>=33?1.4:p.age>=30?1.15:1)*((p.injRisk||0)>S.day?4:1)){if(rand()<0.065){bigInjury(t,p);continue;}if(t.id===S.user)p.injSlot=slotOf(t,p);p.inj=injCut(t,ri(5,30));p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
+      else if(p.act&&rand()<0.0021*(t.id===S.user&&S.day<35&&campOf()?campOf().inj:1)*(p.frag??(p.frag=0.6+rand()*0.9))*(p.age>=33?1.4:p.age>=30?1.15:1)*((p.injRisk||0)>S.day?4:1)){if(rand()<0.065){bigInjury(t,p);continue;}if(t.id===S.user){p.injSlot=slotOf(t,p);absMark(t,p,p.injSlot);}p.inj=injCut(t,ri(5,30));p.act=false;p.il=true;if(t.id===S.user)news(`${p.name} 부상자 명단 등재 (${p.inj}일 이탈 예상)`,'bad');}
     }
     if(t.id!==S.user)autoLineup(t);
   }
@@ -3134,7 +3154,7 @@ const BIG_INJ={P:[['팔꿈치 인대 파열 (토미 존 수술)',200,320,'stf'],
   H:[['전방십자인대 파열',150,260,'spd'],['햄스트링 완전 파열',60,100,'spd'],['손목 골절',55,95,'con'],['어깨 관절와순 손상',80,140,'pow']]};
 function bigInjury(t,p){
   const L=BIG_INJ[isP(p)?'P':'H'],x=L[ri(0,L.length-1)],d=injCut(t,ri(x[1],x[2])),loss=ri(1,3);
-  if(t.id===S.user)p.injSlot=slotOf(t,p);
+  if(t.id===S.user){p.injSlot=slotOf(t,p);absMark(t,p,p.injSlot);}
   p.inj=d;p.act=false;p.il=true;p.bigInj={n:x[0],y:S.year,d};
   if(p[x[3]]!=null)p[x[3]]=Math.max(20,p[x[3]]-loss);
   const out=d>=144-S.day;
@@ -5492,8 +5512,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-55';
+const APP_VER='2026.12.06-56';
 const CHANGELOG=[
+ {v:'2026.12.06-56',d:'12월 6일',t:'공백 결산',items:['부상·휴식 선수 복귀 때 대체 선수 활약 결산 소식 추가']},
  {v:'2026.12.06-55',d:'12월 6일',t:'외국인 시장 확대',items:['주전급 외국인 선수가 시장에 더 자주 등장','외국인 시장 선수 수와 유형 확대']},
  {v:'2026.12.06-54',d:'12월 6일',t:'포스팅 요청 강조',items:['포스팅 요청 카드를 눈에 띄게 표시']},
  {v:'2026.12.06-53',d:'12월 6일',t:'안내 수정',items:['구단주 신뢰 해임 기준 안내 문구 수정']},

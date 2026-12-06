@@ -907,7 +907,9 @@ function autoActive(t,strict){
   const by=(a,b)=>ovr(b)-ovr(a);
   const ps=pitchers(t).filter(ok),hs=hitters(t).filter(ok);
   const sp=ps.filter(p=>p.pos==='SP').sort(by).slice(0,5),rp=ps.filter(p=>!sp.includes(p)).sort(by).slice(0,8);
-  const cs=hs.filter(p=>p.pos==='C').sort(by).slice(0,2),oh=hs.filter(p=>!cs.includes(p)).sort(by).slice(0,13);
+  const byf=(a,b)=>(ovr(b)+(b.fm||0)*5)-(ovr(a)+(a.fm||0)*5);
+  const cs=hs.filter(p=>p.pos==='C').sort(by).slice(0,2),cov=[];for(const q of ['SS','2B','3B','CF','1B','LF','RF']){if(![...cs,...cov].some(p=>canPlay(p,q))){const c=hs.filter(p=>!cs.includes(p)&&!cov.includes(p)&&canPlay(p,q)).sort(by)[0];if(c)cov.push(c);}}
+  const oh=[...cov,...hs.filter(p=>!cs.includes(p)&&!cov.includes(p)).sort(byf)].slice(0,13);
   const keep=new Set([...sp,...rp,...cs,...oh].map(p=>p.id));
   for(const p of t.roster.map(P)){if(p.inj)continue;const was=p.act;p.act=keep.has(p.id);if(strict&&was&&!p.act&&S.phase==='season')p.downUntil=S.day+10;}
 }
@@ -1219,15 +1221,20 @@ function luOpt(hs,thr,maxN){const POS=['C','SS','2B','3B','CF','LF','RF','1B','D
   const top=hs.slice().sort((a,b)=>Math.max(...POS.map(q=>luValue(b,q,thr)))-Math.max(...POS.map(q=>luValue(a,q,thr)))).slice(0,maxN),cs=new Set(top);
   for(const q of POS.slice(0,8))hs.filter(p=>canPlay(p,q)).sort((a,b)=>luValue(b,q,thr)-luValue(a,q,thr)).slice(0,2).forEach(p=>cs.add(p));
   const c=[...cs].slice(0,maxN+4),n=c.length;if(n<9)return null;
-  const V=c.map(p=>POS.map(q=>luValue(p,q,thr)));let dp=new Map([[0,{v:0,a:[]}]]);
-  for(let s=0;s<9;s++){const nd=new Map();for(const [m,st] of dp)for(let i=0;i<n;i++){if(m&(1<<i))continue;const nm=m|(1<<i),v=st.v+V[i][s],o=nd.get(nm);if(!o||o.v<v)nd.set(nm,{v,a:st.a.concat(i)});}dp=nd;}
-  let best=null;for(const st of dp.values())if(!best||st.v>best.v)best=st;if(!best)return null;
-  return best.a.map((i,s)=>({id:c[i].id,pos:POS[s]}));}
+  const V=c.map(p=>POS.map(q=>luValue(p,q,thr))),M=1<<n,dp=new Float64Array(M).fill(-1e9),par=new Int8Array(M).fill(-1),pc=new Uint8Array(M);
+  for(let m=1;m<M;m++)pc[m]=pc[m>>1]+(m&1);dp[0]=0;
+  for(let m=0;m<M;m++){const sl=pc[m];if(sl>=9||dp[m]<=-1e8)continue;const base=dp[m];for(let i=0;i<n;i++){const b=1<<i;if(m&b)continue;const nm=m|b,v=base+V[i][sl];if(v>dp[nm]){dp[nm]=v;par[nm]=i;}}}
+  let bm=-1,bv=-1e9;for(let m=0;m<M;m++)if(pc[m]===9&&dp[m]>bv){bv=dp[m];bm=m;}if(bm<0)return null;
+  const a=[];let m=bm;while(m){const i=par[m];a.push(i);m&=~(1<<i);}a.reverse();
+  return a.map((i,s)=>({id:c[i].id,pos:POS[s]}));}
 function luOrder(sl,thr){const L=sl.map(e=>({e,b:batRV(P(e.id),thr)})).sort((a,b)=>b.b.rv-a.b.rv);if(L.length<9)return L.map(x=>x.e);
   const top=L.slice(0,3),lead=top.slice().sort((a,b)=>b.b.obp-a.b.obp)[0],r1=top.filter(x=>x!==lead),clean=r1.slice().sort((a,b)=>b.b.pw-a.b.pw)[0],two=r1.find(x=>x!==clean);
   return [lead,two,L[3],clean,L[4],L[5],L[6],L[7],L[8]].map(x=>x.e);}
 function peekSP(t){for(let k=0;k<t.rot.length;k++){const p=P(t.rot[(t.rotIdx+k)%t.rot.length]);if(p&&!p.inj&&p.act&&p.team===t.id)return p;}return null;}
 function oppThrows(t){try{if(S.phase!=='season'||!S.schedule[S.day])return null;const g=S.schedule[S.day].find(([h,a])=>h===t.id||a===t.id);if(!g)return null;const o=T(g[0]===t.id?g[1]:g[0]),sp=peekSP(o);return sp?(sp.throws||'R'):null;}catch(e){return null;}}
+function aiLuOpt(t,hs){const sig=hs.map(p=>p.id+':'+((p.fm||0)>=0.5?1:(p.fm||0)<=-0.5?-1:0)).sort().join(',');
+  if(t._luOpt&&(t._luSig===sig||S.day-(t._luD||0)<2)&&S.day-(t._luD||0)<7&&t._luOpt.every(e=>hs.some(p=>p.id===e.id)))return t._luOpt;
+  const o=luOpt(hs,null,11);t._luSig=sig;t._luOpt=o;t._luD=S.day;return o;}
 function autoLineup(t){
   if(t.id!==S.user)autoActive(t,false);
   const hs=hitters(t).filter(p=>!p.inj&&p.act).sort((a,b)=>ovr(b)-ovr(a));
@@ -1244,7 +1251,7 @@ function autoLineup(t){
   }
   const dh=hs.filter(p=>!used.has(p.id)).sort((a,b)=>batScore(b)-batScore(a))[0];
   if(dh)slots.push({id:dh.id,pos:'DH'});
-  const thr=t.id===S.user?oppThrows(t):null,opt=t.id===S.user?luOpt(hs,thr,11):null;
+  const thr=t.id===S.user?oppThrows(t):null,opt=t.id===S.user?luOpt(hs,thr,11):aiLuOpt(t,hs);
   t.lineup=luOrder(opt||slots,thr);
   autoStaff(t);
 }
@@ -1257,10 +1264,11 @@ function luModeHtml(){return luAuto()?`<div class="note" style="margin:0 0 10px"
   :`<div class="note" style="margin:0 0 10px;border-color:var(--accent)">✋ <b>직접 편성 유지 중</b> · 단장님이 짠 라인업으로 경기에 나가요. 부상·휴식 선수만 자동으로 메워요. <button class="btn sm primary" data-act="luAutoOn">매 경기 자동 편성으로 돌아가기</button></div>`;}
 function autoStaff(t){
   const ps=pitchers(t).filter(p=>!p.inj&&p.act);
-  const sp=ps.filter(p=>p.pos==='SP').sort((a,b)=>ovr(b)-ovr(a)).slice(0,5);
-  if(sp.length<5)sp.push(...ps.filter(p=>!sp.includes(p)).sort((a,b)=>b.sta-a.sta).slice(0,5-sp.length));
+  const pv=p=>ovr(p)+(p.fm||0)*6;
+  const sp=ps.filter(p=>p.pos==='SP').sort((a,b)=>pv(b)-pv(a)).slice(0,5);
+  if(sp.length<5)sp.push(...ps.filter(p=>!sp.includes(p)).sort((a,b)=>(b.sta+ovr(b))-(a.sta+ovr(a))).slice(0,5-sp.length));
   t.rot=sp.map(p=>p.id);
-  const rp=ps.filter(p=>!t.rot.includes(p.id)).sort((a,b)=>ovr(b)-ovr(a));
+  const rp=ps.filter(p=>!t.rot.includes(p.id)).sort((a,b)=>(b.stf*.55+b.ctl*.45+(b.fm||0)*6)-(a.stf*.55+a.ctl*.45+(a.fm||0)*6));
   t.cl=rp[0]?rp[0].id:null;
 }
 function ensureLineup(t){
@@ -2507,10 +2515,10 @@ function aiFKeep(p){if(p.fkY===S.year)return p.fk;const v=fVerdict(p);
 function aiForeignSwaps(){
   for(const t of S.teams){
     if(t.id===S.user||(t.fSwap||0)>=F_SWAP)continue;
-    const bad=t.roster.map(P).filter(p=>p.foreign&&(p.inj>=20||(isP(p)?(p.ps.outs>=60&&eraV(p.ps)>5.0):(p.st.pa>=120&&opsV(p.st)<0.70))||fVerdict(p).k==='swap'));
+    const bad=t.roster.map(P).filter(p=>p.foreign&&(p.inj>=20||(isP(p)?(p.ps.outs>=45&&eraV(p.ps)>4.7):(p.st.pa>=100&&opsV(p.st)<0.72))||fVerdict(p).k==='swap')).sort((a,b)=>ovr(a)-ovr(b));
     for(const p of bad){
-      if(rand()>0.55||(t.fSwap||0)>=F_SWAP)continue;
-      const cands=S.fa.map(P).filter(q=>q&&q.foreign&&isP(q)===isP(p)&&(isNewImport(q)?ovr(q)+kAdj(q)>ovr(p):ovr(q)>ovr(p)+1)&&!foreignRule(t,q,faAsk(q),[p])).sort((a,b)=>ovr(b)-ovr(a));
+      if((t.fSwap||0)>=F_SWAP)continue;
+      const cands=S.fa.map(P).filter(q=>q&&q.foreign&&isP(q)===isP(p)&&(isNewImport(q)?ovr(q)+kAdj(q)>ovr(p)+1:ovr(q)>ovr(p)+1)&&!foreignRule(t,q,faAsk(q),[p])).sort((a,b)=>(ovr(b)+(isNewImport(b)?kAdj(b):0))-(ovr(a)+(isNewImport(a)?kAdj(a):0)));
       const q=cands[0];if(!q)continue;
       toFA(p);signPlayer(q,t,faAsk(q),1,0.2,0.15);t.fSwap=(t.fSwap||0)+1;autoLineup(t);
       news(`${tname(t)}, 외국인 ${p.name} 방출하고 ${q.name}(${q.origin||(q.prev!=null&&T(q.prev)?'전 '+T(q.prev).short:'리그 경력')}) 영입`);
@@ -2632,12 +2640,12 @@ function fieldReqHtml(){
    ${fr.summary?`<p class="small muted" style="margin:8px 0 0">결과: ${fr.summary.ok}건 완료 · ${fr.summary.bad}건 실패 · 구단주 신뢰 ${fr.summary.d>=0?'+':''}${fr.summary.d} · 선수단 분위기 ${S.mood>0?'좋음':S.mood<0?'나쁨':'보통'}</p>`:'<p class="small muted" style="margin:8px 0 0">FA 시장이 마감될 때 결과를 평가합니다. 완료 1건마다 구단주 신뢰 +2, 실패 1건마다 -2.</p>'}</div>`;
 }
 function aiSeasonFA(){
-  if(S.phase!=='season'||S.day<3||S.day>=DEADLINE||rand()>=0.06)return;
+  if(S.phase!=='season'||S.day<3||S.day>=DEADLINE||rand()>=0.15)return;
   const L=S.fa.map(P).filter(p=>p&&p.faGrade&&!p.foreign&&!p.asia&&p.prev!=null&&ovr(p)>=50).sort((a,b)=>ovr(b)-ovr(a));
   for(const p of L.slice(0,4)){
     const sal=faAsk(p),c=S.teams.filter(t=>t.id!==S.user&&t.id!==p.prev&&t.roster.length<ROSTER_MAX&&capPayroll(t)+sal<=Math.min(CAP*1.02,aiBudget(t))).filter(t=>{const srt=t.roster.map(P).filter(x=>isP(x)===isP(p)&&x.act).map(ovr).sort((a,b)=>b-a);return ovr(p)>(srt[isP(p)?9:8]??0)+2;});
-    if(!c.length||rand()<0.4)continue;
-    const t=pick(c),gr=p.faGrade,mine=p.prev===S.user;signPlayer(p,t,sal,Math.max(1,Math.min(2,wantYears(p))));autoLineup(t);
+    if(!c.length)continue;
+    const t=c.sort((a,b)=>aiValue(b,p)-aiValue(a,p))[0],gr=p.faGrade,mine=p.prev===S.user;signPlayer(p,t,sal,Math.max(1,Math.min(2,wantYears(p))));autoLineup(t);
     news(`[시즌 중 FA] ${p.name}(${gr}등급), ${tname(t)}와 계약${mine?' · 우리 팀이 보상을 받아요':''}`,mine?'bad':'');return;}
 }
 function signPlayer(p,t,sal,yrs,br,optR){
@@ -2851,7 +2859,7 @@ function bidWhy(p,mine,top){
 function rankedBids(p){return (p.bids||[]).map(b=>({b,sc:bidScore(p,b)})).sort((x,y)=>y.sc-x.sc);}
 function canTake(t,p,extra=0,sal){const max=ROSTER_MAX;return t.roster.length+extra<max&&!foreignRule(t,p,sal??askSalary(p))&&!(p.faGrade&&p.prev!=null&&p.prev!==t.id&&((S.faExt||{})[t.id]||0)>=2);}
 function aiBids(){
-  const list=S.fa.map(P).sort((a,b)=>ovr(b)-ovr(a));
+  const ev=p=>ovr(p)+((p.foreign||p.asia)&&isNewImport(p)?kAdj(p):0),list=S.fa.map(P).sort((a,b)=>ev(b)-ev(a));
   for(const t of S.teams){
     if(t.id===S.user)continue;
     const pend=list.filter(p=>(p.bids||[]).some(b=>b.t===t.id));
@@ -2870,7 +2878,7 @@ function aiBids(){
       if(hb===t.id&&p.foreign&&!aiFKeep(p))continue;
       const keep=(hb===t.id&&(p.foreign?true:ovr(p)>=58))||(p.prev===t.id&&!p.foreign&&!p.asia&&ovr(p)>=55);
       if(!keep&&!(t.roster.length<26||ovr(p)>bar+1))continue;
-      if(rand()>(keep?0.9:isF(p)?0.5:clamp(0.45+(ovr(p)-55)*0.06,0.3,0.97)))continue;
+      if(rand()>(keep?0.95:isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
       const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
@@ -5623,8 +5631,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-70';
+const APP_VER='2026.12.06-71';
 const CHANGELOG=[
+ {v:'2026.12.06-71',d:'12월 6일',t:'AI 구단 운영 강화',items:['AI 구단 라인업·엔트리·외국인 교체·FA 운영 대폭 강화']},
  {v:'2026.12.06-70',d:'12월 6일',t:'우승 난이도 · 외국인 비중',items:['우승 난이도 대폭 상향','외국인 선수 영향력 현실화']},
  {v:'2026.12.06-69',d:'12월 6일',t:'운영 지출 강화',items:['운영 지출 비용과 효과 상향']},
  {v:'2026.12.06-68',d:'12월 6일',t:'운영 자금 사용처 추가',items:['의무·재활 시설 추가','팬 마케팅·선수단 격려금·지역사회 기부 추가']},

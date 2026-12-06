@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796533346"></script>
-<script src="firebase-adapter.js?v=1796533346"></script>
-<script src="analytics.js?v=1796533346"></script>
+<script src="config.js?v=1796533422"></script>
+<script src="firebase-adapter.js?v=1796533422"></script>
+<script src="analytics.js?v=1796533422"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1725,7 +1725,7 @@ function evtMake(k,ut){
     return {tid:t.id,title:`${t.short} 전력 급상승`,text:`${tname(t)}이(가) 대체 외국인 선수 영입과 부상자 복귀로 전력을 크게 끌어올렸어요.`,def:0,opts:[['확인','']]};}
   if(k==='rain'){if(!rot.length)return null;
     return {title:'장마철 연속 우천 취소',text:'비로 경기가 계속 밀려 더블헤더가 잡혔어요. 선발 투수들의 체력 부담이 커져요.',def:0,opts:[['확인','선발진 컨디션이 떨어져요']]};}
-  if(k==='owner'){const amt=ri(3,6);
+  if(k==='owner'){const amt=Math.round(ri(8,15)+Math.min(15,Math.max(0,S.cash*0.05)));
     return {amt,title:'구단주 예산 회수 요청',text:`모기업 사정을 이유로 구단주가 운영 자금 ${won(amt)}을(를) 반납하라고 요청했어요.`,def:0,opts:[[`예산 반납 (-${won(amt)})`,'자금이 줄지만 구단주와 관계는 지켜요'],['정중히 거절','자금은 지키지만 구단주 신뢰가 크게 떨어져요']]};}
   if(k==='mgrClash'){const p=pick(act.filter(x=>x.age<=23&&x.pot>=68));if(!p)return null;
     return {pid:p.id,title:'감독과 기용 갈등',text:`${mgrOf(ut).name} 감독이 유망주 ${jos(p.name,'을','를')} 2군으로 내리고 베테랑을 쓰겠다고 해요. 단장은 키워야 한다는 입장이죠.`,def:0,opts:[['감독 결정 존중','유망주는 2군으로 가고 감독과 관계는 좋아져요'],['유망주 기용 지시','유망주가 더 크지만 감독과 선수단 분위기가 나빠져요']]};}
@@ -3229,9 +3229,9 @@ function parentShift(){
 }
 function parentEvent(){
   const pp=par(),r=rand();let amt=0,msg='';
-  if(pp.lv===0&&r<0.45){amt=-ri(8,15);msg='모기업 구조조정으로 긴급 예산 회수 요청';}
-  else if(pp.lv===1&&r<0.25){amt=-ri(5,10);msg='모기업 비용 절감 지침으로 운영비 일부 반납';}
-  else if(pp.lv===2&&r<0.1){amt=-ri(4,8);msg='모기업 실적 악화 우려로 예산 일부 동결';}
+  if(pp.lv===0&&r<0.45){amt=-ri(15,25);msg='모기업 구조조정으로 긴급 예산 회수 요청';}
+  else if(pp.lv===1&&r<0.25){amt=-ri(10,18);msg='모기업 비용 절감 지침으로 운영비 일부 반납';}
+  else if(pp.lv===2&&r<0.1){amt=-ri(8,14);msg='모기업 실적 악화 우려로 예산 일부 동결';}
   else if(pp.lv>=2&&r>(pp.lv===3?0.75:0.93)){amt=ri(5,10);msg='모기업 특별 격려금 지원';}
   if(!amt)return;
   S.cash+=amt;if(S.fin)S.fin.parent=(S.fin.parent||0)+amt;
@@ -5613,8 +5613,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-63';
+const APP_VER='2026.12.06-64';
 const CHANGELOG=[
+ {v:'2026.12.06-64',d:'12월 6일',t:'예산 회수 조정',items:['구단주·모기업 예산 회수 금액 상향']},
  {v:'2026.12.06-63',d:'12월 6일',t:'백업 수비 표시',items:['백업 추천 선수의 수비 가능 여부 표시']},
  {v:'2026.12.06-62',d:'12월 6일',t:'내년 예상 샐러리캡',items:['구단 운영에 내년 예상 샐러리캡 표시']},
  {v:'2026.12.06-61',d:'12월 6일',t:'레전드 기준 상향',items:['프랜차이즈 스타·레전드·영구결번 후보 기준 상향']},

@@ -2643,9 +2643,9 @@ function aiSeasonFA(){
   if(S.phase!=='season'||S.day<3||S.day>=DEADLINE||rand()>=0.15)return;
   const L=S.fa.map(P).filter(p=>p&&p.faGrade&&!p.foreign&&!p.asia&&p.prev!=null&&ovr(p)>=50).sort((a,b)=>ovr(b)-ovr(a));
   for(const p of L.slice(0,4)){
-    const sal=faAsk(p),c=S.teams.filter(t=>t.id!==S.user&&t.id!==p.prev&&t.roster.length<ROSTER_MAX&&capPayroll(t)+sal<=Math.min(CAP*1.02,aiBudget(t))).filter(t=>{const srt=t.roster.map(P).filter(x=>isP(x)===isP(p)&&x.act).map(ovr).sort((a,b)=>b-a);return ovr(p)>(srt[isP(p)?9:8]??0)+2;});
+    const sal=faAsk(p),c=S.teams.filter(t=>t.id!==S.user&&t.id!==p.prev&&t.roster.length<ROSTER_MAX&&capPayroll(t)+sal<=Math.min(CAP*1.02,aiBudget(t))).filter(t=>aiGain(t,p)>=2.5);
     if(!c.length)continue;
-    const t=c.sort((a,b)=>aiValue(b,p)-aiValue(a,p))[0],gr=p.faGrade,mine=p.prev===S.user;signPlayer(p,t,sal,Math.max(1,Math.min(2,wantYears(p))));autoLineup(t);
+    const t=c.sort((a,b)=>aiGain(b,p)-aiGain(a,p))[0],gr=p.faGrade,mine=p.prev===S.user;signPlayer(p,t,sal,Math.max(1,Math.min(2,wantYears(p))));autoLineup(t);
     news(`[시즌 중 FA] ${p.name}(${gr}등급), ${tname(t)}와 계약${mine?' · 우리 팀이 보상을 받아요':''}`,mine?'bad':'');return;}
 }
 function signPlayer(p,t,sal,yrs,br,optR){
@@ -2867,7 +2867,10 @@ function aiBids(){
     const isF=x=>x.foreign||x.asia;
     let slotsD=Math.min(3,ROSTER_MAX-t.roster.length)-pend.filter(x=>!isF(x)).length;
     let slotsF=(FOREIGN_MAX-foreignCount(t))+(ASIA_MAX-asiaCount(t))-pend.filter(isF).length;
-    for(const p of list){
+    const nc=aiNeedCache(t),gm=new Map(list.map(p=>[p.id,aiGain(t,p,nc)]));
+    const own=p=>heldBy(p)===t.id||p.prev===t.id?1:0;
+    const tl=list.slice().sort((a,b)=>own(b)-own(a)||(gm.get(b.id)*3+ev(b)*0.15)-(gm.get(a.id)*3+ev(a)*0.15));
+    for(const p of tl){const g=gm.get(p.id);
       if(slotsD<=0&&slotsF<=0)break;
       if(isF(p)?slotsF<=0:slotsD<=0)continue;
       if((p.bids||[]).some(b=>b.t===t.id))continue;
@@ -2877,9 +2880,9 @@ function aiBids(){
       const bar=same[(p.pos==='SP'?5:p.pos==='RP'?6:9)-1]??0;
       if(hb===t.id&&p.foreign&&!aiFKeep(p))continue;
       const keep=(hb===t.id&&(p.foreign?true:ovr(p)>=58))||(p.prev===t.id&&!p.foreign&&!p.asia&&ovr(p)>=55);
-      if(!keep&&!(t.roster.length<26||ovr(p)>bar+1))continue;
-      if(rand()>(keep?(hb===t.id?0.95:ovr(p)>=62?0.6:0.8):isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
-      const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22),capFor(p)));
+      if(!keep&&!(t.roster.length<26||g>=1.5||(isF(p)&&ovr(p)>bar+1)))continue;
+      if(!(g>=4&&rand()<0.95)&&rand()>(keep?(hb===t.id?0.95:ovr(p)>=62?0.6:0.8):isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
+      const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22)*(g>=6?1.08:g>=3?1.04:1),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
       (p.bids=p.bids||[]).push({t:t.id,sal,yrs:aiYrs(p),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
@@ -3376,11 +3379,29 @@ function teamMode(t){
   return _mode[t.id]=m;
 }
 function needMatch(t,p){const an=analyzeAll()[t.id];return {need:an.some(x=>x.rank>=7&&x.a.match(p)),strong:an.some(x=>x.rank<=2&&x.a.match(p)&&!x.a.better(p,x.v,t))};}
+/* AI 보강 우선순위: 이 선수가 오면 팀 전력이 얼마나 오르나 */
+const NEED_POS=['C','1B','2B','3B','SS','LF','CF','RF'];
+function aiNeedCache(t){
+  const ok=x=>x&&x.act!==false&&!(x.inj>=30);
+  const ps=t.roster.map(P).filter(ok),srt=a=>a.map(ovr).sort((x,y)=>y-x);
+  const sp=srt(ps.filter(x=>x.pos==='SP')),rp=srt(ps.filter(x=>x.pos==='RP')),hs=ps.filter(x=>!isP(x)),hit=srt(hs);
+  const pb={};for(const pos of NEED_POS){const c=hs.filter(x=>canPlay(x,pos)).map(ovr);pb[pos]=c.length?Math.max(...c):35;}
+  let an=null;try{an=analyzeAll()[t.id];}catch(e){}
+  const weak=new Set((an||[]).filter(x=>x.rank>=7).map(x=>x.a.k));
+  return {sp5:sp[4]??35,sp1:sp[0]??35,rp6:rp[5]??35,h9:hit[8]??35,pb,weak};
+}
+function aiGain(t,p,c){
+  c=c||aiNeedCache(t);const o=ovr(p)+((p.foreign||p.asia)&&isNewImport(p)&&!p.adapted?kAdj(p):0);let g=0;
+  if(p.pos==='SP'){g=(o-c.sp5)+Math.max(0,o-c.sp1)*0.3;if(c.weak.has('sp'))g*=1.25;}
+  else if(p.pos==='RP'){g=(o-c.rp6)*0.6;if(c.weak.has('rp'))g*=1.25;}
+  else{g=(o-c.h9)*0.75;for(const pos of [p.pos,...mpOf(p)]){if(pos==='DH'||c.pb[pos]==null)continue;const w=Math.sqrt(POS_DW[pos]||1);let gp=(o-c.pb[pos])*w;const ak=pos==='C'?'c':['LF','CF','RF'].includes(pos)?'of':'if';if(c.weak.has(ak))gp*=1.25;g=Math.max(g,gp);}}
+  return Math.max(0,g);
+}
 function aiValue(t,p){
   let v=tval(p);const m=teamMode(t),o=ovr(p);
   if(m==='win'){if(p.age>=29&&o>=60)v*=1.15;if(p.age<=23)v*=0.8;}
   else if(m==='rebuild'){if(p.age<=24)v*=1.25;if(p.age>=31)v*=0.7;if(p.sal>5)v*=0.85;}
-  if(p.team!==t.id){const nm=needMatch(t,p);if(nm.need)v*=1.15;else if(nm.strong)v*=0.9;}
+  if(p.team!==t.id){const g=aiGain(t,p);v*=g>=1?1+Math.min(0.4,g*0.05):0.88;}
   return v;
 }
 function isUntouchable(t,p){
@@ -3420,11 +3441,11 @@ function aiDeadlineDeals(){
   const ok=p=>p&&!p.foreign&&!p.asia&&!isFranchise(p);
   for(const b of buyers)for(const pit of [true,false]){
     if(rand()<0.2)continue;
-    let worst;
+    let worst,wpos=null;
     if(pit){const sps=b.roster.map(P).filter(p=>p.pos==='SP'&&p.act&&!p.inj).sort((x,y)=>ovr(y)-ovr(x)).slice(0,5);worst=sps[sps.length-1];}
-    else worst=b.lineup.map(e=>P(e.id)).filter(Boolean).sort((x,y)=>ovr(x)-ovr(y))[0];
+    else{const e=b.lineup.filter(e=>P(e.id)).sort((x,y)=>(ovr(P(x.id))-ovr(P(y.id)))*(1)-((POS_DW[x.pos]||0.7)-(POS_DW[y.pos]||0.7))*3)[0];if(e){worst=P(e.id);wpos=e.pos;}}
     if(!worst)continue;
-    const tg=sellers.flatMap(t=>t.roster.map(P)).filter(p=>ok(p)&&!p.inj&&p.act&&p.age>=26&&(pit?p.pos==='SP':!isP(p))&&ovr(p)>=ovr(worst)+4).sort((x,y)=>ovr(y)-ovr(x))[0];
+    const tg=sellers.flatMap(t=>t.roster.map(P)).filter(p=>ok(p)&&!p.inj&&p.act&&p.age>=26&&(pit?p.pos==='SP':!isP(p)&&(!wpos||wpos==='DH'||canPlay(p,wpos)))&&ovr(p)>=ovr(worst)+4).sort((x,y)=>ovr(y)-ovr(x))[0];
     if(!tg)continue;
     const sl=T(tg.team),need=tval(tg)*0.75,inLu=new Set(b.lineup.map(e=>e.id));
     const pros=b.roster.map(P).filter(p=>ok(p)&&p.age<=25&&!inLu.has(p.id)&&p.id!==b.cl).sort((x,y)=>tval(y)-tval(x));
@@ -5632,8 +5653,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-76';
+const APP_VER='2026.12.06-77';
 const CHANGELOG=[
+ {v:'2026.12.06-77',d:'12월 6일',t:'AI 구단 보강',items:['AI 구단이 약한 포지션 위주로 보강']},
  {v:'2026.12.06-76',d:'12월 6일',t:'업데이트 적용',items:['새 업데이트가 나오면 새로고침 후 플레이']},
  {v:'2026.12.06-75',d:'12월 6일',t:'우승 난이도',items:['우승 난이도 추가 상향']},
  {v:'2026.12.06-74',d:'12월 6일',t:'경질 압박 · 투자 비용 · 외국인',items:['단장 경질 압박 강화','구단 투자 비용 대폭 상향','외국인 선수 수준 상향','우승 난이도 상향']},

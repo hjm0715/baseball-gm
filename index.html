@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796538895"></script>
-<script src="firebase-adapter.js?v=1796538895"></script>
-<script src="analytics.js?v=1796538895"></script>
+<script src="config.js?v=1796539180"></script>
+<script src="firebase-adapter.js?v=1796539180"></script>
+<script src="analytics.js?v=1796539180"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -741,7 +741,7 @@ function handSummary(t){const lu=t.lineup.map(e=>P(e.id)).filter(Boolean),rot=t.
   const L=lu.filter(p=>p.bats==='L').length,Sw=lu.filter(p=>p.bats==='S').length,Rr=lu.length-L-Sw,lp=rot.filter(p=>p.throws==='L').length;
   return `선발 라인업 좌타 ${L} · 우타 ${Rr}${Sw?` · 양타 ${Sw}`:''} / 로테이션 좌완 ${lp} · 우완 ${rot.length-lp}`;}
 function resSalary0(p){return resSalary(p);}
-function resSalary(p){const o=ovr(p),sv=Math.min(p.svc||0,9);return Math.max(0.3,sr(Math.min(askSalary(p)*0.4,0.3+Math.pow(Math.max(0,o-48),1.5)*0.006*sv)));}
+function resSalary(p){const o=ovr(p),sv=Math.min(p.svc||0,9);return Math.max(0.3,sr(Math.min(askSalary(p)*0.4,0.3+Math.pow(Math.max(0,o-48),1.5)*0.0045*sv)));}
 let _lgAvg=null;function lgAvg(){const k=S.year+S.phase;if(_lgAvg&&_lgAvg.k===k)return _lgAvg;const a={ab:0,h:0,bb:0,d:0,t:0,hr:0},q={outs:0,er:0};
   for(const p of Object.values(S.players)){if(p.team==null)continue;const x=p.st,y=p.ps;a.ab+=x.ab;a.h+=x.h;a.bb+=x.bb;a.d+=x.d;a.t+=x.t;a.hr+=x.hr;q.outs+=y.outs;q.er+=y.er;}
   return _lgAvg={k,ops:a.ab?opsV(a):0.72,era:q.outs?eraV(q):4.6};}
@@ -918,9 +918,9 @@ function renegotiate(p){
   const LA=lgAvg();
   if(isP(p)){const q=p.ps;if(q.outs>=60)perf=clamp((LA.era-eraV(q))*0.1,-0.3,0.35)*Math.min(1,q.outs/360)+(q.sv>=25?0.1:0)+(q.w>=13?0.08:0);}
   else{const x=p.st;if(x.pa>=100)perf=clamp((opsV(x)-LA.ops)*1.0,-0.3,0.4)*Math.min(1,x.pa/500);}
-  const lw=(p.hist&&p.hist[0]&&p.hist[0].y===S.year)?warOf(p.pos,p.hist[0]):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.06+(p.svc||0)*0.025,0.1,0.3):0;
+  const lw=(p.hist&&p.hist[0]&&p.hist[0].y===S.year)?warOf(p.pos,p.hist[0]):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.04+(p.svc||0)*0.02,0.08,0.22):0;
   const tgt=Math.max(resSalary(p)*(1+perf),wp),cut=old>=2?0.4:old>=1?0.3:0.25;
-  let ns=tgt<old?Math.max(tgt,old*(1-cut)):Math.min(tgt,old*2.2+0.3);
+  let ns=tgt<old?Math.max(tgt,old*(1-cut)):Math.min(tgt,old*1.7+0.2);
   if(((isP(p)?p.ps.g:p.st.g)||0)<5&&ns>old)ns=old;
   return Math.max(0.3,sr(ns));
 }
@@ -2922,8 +2922,8 @@ function aiBids(){
       if(hb===t.id&&p.foreign&&!aiFKeep(p))continue;
       const keep=(hb===t.id&&(p.foreign?true:ovr(p)>=58))||(p.prev===t.id&&!p.foreign&&!p.asia&&ovr(p)>=55);
       if(!keep&&!(t.roster.length<26||g>=1.5||(isF(p)&&ovr(p)>bar+1)))continue;
-      if(!(g>=4&&rand()<0.95)&&rand()>(keep?(hb===t.id?0.95:ovr(p)>=62?0.6:0.8):isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
-      const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22)*(g>=6?1.08:g>=3?1.04:1),capFor(p)));
+      if(!(g>=4&&rand()<0.95)&&rand()>(keep?(hb===t.id?0.95:ovr(p)>=62?0.5:0.7):isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
+      const ownR=p.prev===t.id&&!isF(p),sal=sr(Math.min(askSalary(p)*(ownR?0.9+rand()*0.15:ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22)*(g>=6?1.08:g>=3?1.04:1),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
       (p.bids=p.bids||[]).push({t:t.id,sal,yrs:aiYrs(p),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
@@ -5675,7 +5675,7 @@ function boot(data){
   if(S&&S.teams&&!S.milInit1){S.milInit1=true;for(const p of Object.values(S.players))milInit(p);try{save();}catch(e){}}
   if(S&&S.teams&&!S.salFix2){S.salFix1=true;S.salFix2=true;try{let n=0,mine=0,save=0;
     for(const p of Object.values(S.players)){if(p.team==null||p.ct!=='res'||p.foreign||p.asia)continue;
-      const h=(p.hist||[])[0],lw=h?warOf(p.pos,h):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.06+(p.svc||0)*0.025,0.1,0.3):0;
+      const h=(p.hist||[])[0],lw=h?warOf(p.pos,h):0,wp=(p.svc||0)>=3&&lw>0?warPay(lw)*clamp(0.04+(p.svc||0)*0.02,0.08,0.22):0;
       const tgt=Math.max(resSalary(p),wp);if(p.sal>tgt*1.2&&p.sal>0.5){const ns=Math.max(0.3,sr(tgt*1.05));n++;if(p.team===S.user){mine++;save+=p.sal-ns;}p.sal=ns;refreshK(p);}}
     if(n){_sr=null;news(`📑 KBO 연봉 체계 개편: 리그 전체 보류 선수 ${n}명의 연봉이 새 기준으로 조정됐습니다.${mine?` 우리 팀 ${mine}명, 연봉 총액 ${won(save)} 감소.`:''}`,'good');}}catch(e){console.warn(e);}}
   if(S&&S.teams&&!S.cashCut2){S.cashCut2=true;if(S.cash>25){const c=sr((S.cash-25)*0.4);S.cash-=c;news(`💸 모기업 감사 결과 야구단 예산이 조정됐습니다. 운영 자금 ${won(c)} 회수. 리그 전체 구단의 예산이 함께 줄었습니다.`,'bad');}for(const t of S.teams)if(t.id!==S.user)aiBudget(t);try{save();}catch(e){}}
@@ -5694,8 +5694,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-77';
+const APP_VER='2026.12.06-78';
 const CHANGELOG=[
+ {v:'2026.12.06-78',d:'12월 6일',t:'연봉 조정',items:['기존 선수 재계약 연봉 인상폭 축소','FA 시장 이동 활성화']},
  {v:'2026.12.06-77',d:'12월 6일',t:'AI 구단 보강',items:['AI 구단이 약한 포지션 위주로 보강']},
  {v:'2026.12.06-76',d:'12월 6일',t:'업데이트 적용',items:['새 업데이트가 나오면 새로고침 후 플레이']},
  {v:'2026.12.06-75',d:'12월 6일',t:'우승 난이도',items:['우승 난이도 추가 상향']},

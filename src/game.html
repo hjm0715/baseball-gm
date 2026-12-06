@@ -1767,6 +1767,10 @@ function condList(){
   t.rot.forEach((id,i)=>{const p=P(id);if(p&&p.act&&!p.inj&&(p.fm||0)<=-0.4&&!((sk[p.id]||0)>S.day))out.push({p,sl:{type:'rot',i}});});
   return out;
 }
+function condFit(q,sl){
+  if(sl.type==='lu'){if(q.pos===sl.pos||sl.pos==='DH')return '';const nm=POS_KO[sl.pos];
+    return canPlay(q,sl.pos)?` <span class="tag f" title="${esc(q.name)}은(는) ${nm} 수비도 볼 수 있어요">✅ ${nm} 수비 가능</span>`:` <span class="tag inj" title="${nm} 수비를 볼 수 없어 수비력이 크게 떨어져요">❌ ${nm} 수비 불가</span>`;}
+  if(sl.type==='rot'&&q.pos!=='SP')return ` <span class="tag inj" title="불펜 투수라 긴 이닝을 던지기 어려워요">⚠️ 불펜 투수</span>`;return '';}
 function condCands(sl){
   const t=T(S.user),inL=new Set(t.lineup.map(e=>e.id)),room=activeCount(t)<ACT_MAX+1;
   let c=t.roster.map(P).filter(q=>q&&!q.inj&&(q.act||room)&&q.id!==t.cl);
@@ -1780,7 +1784,7 @@ function condHtml(){
    <p class="muted small" style="margin:0 0 8px">쉬게 하면 컨디션이 회복되지만 그동안 백업이 뛰어요. 타자는 3경기, 선발투수는 한 턴(5경기) 쉽니다.</p>
    ${L.map(({p,sl})=>{const cs=condCands(sl);return `<div style="padding:8px 0;border-top:1px solid var(--line)">
      <div><b>${esc(p.name)}</b> <span class="muted small">${slotText(sl)} · OVR ${ovr(p)}</span> ${(p.fm||0)<=-0.5?'<span class="tag" title="슬럼프">🥶 슬럼프</span>':'<span class="tag">컨디션 저하</span>'}</div>
-     <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">${cs.map(q=>`<button class="btn small" data-act="condSub" data-arg="${p.id}:${q.id}">${esc(q.name)} 기용 <span class="muted">${POS_KO[q.pos]} · OVR ${ovr(q)}${q.act?'':' · 2군'}${(q.fm||0)>=0.5?' 🔥':''}</span></button>`).join('')||'<span class="muted small">쓸 수 있는 백업이 없어요.</span>'}
+     <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">${cs.map(q=>`<button class="btn small" data-act="condSub" data-arg="${p.id}:${q.id}">${esc(q.name)} 기용 <span class="muted">${POS_KO[q.pos]} · OVR ${ovr(q)}${q.act?'':' · 2군'}${(q.fm||0)>=0.5?' 🔥':''}</span>${condFit(q,sl)}</button>`).join('')||'<span class="muted small">쓸 수 있는 백업이 없어요.</span>'}
      <button class="btn small" data-act="condKeep" data-arg="${p.id}">그대로 기용</button></div></div>`;}).join('')}</div>`;
 }
 function condSub(pid,qid){
@@ -5568,8 +5572,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-62';
+const APP_VER='2026.12.06-63';
 const CHANGELOG=[
+ {v:'2026.12.06-63',d:'12월 6일',t:'백업 수비 표시',items:['백업 추천 선수의 수비 가능 여부 표시']},
  {v:'2026.12.06-62',d:'12월 6일',t:'내년 예상 샐러리캡',items:['구단 운영에 내년 예상 샐러리캡 표시']},
  {v:'2026.12.06-61',d:'12월 6일',t:'레전드 기준 상향',items:['프랜차이즈 스타·레전드·영구결번 후보 기준 상향']},
  {v:'2026.12.06-60',d:'12월 6일',t:'전력 분석 S등급',items:['전력 분석에 최상위 S등급 추가 (압도적인 전력만)']},

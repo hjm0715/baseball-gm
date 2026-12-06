@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796527547"></script>
-<script src="firebase-adapter.js?v=1796527547"></script>
-<script src="analytics.js?v=1796527547"></script>
+<script src="config.js?v=1796527865"></script>
+<script src="firebase-adapter.js?v=1796527865"></script>
+<script src="analytics.js?v=1796527865"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -371,6 +371,10 @@ main.wrap{padding-bottom:84px}
 .guest-pop h2{color:#e0443a;margin:6px 0 10px}.guest-pop ul{margin:8px 0 12px;padding-left:18px;font-size:14px;line-height:1.6}
 .cel-play{width:100%;text-align:left;background:#0006;border-radius:10px;padding:10px 14px;font-size:14px;line-height:1.5}.cel-play p{margin:2px 0;opacity:0;animation:cpIn .4s ease-out forwards}@keyframes cpIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion: reduce){.cel-play p{opacity:1;animation:none}}
 .tip-card{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,#4f8cff 50%,var(--line));background:color-mix(in srgb,#4f8cff 10%,var(--panel))}.tip-card .ti{font-size:28px}.tip-card .tt{flex:1;min-width:200px;font-size:14px;line-height:1.5}
+.post-card.pend{border:2px solid var(--warn,#e0a020);box-shadow:0 0 0 4px rgba(224,160,32,.18);animation:postGlow 1.6s ease-in-out infinite alternate}
+@keyframes postGlow{from{box-shadow:0 0 0 2px rgba(224,160,32,.15)}to{box-shadow:0 0 0 7px rgba(224,160,32,.30)}}
+.post-badge{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:999px;background:#e0a020;color:#1a1a1a;font-size:12px;font-weight:700;vertical-align:middle}
+.post-alert{margin-top:14px;padding:10px 12px;border-radius:8px;border:2px solid #e0a020;background:rgba(224,160,32,.14);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .ns-park{font-size:96px;animation:nsRise 1.2s ease-out}@keyframes nsRise{from{transform:translateY(40px) scale(.6);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion: reduce){.ns-park{animation:none}}
 .ach-ch{opacity:.8}.ach.done{border-color:#d4a400;background:color-mix(in srgb,#d4a400 14%,transparent)}
 .ach-steps{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}.ach-steps i{width:14px;height:6px;border-radius:3px;background:var(--line)}.ach-steps i.on{background:var(--accent)}.ach-steps i.nx{background:transparent;outline:1.5px dashed var(--accent)}
@@ -2184,6 +2188,7 @@ function genPosting(){
   S.posting={y:S.year,list:c.map(p=>({id:p.id,name:p.name,st:'req',again:(p.postDenied||0)>0}))};
   c.forEach(p=>news(`${p.name}(OVR ${ovr(p)})이(가) 메이저리그 도전을 위해 구단에 포스팅을 요청했습니다.${p.postDenied?' 작년에 이어 두 번째 요청입니다.':''}`,'good'));
 }
+function postPend(){const q=S.posting;return q&&q.y===S.year&&S.offStage==='review'?q.list.filter(r=>r.st==='req'&&P(r.id)).length:0;}
 function postingCard(){
   const q=S.posting;if(!q||q.y!==S.year||!q.list.length||S.offStage!=='review')return '';
   const row=r=>{const p=P(r.id);if(!p)return '';const v=mlbValue(p),lo=v*0.75,hi=v*1.3;
@@ -2191,7 +2196,9 @@ function postingCard(){
       <div class="small" style="margin-top:3px">"${r.again?'작년에도 말씀드렸지만, 꼭 한 번 큰 무대에서 뛰어 보고 싶습니다.':'더 큰 무대에서 제 실력을 시험해 보고 싶습니다. 보내 주십시오.'}"</div>
       <div class="small muted" style="margin-top:3px">예상 계약 ${usdTxt(lo)}~${usdTxt(hi)} → 예상 이적료 <b>${won(postFee(lo)*USD)}~${won(postFee(hi)*USD)}</b> · 계약 성사 가능성 ${Math.round(mlbChance(p)*100)}%</div></span>
       ${r.st==='req'?`<span class="btn-group"><button class="btn sm primary" data-act="postOk" data-arg="${p.id}">포스팅 허락</button><button class="btn sm" data-act="postNo" data-arg="${p.id}">거절</button></span>`:`<span class="tag ${r.st==='ok'?'f':'inj'}">${r.st==='ok'?'허락함':'거절함'}</span>`}</li>`;};
-  return `<div class="card span2"><div class="card-h"><h2>⚾ 메이저리그 포스팅 요청</h2><span class="muted small">KBO-MLB 포스팅 협정 · 1군 7시즌 이상 보류 선수</span></div>
+  const pend=q.list.filter(r=>r.st==='req').length;
+  return `<div class="card span2 post-card${pend?' pend':''}" id="postCard"><div class="card-h"><h2>⚾ 메이저리그 포스팅 요청 ${pend?`<span class="post-badge">결정 필요 ${pend}명</span>`:'<span class="tag f">결정 완료</span>'}</h2><span class="muted small">KBO-MLB 포스팅 협정 · 1군 7시즌 이상 보류 선수</span></div>
+   ${pend?`<div class="warn-box" style="margin:0 0 8px">선수가 메이저리그 진출을 원하고 있어요. <b>오프시즌을 시작하기 전에</b> 허락할지 정해 주세요. 정하지 않으면 거절로 처리돼 팬과 선수가 실망합니다.</div>`:''}
    <ul class="sec-list">${q.list.map(row).join('')}</ul>
    <details class="small muted" style="margin-top:8px"><summary>이적료는 어떻게 정해지나요?</summary><p style="margin:6px 0 0">MLB 구단과 맺은 <b>보장 계약 총액</b>에 따라 원소속 구단이 이적료를 받습니다 (KBO 규정).<br>· 2,500만 달러 이하: 총액의 20%<br>· 2,500만~5,000만 달러: 500만 달러 + 2,500만 달러 초과분의 17.5%<br>· 5,000만 달러 초과: 937만 5천 달러 + 5,000만 달러 초과분의 15%<br>계약하지 못하면 선수는 팀에 그대로 남습니다. 거절하면 팬과 선수가 실망합니다. 결정하지 않고 오프시즌을 시작하면 거절한 것으로 처리돼요. (환율 1달러 = 1,400원)</p></details></div>`;
 }
@@ -4446,9 +4453,9 @@ function homeOff(){
        ${rv.gmEnd&&rv.gmEnd.renew&&!rv.gmEnd.accepted?`<div class="note" style="margin-top:12px"><b>단장 계약이 끝났습니다.</b> 구단주가 재계약을 제안합니다: <b>${rv.gmEnd.offer.years}년, 연봉 ${won(rv.gmEnd.offer.sal)}</b></div>
          <div class="row" style="margin-top:10px"><button class="btn primary" data-act="gmRenew">재계약하기</button><button class="btn" data-act="newgameGo">거절하고 새 게임</button></div>`
        :rv.fired?`<div class="warn-box" style="font-size:14px">${rv.gmEnd&&!rv.gmEnd.renew?`단장 계약 ${S.gmc.years}년이 끝났지만 구단주 신뢰가 ${Math.round(rv.owner)}로 낮아 재계약을 제안받지 못했습니다. 새 구단에서 다시 도전하세요.`:`구단주가 당신을 해임했습니다${rv.fireWhy?` (${esc(rv.fireWhy)})`:''}. 새 구단에서 다시 도전하세요.`}</div><div class="row" style="margin-top:12px"><button class="btn primary" data-act="newgameGo">새 게임 시작</button></div>`
-        :`<div class="row" style="margin-top:14px"><button class="btn primary" data-act="doOff">오프시즌 시작</button><span class="muted small">선수 나이와 능력치가 바뀌고, 계약이 끝난 선수는 FA가 됩니다.</span></div>`}
+        :`${postPend()?`<div class="post-alert"><b>⚾ 포스팅 요청 ${postPend()}명이 아직 결정되지 않았어요!</b> <span class="small">(${S.posting.list.filter(r=>r.st==='req').map(r=>esc(posTag(r.name))).join(', ')})</span><button class="btn sm primary" data-act="postGo">지금 결정하기 ↓</button></div>`:''}<div class="row" style="margin-top:14px"><button class="btn primary" data-act="doOff">오프시즌 시작</button><span class="muted small">선수 나이와 능력치가 바뀌고, 계약이 끝난 선수는 FA가 됩니다.</span></div>`}
      </div>
-     ${ggHtml(rv)}${postingCard()}${fanHtml()}${ownerCard()}</div>`;
+     ${postingCard()}${ggHtml(rv)}${fanHtml()}${ownerCard()}</div>`;
   }
   if(S.offStage==='fa'){
     const ut=T(S.user),top=S.fa.map(P).filter(p=>!p.foreign&&!p.asia).sort((a,b)=>ovr(b)-ovr(a)).slice(0,8);
@@ -5205,7 +5212,8 @@ function act(a,v,el,e){
     case 'postSeries':{const r=S.post.round;let k=0;while(S.post.champion===null&&S.post.round===r&&k++<10)simPostGame();commit();return;}
     case 'postAll':{let k=0;while(S.post.champion===null&&k++<40)simPostGame();commit();return;}
     case 'toReview':enterReview();commit();return;
-    case 'doOff':doOffseason();commit();return;
+    case 'postGo':{const el=document.getElementById('postCard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return;}
+    case 'doOff':if(postPend()&&ui.postWarn!==S.year){ui.postWarn=S.year;toast(`포스팅 요청 ${postPend()}명을 먼저 결정해 주세요. 그대로 시작하려면 한 번 더 누르세요.`);const el=document.getElementById('postCard');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return;}doOffseason();commit();return;
     case 'postOk':case 'postNo':{const r=S.posting&&S.posting.list.find(x=>x.id===+v);if(!r)return;r.st=a==='postOk'?'ok':'no';toast(a==='postOk'?`${r.name}의 포스팅을 허락했어요. 오프시즌을 시작하면 MLB 구단과 협상해요.`:`${r.name}의 포스팅 요청을 거절했어요.`);commit();return;}
     case 'closeFA':closeFA();advanceDraft(false);ui.tab='home';commit();return;
     case 'dpick':if(S.draft.order[S.draft.pick]===S.user){const p=P(+v);if(dMustCol(S.user)&&p&&!p.col){toast('대졸 선수를 최소 1명 지명해야 합니다. 마지막 지명은 대졸 선수만 가능합니다.');return;}draftPick(S.user,+v);advanceDraft(false);}commit();return;
@@ -5523,8 +5531,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-53';
+const APP_VER='2026.12.06-54';
 const CHANGELOG=[
+ {v:'2026.12.06-54',d:'12월 6일',t:'포스팅 요청 강조',items:['포스팅 요청 카드를 눈에 띄게 표시']},
  {v:'2026.12.06-53',d:'12월 6일',t:'안내 수정',items:['구단주 신뢰 해임 기준 안내 문구 수정']},
  {v:'2026.12.06-52',d:'12월 6일',t:'선수 포지션 표기',items:['소식·알림에서 선수 이름 옆에 포지션 표시']},
  {v:'2026.12.06-51',d:'12월 6일',t:'AI 구단 장기계약',items:['AI 구단도 FA에게 최대 8년 계약 제시']},

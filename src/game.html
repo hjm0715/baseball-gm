@@ -562,7 +562,7 @@ function retOffer(pid,coach){
 }
 function legendTag(p){return retNumber(p)?'<span class="tag f" title="원클럽에서 MVP급 활약을 한 선수. 은퇴하면 영구결번 여부를 결정할 수 있어요.">🏛️ 영구결번 후보</span>':legendCand(p)?'<span class="tag" title="원클럽에서 오래 뛴 상징적인 선수. 놓치면 팬과 구단주가 실망합니다.">⭐ 프랜차이즈 레전드</span>':'';}
 function isFranchise(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=6&&ovr(p)>=63;}
-function fanEv(text,tone){(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='season'?S.day:999,text,tone});if(S.fanEv.length>12)S.fanEv.length=12;}
+function fanEv(text,tone){text=posTag(text);(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='season'?S.day:999,text,tone});if(S.fanEv.length>12)S.fanEv.length=12;}
 const FAN_MOODS=[[80,'열광','#16a34a'],[65,'만족','#22a06b'],[45,'보통','#a17d00'],[30,'불만','#e0701f'],[0,'분노','#c62828']];
 function fanMood(f){return FAN_MOODS.find(m=>f>=m[0]);}
 function seededRand(seed){let x=seed%2147483647;if(x<=0)x+=2147483646;return ()=>(x=x*16807%2147483647)/2147483647;}
@@ -1459,7 +1459,15 @@ function makeBox(res){
     wp:nm(res.wp),lp:nm(res.lp),sv:res.sv?nm(res.sv):null,perf:perf.slice(0,4).map(x=>x.s),
     sp:g.map(x=>{const id=x.used[0];return `${x.t.short} 선발 ${P(id).name} ${ip(x.outs[id]||0)}이닝 ${x.runs[id]||0}실점`;})};
 }
-function news(t,k=''){S.news.unshift({y:S.year,d:S.phase==='season'?`${S.day+1}일`:S.phase==='post'?'PS':'OFF',t,k});if(S.news.length>40)S.news.length=40;}
+let _ptC=null;
+function posMap(){const key=S.year+':'+S.day+':'+S.phase+':'+S.nextId;if(_ptC&&_ptC.k===key)return _ptC;const m=new Map(),bad=new Set();
+  for(const p of Object.values(S.players||{})){if(!p||!p.name||!POS_KO[p.pos]||p.name.length<2)continue;const o=m.get(p.name);if(o&&o.pos!==p.pos){if(p.team===S.user&&o.team!==S.user)m.set(p.name,p);else if(!(o.team===S.user&&p.team!==S.user))bad.add(p.name);}else if(!o)m.set(p.name,p);}
+  bad.forEach(n=>{const o=m.get(n);if(!o||o.team!==S.user)m.delete(n);});
+  const names=[...m.keys()].sort((a,b)=>b.length-a.length).map(n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  _ptC={k:key,m,re:names.length?new RegExp('(?<![가-힣A-Za-z])('+names.join('|')+')(?=$|[^가-힣A-Za-z(]|[이가은는을를과와의에도로으만께])(?!\\()','g'):null};return _ptC;}
+function posTag(t){try{if(typeof t!=='string'||!S||!S.players)return t;const c=posMap();if(!c.re)return t;const done=new Set();
+  return t.replace(c.re,(n,_,i,all)=>{if(done.has(n))return n;done.add(n);const p=c.m.get(n);if(p&&all.slice(Math.max(0,i-8),i).trim().endsWith(POS_KO[p.pos]))return n;return p?`${n}(${POS_KO[p.pos]})`:n;});}catch(e){return t;}}
+function news(t,k=''){t=posTag(t);S.news.unshift({y:S.year,d:S.phase==='season'?`${S.day+1}일`:S.phase==='post'?'PS':'OFF',t,k});if(S.news.length>40)S.news.length=40;}
 function userGameEffects(res,post){
   const us=res.hId===S.user?1:0,r=res.ws===-1?'D':(res.ws===us?'W':'L');
   if(!post){const k=trk(),mgn=res.g[1-us].score-res.g[us].score;if(-T(S.user).streak>k.maxL)k.maxL=-T(S.user).streak;if(mgn>=10){k.blow++;S.owner=clamp(S.owner-0.5,0,100);}if(S.day===DEADLINE)k.dl=standings().indexOf(T(S.user))+1;}
@@ -1749,8 +1757,8 @@ function absHtml(){
 }
 function evtHtml(){
   const e=S.evt;if(!e||S.phase!=='season')return '';
-  return `<div class="card span2" style="border-color:var(--accent)"><div class="card-h"><h2>⚡ 돌발 상황 · ${esc(e.title)}</h2><span class="muted small">${Math.max(0,3-(S.day-e.d))}일 안에 결정하지 않으면 자동 처리</span></div>
-   <p style="margin:0 0 10px">${esc(e.text)}</p>
+  return `<div class="card span2" style="border-color:var(--accent)"><div class="card-h"><h2>⚡ 돌발 상황 · ${esc(posTag(e.title))}</h2><span class="muted small">${Math.max(0,3-(S.day-e.d))}일 안에 결정하지 않으면 자동 처리</span></div>
+   <p style="margin:0 0 10px">${esc(posTag(e.text))}</p>
    <div class="row" style="gap:8px;flex-wrap:wrap">${e.opts.map((o,i)=>`<button class="btn ${i===0?'primary':''}" data-act="evtPick" data-arg="${i}" style="text-align:left"><b>${esc(o[0])}</b>${o[1]?`<div class="small" style="opacity:.8;font-weight:400">${esc(o[1])}</div>`:''}</button>`).join('')}</div></div>`;
 }
 const OUT_LBL={휴식:['휴식','cl','휴식을 마치고 복귀'],징계:['출장 정지','inj','출장 정지 징계를 마치고 복귀'],휴가:['개인 휴가','cl','휴가를 마치고 복귀'],조정:['컨디션 조정','cl','2군 조정을 마치고 복귀'],국가대표:['국가대표 차출','f','국가대표 일정을 마치고 복귀']};
@@ -5117,7 +5125,7 @@ function renderModal(){
 
 /* ---------- actions ---------- */
 let toastTimer=null;
-function toast(m){ui.toast=m;clearTimeout(toastTimer);{let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.getElementById('app').appendChild(el);}el.textContent=m;}toastTimer=setTimeout(()=>{ui.toast='';const el=document.querySelector('.toast');if(el)el.remove();},3200);}
+function toast(m){m=posTag(m);ui.toast=m;clearTimeout(toastTimer);{let el=document.querySelector('.toast');if(!el){el=document.createElement('div');el.className='toast';el.setAttribute('role','status');document.getElementById('app').appendChild(el);}el.textContent=m;}toastTimer=setTimeout(()=>{ui.toast='';const el=document.querySelector('.toast');if(el)el.remove();},3200);}
 function commit(){save();render();}
 function doSim(n){
   S.secIntro=false;
@@ -5474,8 +5482,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-51';
+const APP_VER='2026.12.06-52';
 const CHANGELOG=[
+ {v:'2026.12.06-52',d:'12월 6일',t:'선수 포지션 표기',items:['소식·알림에서 선수 이름 옆에 포지션 표시']},
  {v:'2026.12.06-51',d:'12월 6일',t:'AI 구단 장기계약',items:['AI 구단도 FA에게 최대 8년 계약 제시']},
  {v:'2026.12.06-50',d:'12월 6일',t:'계약 기간 확대',items:['FA·비FA 다년계약 최대 8년까지 가능']},
  {v:'2026.12.06-49',d:'12월 6일',t:'신구장 보상 · 적립금 정리',items:['신구장 개장 보상 대폭 강화','비정상적으로 불어난 적립금 조정 · 적립 한도 추가']},

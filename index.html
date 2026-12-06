@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796538176"></script>
-<script src="firebase-adapter.js?v=1796538176"></script>
-<script src="analytics.js?v=1796538176"></script>
+<script src="config.js?v=1796538649"></script>
+<script src="firebase-adapter.js?v=1796538649"></script>
+<script src="analytics.js?v=1796538649"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -5315,6 +5315,7 @@ function doSim(n){
   else if(g>1)toast(`${g}경기 진행: ${w}승 ${l}패${d?' '+d+'무':''}`);
 }
 function act(a,v,el,e){
+  if(window.__updLock){updLockShow();return;}
   ui.msg=a==='tgive'||a==='tget'?ui.msg:'';
   switch(a){
     case 'startPick':ui.startTeam=+v;ui.gmName=(document.getElementById('gmName')||{}).value||ui.gmName;render();return;
@@ -5672,8 +5673,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-75';
+const APP_VER='2026.12.06-76';
 const CHANGELOG=[
+ {v:'2026.12.06-76',d:'12월 6일',t:'업데이트 적용',items:['새 업데이트가 나오면 새로고침 후 플레이']},
  {v:'2026.12.06-75',d:'12월 6일',t:'우승 난이도',items:['우승 난이도 추가 상향']},
  {v:'2026.12.06-74',d:'12월 6일',t:'경질 압박 · 투자 비용 · 외국인',items:['단장 경질 압박 강화','구단 투자 비용 대폭 상향','외국인 선수 수준 상향','우승 난이도 상향']},
  {v:'2026.12.06-73',d:'12월 6일',t:'FA 시장 활성화',items:['유망주 성장 속도 하향 · 전성기 유지','FA 시장 이적 활성화']},
@@ -5773,19 +5775,24 @@ function checkUpdates(){
   const i=seen?CHANGELOG.findIndex(c=>c.v===seen):-1,list=i>=0?CHANGELOG.slice(0,i):CHANGELOG.slice(0,2);
   if(list.length)setTimeout(()=>showUpdates(list),600);else verMark();
 }
+function updLockShow(){
+  if(document.getElementById('updLock'))return;const j=window.__updLock||{};
+  const b=document.createElement('div');b.id='updLock';
+  b.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px';
+  b.innerHTML=`<div class="card" style="max-width:380px;width:100%;text-align:center;padding:22px 18px"><div style="font-size:34px">🆕</div><h3 style="margin:6px 0">새 업데이트가 나왔어요</h3>${j.t?`<div class="muted small" style="margin-bottom:6px">${esc(j.t)}</div>`:''}<div class="small" style="margin-bottom:14px">새로고침해야 계속 플레이할 수 있어요.<br>진행 상황은 저장돼 있어요.</div><button class="btn primary" id="updReload" style="width:100%">새로고침</button></div>`;
+  document.body.appendChild(b);
+  b.querySelector('#updReload').onclick=()=>location.reload();
+}
 function pollVersion(){
   if(!/github\.io$/.test(location.hostname))return;
-  const chk=()=>fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
-    if(!j||!j.v||j.v===APP_VER||document.getElementById('updBar'))return;
-    const b=document.createElement('div');b.id='updBar';
-    b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:9998;background:var(--accent,#0b2a5b);color:#fff;padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px';
-    b.innerHTML=`<span>🆕 새 업데이트가 나왔어요${j.t?`: ${esc(j.t)}`:''}. 저장은 자동으로 되니 새로고침하면 바로 적용돼요.</span><button class="btn sm" id="updReload" style="background:#fff;color:#000">새로고침</button><button class="btn sm" id="updLater" style="background:transparent;color:#fff;border-color:#fff">나중에</button>`;
-    document.body.appendChild(b);
-    b.querySelector('#updReload').onclick=()=>{try{save();}catch(e){}location.reload();};
-    b.querySelector('#updLater').onclick=()=>b.remove();
-  }).catch(()=>{});
-  setTimeout(chk,20000);setInterval(chk,180000);
+  const chk=()=>{if(window.__updLock)return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!j.v||window.__updLock||String(j.v).localeCompare(APP_VER,undefined,{numeric:true})<=0)return;
+    try{save();}catch(e){}
+    window.__updLock=j;try{if(typeof stopAuto==='function')stopAuto();}catch(e){}updLockShow();
+  }).catch(()=>{});};
+  setTimeout(chk,8000);setInterval(chk,60000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')chk();});
+  addEventListener('focus',chk);
 }
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 setTimeout(()=>{try{checkUpdates();}catch(e){}},1500);try{pollVersion();}catch(e){}

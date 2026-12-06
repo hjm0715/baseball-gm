@@ -1396,7 +1396,7 @@ function simGame(hId,aId,rec,post){
   let leader=-1;const winP=[null,null],loseP=[null,null];
   const maxInn=post?15:11;
   const M=tm.map(mgrOf);
-  const dayC=tm.map(t=>{let c=clamp(norm(0,0.017),-0.04,0.04);if(!post&&S.phase==='season'&&S.day>=20&&t.w+t.l>0){const pc=t.w/(t.w+t.l);c-=(pc-0.5)*0.18;}if(!post&&S.day>=110&&raceOn(t))c+=0.004;return c;});
+  const dayC=tm.map(t=>{let c=clamp(norm(0,0.017),-0.04,0.04);if(!post&&S.phase==='season'&&S.day>=20&&t.w+t.l>0){const pc=t.w/(t.w+t.l);c-=(pc-0.5)*0.18+Math.max(0,pc-0.6)*0.3;}if(!post&&S.phase==='season'&&S.day>=70)c+=raceAdj(t);return c;});
   const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.07:0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)+(tm[i].id===S.user?(inv().ana||0)*0.0015+(i===1&&nsOpen()?NS.home:0):0)-(tm[1-i].id===S.user?(inv().ana||0)*0.001:0)}));
   const spAdj=M.map(m=>(m.style==='starter'?12:m.style==='bullpen'?-15:0)+(m.pit-60)*0.15);
   const limit=(d,p)=>{const si=g.indexOf(d);return d.used[0]===p.id?55+p.sta*0.55+spAdj[si]:12+p.sta*0.35;};
@@ -1957,6 +1957,7 @@ function simDay(){
     if(d){S.owner=clamp(S.owner+d,0,100);news(d<0?`팬 여론이 '${fanMood(f)[1]}' 상태라 구단주가 우려하고 있습니다 (구단주 신뢰 ${d}).`:`팬 여론이 '${fanMood(f)[1]}' 상태라 구단주가 흡족해합니다 (구단주 신뢰 +${d}).`,d<0?'bad':'good');}}
   if(S.day%5===0){try{const r=standings().indexOf(T(S.user))+1;S.rkHist=(S.rkHist&&S.rkHist.y===S.year)?S.rkHist:{y:S.year,a:[]};S.rkHist.a.push({d:S.day,r});if(S.rkHist.a.length>12)S.rkHist.a.shift();}catch(e){}}
   if(S.day%10===9)hotSeatCheck();
+  try{raceTick();}catch(e){console.warn(e);}
   if(S.day===14||S.day===59){try{genSeasonReqs();}catch(e){console.warn(e);}}
   try{sreqTick();}catch(e){}
   (S.fanHist=S.fanHist||[]).push(Math.round(S.fans*10)/10);if(S.fanHist.length>60)S.fanHist.shift();
@@ -4341,11 +4342,38 @@ function boxHtml(b){
     <ul class="news" style="margin-top:8px">${b.sp.map(s=>`<li><span class="t small muted">${esc(s)}</span></li>`).join('')}${b.perf.map(s=>`<li><span class="t small">${esc(s)}</span></li>`).join('')}</ul>`;
 }
 function gbOf(a,b){return ((a.w-b.w)+(b.l-a.l))/2;}
+function raceAdj(t){const st=standings(),i=st.indexOf(t);if(i<0)return 0;
+  if(raceOn(t))return 0.007;
+  if(i<=1&&gbOf(t,st[2])>=5)return -0.008;
+  if(i>=5&&gbOf(st[4],t)>=12)return -0.003;
+  return 0;}
+function magicNo(a,b){return 145-a.w-b.l;}
+function raceTick(){
+  if(S.phase!=='season'||S.day<85)return;const st=standings(),u=T(S.user),i=st.indexOf(u),R=S.raceSt&&S.raceSt.y===S.year?S.raceSt:(S.raceSt={y:S.year,i,ps:0,el:0,c1:0,last:-99,mix:-99});
+  if(i!==R.i){
+    if(R.i>=5&&i<=4){news(`🔥 ${u.short}, ${i+1}위로 올라서며 가을야구 안정권 진입! (6위와 ${gbOf(u,st[5]).toFixed(1)}경기 차)`,'good');fanEv('5강 들어왔다! 이대로 끝까지 가자','good');S.fans=clamp(S.fans+1.5,0,100);}
+    else if(R.i<=4&&i>=5){news(`⚠️ ${u.short}, ${i+1}위로 밀려나며 5강 밖으로… (5위 ${st[4].short}와 ${gbOf(st[4],u).toFixed(1)}경기 차)`,'bad');fanEv('5강 밖이라니… 아직 끝난 거 아니다','bad');S.fans=clamp(S.fans-1.5,0,100);}
+    else if(i===0&&R.i>0){news(`👑 ${u.short}, 선두 탈환! 2위 ${st[1].short}와 ${gbOf(u,st[1]).toFixed(1)}경기 차`,'good');}
+    else if(R.i===0&&i>0){news(`😰 ${u.short}, 선두 자리를 ${st[0].short}에 내줬습니다 (${gbOf(st[0],u).toFixed(1)}경기 차)`,'bad');}
+    R.i=i;}
+  if(!R.ps&&i<=4&&magicNo(u,st[5])<=0){R.ps=1;news(`🎉 ${u.short}, 가을야구 진출 확정!`,'good');fanEv('가을야구 확정! 올해도 10월에 야구 본다','good');}
+  if(!R.c1&&i===0&&magicNo(u,st[1])<=0){R.c1=1;news(`🏆 ${u.short}, 정규시즌 1위 확정! 한국시리즈 직행`,'good');fanEv('정규시즌 우승! 한국시리즈 가자','good');}
+  if(!R.el&&i>=5&&magicNo(st[4],u)<=0){R.el=1;news(`💧 ${u.short}, 가을야구 탈락이 확정됐습니다.`,'bad');fanEv('올해는 끝났다… 내년을 기약하자','bad');}
+  if(S.day-R.mix>=12){const fight=gbOf(st[2],st[6]);const n5=st.filter(t=>Math.abs(gbOf(st[4],t))<=2).length;
+    if(n5>=4){R.mix=S.day;news(`📢 5위 싸움 대혼전! ${st.filter(t=>Math.abs(gbOf(st[4],t))<=2).map(t=>t.short).join('·')} ${n5}팀이 2경기 안에서 다툽니다.`);}
+    else if(gbOf(st[0],st[1])<=1.5){R.mix=S.day;news(`📢 선두 경쟁 점입가경! ${st[0].short}와 ${st[1].short}, ${gbOf(st[0],st[1]).toFixed(1)}경기 차`);}
+    else if(fight<=4){R.mix=S.day;news(`📢 3~7위가 ${fight.toFixed(1)}경기 차 안에 몰렸습니다. 순위표가 매일 바뀝니다.`);}}
+}
 function raceOn(t){const st=standings(),i=st.indexOf(t);if(i<0)return false;const c5=st[4],c6=st[5];return (i>=4&&gbOf(c5,t)<=3)||(i<=4&&gbOf(t,c6)<=3);}
 function raceLine(){if(S.phase!=='season'||S.day<10)return '';const st=standings(),u=T(S.user),i=st.indexOf(u),c5=st[4],c6=st[5];
   const g1=i?gbOf(st[0],u):0,near=st.filter(t=>t!==u&&Math.abs(gbOf(t,u))<=3).length,cut=i<=4?`6위와 ${gbOf(u,c6).toFixed(1)}경기 앞섬`:`5위와 ${gbOf(c5,u).toFixed(1)}경기 차`;
   const top3=gbOf(st[0],st[2]),fight=gbOf(st[3],st[6]);
-  return `<p class="small" style="margin:8px 0 0">🔥 <b>순위 경쟁</b> · 1위와 ${g1?g1.toFixed(1)+'경기':'선두'} · ${cut} · 우리 앞뒤 3경기 안에 ${near}팀${fight<=4?` · <span style="color:var(--bad,#c33)">4~7위 ${fight.toFixed(1)}경기 차 대혼전</span>`:''}${top3<=3?` · 선두권 ${top3.toFixed(1)}경기 차 접전`:''}</p>`;}
+  return `<p class="small" style="margin:8px 0 0">🔥 <b>순위 경쟁</b> · 1위와 ${g1?g1.toFixed(1)+'경기':'선두'} · ${cut} · 우리 앞뒤 3경기 안에 ${near}팀${fight<=4?` · <span style="color:var(--bad,#c33)">4~7위 ${fight.toFixed(1)}경기 차 대혼전</span>`:''}${top3<=3?` · 선두권 ${top3.toFixed(1)}경기 차 접전`:''}${S.day>=90?raceMagic(st,u,i):''}</p>`;}
+function raceMagic(st,u,i){const out=[];
+  if(i===0){const m=magicNo(u,st[1]);out.push(m<=0?'<b>정규시즌 1위 확정</b>':`1위 매직넘버 <b>${m}</b>`);}
+  if(i<=4){const m=magicNo(u,st[5]);out.push(m<=0?'<b>가을야구 확정</b>':`가을야구 매직넘버 <b>${m}</b>`);}
+  else{const m=magicNo(st[4],u);out.push(m<=0?'<span style="color:var(--bad,#c33)">가을야구 탈락 확정</span>':`트래직넘버 <b style="color:var(--bad,#c33)">${m}</b>`);}
+  return `<br>🔢 ${out.join(' · ')}`;}
 function miniStandings(){
   const st=standings(),lead=st[0];
   return `<div class="tw"><table class="tbl"><thead><tr><th class="l">순위</th><th class="l">팀</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>게임차</th></tr></thead><tbody>
@@ -5653,8 +5681,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-78';
+const APP_VER='2026.12.06-79';
 const CHANGELOG=[
+ {v:'2026.12.06-79',d:'12월 6일',t:'순위 싸움',items:['시즌 막판 순위 경쟁 강화','매직넘버·트래직넘버 표시','순위 변동 소식 추가']},
  {v:'2026.12.06-78',d:'12월 6일',t:'연봉 조정',items:['기존 선수 재계약 연봉 인상폭 축소','FA 시장 이동 활성화']},
  {v:'2026.12.06-77',d:'12월 6일',t:'AI 구단 보강',items:['AI 구단이 약한 포지션 위주로 보강']},
  {v:'2026.12.06-76',d:'12월 6일',t:'업데이트 적용',items:['새 업데이트가 나오면 새로고침 후 플레이']},

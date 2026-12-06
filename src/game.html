@@ -2360,16 +2360,16 @@ function postResHtml(){
 function develop(p){
   const o=ovr(p),gap=Math.max(0,p.pot-o);let g;
   if(p.age<=25&&!p.foreign&&!p.asia){const r=rand();
-    if(r<0.12&&gap>=4){const d=ri(2,6);p.pot=Math.max(o,p.pot-d);p._stall=S.year;if(p.team===S.user&&p.pot>=62)news(`📉 유망주 ${p.name}의 성장이 정체됐어요. 스카우트가 잠재력을 ${d}만큼 낮춰 봤어요.`,'bad');}
-    else if(r>0.965){p.pot=clamp(p.pot+ri(2,5),20,95);if(p.team===S.user)news(`📈 ${p.name}이(가) 한 단계 껍질을 깼어요. 잠재력이 올랐어요.`,'good');}}
+    if(r<0.08&&gap>=4){const d=ri(2,6);p.pot=Math.max(o,p.pot-d);p._stall=S.year;if(p.team===S.user&&p.pot>=62)news(`📉 유망주 ${p.name}의 성장이 정체됐어요. 스카우트가 잠재력을 ${d}만큼 낮춰 봤어요.`,'bad');}
+    else if(r>0.95){p.pot=clamp(p.pot+ri(2,6),20,95);if(p.team===S.user)news(`📈 ${p.name}이(가) 한 단계 껍질을 깼어요. 잠재력이 올랐어요.`,'good');}}
   const gap2=Math.max(0,p.pot-o);
-  if(p.age<=23)g=Math.min(gap2,Math.round(ri(-1,3)+gap2*0.1));
-  else if(p.age<=26)g=Math.min(gap2,Math.round(ri(0,2)+gap2*0.1));
-  else if(p.age<=29)g=Math.min(gap2,ri(-1,1)+(rand()<0.3?1:0));
-  else if(p.age<=32)g=ri(-4,1);else if(p.age<=35)g=ri(-6,0);else g=ri(-8,-2);
+  if(p.age<=23)g=Math.min(gap2,Math.round(ri(0,3)+gap2*0.15));
+  else if(p.age<=26)g=Math.min(gap2,Math.round(ri(0,2)+gap2*0.15));
+  else if(p.age<=29)g=Math.min(Math.max(gap2,1),ri(-1,2));
+  else if(p.age<=32)g=ri(-3,1);else if(p.age<=35)g=ri(-5,0);else g=ri(-8,-2);
   if(p.team!=null&&p.age<=25){const m=mgrOf(T(p.team));g+=(m.style==='youth'&&rand()<0.5?1:0)+(m.dev>=75&&rand()<0.5?1:0);}
   try{g=farmDev(p,g);}catch(e){}
-  if(o>=66&&p.age>=26&&g>-1&&rand()<0.5)g-=1;
+  if(o>=68&&p.age>=27&&g>-1&&rand()<0.35)g-=1;
   const keys=isP(p)?['stf','ctl','sta']:['con','pow','eye','spd','def'];
   for(const k of keys){let d=g+ri(-2,2);if(k==='spd'&&p.age>=29)d-=1;if(k==='sta'&&p.pos==='RP')d=Math.round(d/2);p[k]=clamp(p[k]+d,20,97);}
   if(ovr(p)>p.pot)p.pot=ovr(p);
@@ -2837,7 +2837,7 @@ function bidScore(p,b){
     sc+=(b.sal/ask-1)*0.15;
     if(b.yrs>want)sc+=0.01*Math.min(3,b.yrs-want);else if(b.yrs<want)sc-=0.05*(want-b.yrs);
   }else{if(b.yrs>want)sc+=0.04*Math.min(3,b.yrs-want)*(p.age>=31?1.5:0.5);else if(b.yrs<want)sc-=0.08*(want-b.yrs);}
-  if(b.t===p.prev)sc+=(isFranchise(p)?0.08:0.02)+(pf==='home'?0.09:0);
+  if(b.t===p.prev)sc+=(isFranchise(p)?0.06:0.01)+(pf==='home'?0.08:0);
   const r=getSR()[b.t];if(pf==='win'){if(r<2)sc+=0.11;else if(r<4)sc+=0.06;else if(r>=7)sc-=0.08;else if(r>=5)sc-=0.03;}else{if(r<3)sc+=0.03;else if(r>=7)sc-=0.02;}
   return sc;
 }
@@ -2878,7 +2878,7 @@ function aiBids(){
       if(hb===t.id&&p.foreign&&!aiFKeep(p))continue;
       const keep=(hb===t.id&&(p.foreign?true:ovr(p)>=58))||(p.prev===t.id&&!p.foreign&&!p.asia&&ovr(p)>=55);
       if(!keep&&!(t.roster.length<26||ovr(p)>bar+1))continue;
-      if(rand()>(keep?0.95:isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
+      if(rand()>(keep?(hb===t.id?0.95:ovr(p)>=62?0.6:0.8):isF(p)?(ev(p)>=64?0.95:0.6):clamp(0.55+(ovr(p)-55)*0.07,0.35,0.98)))continue;
       const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
@@ -5631,8 +5631,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-71';
+const APP_VER='2026.12.06-72';
 const CHANGELOG=[
+ {v:'2026.12.06-72',d:'12월 6일',t:'FA 시장 활성화',items:['유망주 성장 · 전성기 곡선 조정','FA 시장 이적 활성화']},
  {v:'2026.12.06-71',d:'12월 6일',t:'AI 구단 운영 강화',items:['AI 구단 라인업·엔트리·외국인 교체·FA 운영 대폭 강화']},
  {v:'2026.12.06-70',d:'12월 6일',t:'우승 난이도 · 외국인 비중',items:['우승 난이도 대폭 상향','외국인 선수 영향력 현실화']},
  {v:'2026.12.06-69',d:'12월 6일',t:'운영 지출 강화',items:['운영 지출 비용과 효과 상향']},

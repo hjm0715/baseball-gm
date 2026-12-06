@@ -4037,7 +4037,7 @@ function secItems(){
   if(S.teams&&S.phase==='season'&&S.day<F_SWAP_DAY){const sw=T(S.user).roster.map(P).filter(p=>p.foreign&&fVerdict(p).k==='swap');if(sw.length)add('todo',`외국인 ${sw.map(p=>p.name).join(', ')} 선수가 부진해요 (스카우트: 교체 검토). 교체 마감까지 ${F_SWAP_DAY-S.day}경기 남았어요.`,'tab','intl','외국인 영입');}
   {const mh=S.teams&&mgrHeat();if(mh&&mh.lv>=2)add(mh.lv===3?'urgent':'todo',`감독 여론이 '${mh.name}'이에요. 감독을 바꾸거나 성적을 끌어올리지 않으면 단장도 비판받아요.`,'tab','mgr','감독 보기');}
   if(S.teams&&par().lv<=1)add(par().lv===0?'urgent':'todo',`모기업이 '${PARENT[par().lv].n}' 상태예요. 지원금이 줄었으니 연봉 지출을 조심하세요.`,'tab','office','모기업 사정');
-  if(S.owner<30)add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. 15 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
+  if(S.owner<(gmYear()===1?30:45))add('urgent',`구단주 신뢰가 ${Math.round(S.owner)}까지 떨어졌어요. ${gmYear()===1?20:35} 아래로 시즌을 마치면 해임돼요.`,'tab','scout','전력 분석');
   const o={urgent:0,todo:1,info:2};return it.sort((a,b)=>o[a.lv]-o[b.lv]);
 }
 function secGreeting(){
@@ -5482,8 +5482,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-52';
+const APP_VER='2026.12.06-53';
 const CHANGELOG=[
+ {v:'2026.12.06-53',d:'12월 6일',t:'안내 수정',items:['구단주 신뢰 해임 기준 안내 문구 수정']},
  {v:'2026.12.06-52',d:'12월 6일',t:'선수 포지션 표기',items:['소식·알림에서 선수 이름 옆에 포지션 표시']},
  {v:'2026.12.06-51',d:'12월 6일',t:'AI 구단 장기계약',items:['AI 구단도 FA에게 최대 8년 계약 제시']},
  {v:'2026.12.06-50',d:'12월 6일',t:'계약 기간 확대',items:['FA·비FA 다년계약 최대 8년까지 가능']},

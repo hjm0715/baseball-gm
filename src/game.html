@@ -744,6 +744,16 @@ function frExElig(t){return t.roster.map(P).filter(p=>p&&!p.foreign&&!p.asia&&(p
 function frEx(t){const el=frExElig(t);if(!el.length)return null;
   if(t.id===S.user&&S.frEx!=null){const p=el.find(x=>x.id===S.frEx);if(p)return p;}
   return el.sort((a,b)=>b.sal-a.sal)[0];}
+function capNextOn(){return S.phase==='season'||S.phase==='post'||(S.phase==='off'&&S.offStage==='review');}
+function capNext(t){const fx=frEx(t),out=[],ret=[];const L=[];
+  for(const p of t.roster.map(P)){if(!p||p.foreign||p.asia)continue;
+    if(p.age>=39){ret.push(p);continue;}
+    const req=p.hs?8:7;
+    if(p.ct==='fa'&&p.yrs<=1&&!p.ext&&S.year-(p.faYear||0)>=3){out.push(p);continue;}
+    if(p.ct==='res'&&!p.faYear&&(p.svc||0)+1>=req){out.push(p);continue;}
+    let sal=p.ct==='fa'&&(p.yrs>1||p.ext)?(p.k?p.k.sal:p.sal):p.ct==='fa'?p.sal:Math.max(p.sal,sr(resSalary(Object.assign({},p,{svc:(p.svc||0)+1}))));
+    if(p===fx)sal*=0.5;L.push(sal);}
+  const tot=L.sort((a,b)=>b-a).slice(0,40).reduce((a,x)=>a+x,0);return {tot:r1(tot),out,ret,room:r1(CAP-tot)};}
 function capPayroll(t,ex){const fx=frEx(t);return t.roster.map(P).filter(p=>p!==ex&&!p.foreign&&!p.asia&&p.rookieYear!==S.year&&!(S.phase==='off'&&p.rookieYear===S.year+1)).map(p=>p===fx?p.sal*0.5:p.sal).sort((a,b)=>b-a).slice(0,40).reduce((a,x)=>a+x,0);}
 const MERCH={
  cheer:{n:'응원 타월·모자',i:'🧢',cost:0.8,days:20,base:2.0,ph:'season',d:'가장 무난한 기본 굿즈. 팬 열기와 팀 성적만큼 팔립니다.'},
@@ -4100,6 +4110,7 @@ function secItems(){
   const cp=capPayroll(ut);
   if(cp>CAP)add('urgent',`샐러리캡을 ${won(cp-CAP)} 넘었어요. 시즌이 끝날 때도 넘으면 제재금을 내요.`,'tab','office','재정 보기');
   else if(cp>CAP*0.95)add('info',`샐러리캡까지 ${won(CAP-cp)} 남았어요.`,'tab','office','재정 보기');
+  if(capNextOn()&&(S.phase!=='season'||S.day>=100)){const n=capNext(ut);if(n.room<0)add('todo',`내년(${S.year+1}) 예상 샐러리캡 대상이 ${won(n.tot)}로 상한을 ${won(-n.room)} 넘을 것 같아요. 미리 정리를 준비하세요.`,'tab','office','재정 보기');}
   if(S.cash<0)add('urgent',`운영 자금이 ${won(S.cash)}로 적자예요.`,'tab','office','재정 보기');
   if(S.teams){
     if(S.phase==='off')S.fa.map(P).filter(p=>p&&p.prev===S.user&&p.faGrade&&legendCand(p)).forEach(p=>add('urgent',`프랜차이즈 레전드 ${p.name} 선수가 FA로 나왔어요. 꼭 잡아야 해요! 다른 팀에 뺏기면 팬 -10, 구단주 신뢰 -8이에요.`,'player',p.id,'협상하기'));
@@ -5098,6 +5109,7 @@ function renderOffice(){
        <div class="lead team"><div class="eyebrow">올해 연봉 합계</div><b class="num">${won(cashPay(ut))}</b><span class="muted small">계약금·옵션 제외</span></div>
        <div class="lead"><div class="eyebrow">남은 계약 총액</div><b class="num">${won(ros.reduce((a,p)=>a+remainOwed(p),0))}</b><span class="muted small">앞으로 줄 연봉·옵션</span></div>
        <div class="lead"><div class="eyebrow">샐러리캡 대상</div><b class="num">${won(capPayroll(ut))}</b><span class="muted small">상한 ${CAP}억</span></div>
+       ${capNextOn()?(()=>{const n=capNext(ut);return `<div class="lead" title="FA 자격을 얻는 선수(${n.out.map(p=>p.name).join(', ')||'없음'})는 빼고, 연봉 계약 선수는 예상 인상분을 넣어 계산했어요."><div class="eyebrow">${S.year+1} 예상 캡 대상</div><b class="num" style="color:${n.room<0?'var(--bad)':n.room<8?'var(--amber)':'inherit'}">${won(n.tot)}</b><span class="muted small">상한 ${CAP}억 · ${n.room>=0?`여유 ${won(n.room)}`:`${won(-n.room)} 초과 예상`}${n.out.length?` · FA 예정 ${n.out.length}명 제외`:''}</span></div>`;})():''}
        <div class="lead"><div class="eyebrow">외국인 연봉 총액</div><b class="num">${usdS(foreignPay(ut))}</b><span class="muted small">${won(foreignPay(ut))} / ${F_TOTAL}억</span></div>
       </div>
       <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th class="l">계약 형태</th><th>계약 총액</th><th>올해 연봉</th><th class="l">남은 기간</th><th>남은 금액</th></tr></thead><tbody>
@@ -5556,8 +5568,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-61';
+const APP_VER='2026.12.06-62';
 const CHANGELOG=[
+ {v:'2026.12.06-62',d:'12월 6일',t:'내년 예상 샐러리캡',items:['구단 운영에 내년 예상 샐러리캡 표시']},
  {v:'2026.12.06-61',d:'12월 6일',t:'레전드 기준 상향',items:['프랜차이즈 스타·레전드·영구결번 후보 기준 상향']},
  {v:'2026.12.06-60',d:'12월 6일',t:'전력 분석 S등급',items:['전력 분석에 최상위 S등급 추가 (압도적인 전력만)']},
  {v:'2026.12.06-59',d:'12월 6일',t:'결정 결과 카드',items:['돌발 상황 결정 결과를 홈 화면 카드로 표시']},

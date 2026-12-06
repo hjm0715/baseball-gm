@@ -356,6 +356,7 @@ main.wrap{padding-bottom:84px}
 .abs-wrap{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 .abs-card{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:2px solid var(--line);background:var(--panel)}
 .abs-card.good{border-color:#1f9d55;background:rgba(31,157,85,.10)}.abs-card.bad{border-color:#d64545;background:rgba(214,69,69,.10)}.abs-card.mid{border-color:#c9a227;background:rgba(201,162,39,.10)}
+.evr-d{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px}.evr-d.up{background:rgba(31,157,85,.18);color:#1f9d55}.evr-d.dn{background:rgba(214,69,69,.18);color:#d64545}
 .abs-ic{font-size:30px;line-height:1}.abs-b{flex:1;min-width:0}.abs-h{font-weight:800;font-size:16px;margin-bottom:2px}
 .abs-card.good .abs-h{color:#1f9d55}.abs-card.bad .abs-h{color:#d64545}.abs-card.mid .abs-h{color:#b08a12}.abs-s{font-size:14px}.abs-t{font-size:13px;opacity:.85;margin-top:3px}
 .ns-park{font-size:96px;animation:nsRise 1.2s ease-out}@keyframes nsRise{from{transform:translateY(40px) scale(.6);opacity:0}to{transform:none;opacity:1}}@media (prefers-reduced-motion: reduce){.ns-park{animation:none}}
@@ -1691,13 +1692,28 @@ function evtTick(){
   if(S.phase!=='season')return;
   if((S.evtLast??-99)>S.day||(S.evtY!=null&&S.evtY!==S.year))S.evtLast=-99;
   if(S.evt&&(S.evt.d>S.day||(S.evt.y!=null&&S.evt.y!==S.year)))S.evt=null;
-  if(S.evt){if(S.day-S.evt.d>=3){news(`⏱️ '${S.evt.title}'에 결정을 내리지 않아 운영팀이 '${S.evt.opts[S.evt.def][0]}'(으)로 처리했어요.`);evtResolve(S.evt.def);}return;}
+  if(S.evt){if(S.day-S.evt.d>=3){news(`⏱️ '${S.evt.title}'에 결정을 내리지 않아 운영팀이 '${S.evt.opts[S.evt.def][0]}'(으)로 처리했어요.`);evtResolve(S.evt.def,true);}return;}
   if(S.day<5||S.day>=140||S.day-(S.evtLast??-99)<8||rand()>0.1)return;
   const ut=T(S.user);
   for(let i=0;i<6;i++){const k=pick(['fatigue','feud','scandal','homesick','rookie','rival','rain','slump','owner','mgrClash','playtime','earlyRet','extension','owner','mgrClash','playtime','earlyRet','extension']),e=evtMake(k,ut);
     if(e){S.evt={...e,k,d:S.day,y:S.year};S.evtLast=S.day;S.evtY=S.year;S._evt=true;news(`⚡ 돌발 상황: ${e.title}`,'');return;}}
 }
-function evtResolve(i){
+let evtSum='';
+function evtResolve(i,auto){const e=S.evt;if(!e)return;evtSum='';const f0=S.fans,o0=S.owner,c0=S.cash,n0=S.news[0];
+  evtResolve0(i);
+  try{const nw=[];for(const n of S.news){if(n===n0)break;nw.push(n);}const txt=nw.reverse().filter(n=>!/^⏱️|^🚪|1군 최소 인원|등록했습니다/.test(n.t)).map(n=>n.t);
+    const df=Math.round(S.fans-f0),dow=Math.round(S.owner-o0),dc=r1(S.cash-c0),bad=nw.some(n=>n.k==='bad'),good=nw.some(n=>n.k==='good');
+    const v=df+dow<0||(bad&&!good)?-1:df+dow>0||(good&&!bad)?1:0;
+    (S.evtRes=S.evtRes||[]).unshift({id:S.day+'_'+(S.nextId%997)+'_'+i,y:S.year,d:S.day,title:e.title,sum:evtSum,choice:(e.opts[i]||[''])[0],auto:!!auto,txt,df,dow,dc,v});S.evtRes.length=Math.min(S.evtRes.length,3);}catch(er){}
+}
+function evtResHtml(){const L=(S.evtRes||[]).filter(c=>c.y===S.year&&(S.phase!=='season'||S.day-c.d<=5));if(!L.length)return '';
+  const sg=(n,lab,u)=>n?`<span class="evr-d ${n>0?'up':'dn'}">${lab} ${n>0?'+':''}${u?won(n):n}</span>`:'';
+  return `<div class="abs-wrap">${L.map(c=>{const k=c.v>0?'good':c.v<0?'bad':'mid';return `<div class="abs-card ${k}"><div class="abs-ic">${c.v>0?'✅':c.v<0?'⚠️':'📋'}</div><div class="abs-b">
+   <div class="abs-h">결정 결과 · ${esc(c.title)}</div>
+   ${c.sum?`<div class="abs-h" style="font-size:15px">${esc(c.sum)}</div>`:''}<div class="abs-s">${c.auto?'운영팀 자동 처리':'나의 선택'}: <b>${esc(c.choice)}</b></div>
+   <div class="abs-s" style="margin-top:4px">→ ${c.txt.map(esc).join('<br>→ ')||'특별한 변화는 없었어요.'}</div>
+   <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${sg(c.df,'팬 여론')}${sg(c.dow,'구단주 신뢰')}${sg(Math.abs(c.dc)>=0.1?c.dc:0,'운영 자금',1)}</div></div><button class="btn sm" data-act="evrOk" data-arg="${esc(c.id)}" aria-label="닫기">✕</button></div>`;}).join('')}</div>`;}
+function evtResolve0(i){
   const e=S.evt;if(!e)return;S.evt=null;const p=e.pid!=null?P(e.pid):null,ut=T(S.user);
   const ok=p&&p.team===S.user,mood=d=>{S.mood=clamp((S.mood||0)+d,-0.006,0.006);};
   switch(e.k){
@@ -1707,17 +1723,17 @@ function evtResolve(i){
       else if(ok){p.act=false;S.fans=clamp(S.fans-2,0,100);mood(0.002);news(`${jos(p.name,'을','를')} 2군으로 내려 분위기를 정리했어요.`,'');}break;
     case 'scandal':if(!ok)break;
       if(e.sev===3){const left=Math.max(1,144-S.day);
-        if(i===0){outFor(p,left,'징계');const save=sr(p.sal*left/144);S.cash+=save;S.fans=clamp(S.fans+3,0,100);S.owner=clamp(S.owner+3,0,100);news(`${p.name}에게 시즌 아웃 징계를 내리고 잔여 연봉 지급을 중단했어요 (${won(save)} 절감). 무관용 원칙에 여론이 박수를 보내요.`,'good');fanEv(`구단이 제대로 결단했다. ${p.name} 이번엔 용서 못 함`,'good');}
-        else if(i===1){outFor(p,Math.min(left,50),'징계');S.fans=clamp(S.fans-3,0,100);news(`${p.name}에게 50경기 출전 정지 징계를 내렸어요. "그걸로 충분하냐"는 비판도 나와요.`,'bad');}
-        else{outFor(p,Math.min(left,72),'징계');S.fans=clamp(S.fans-15,0,100);S.owner=clamp(S.owner-8,0,100);news(`구단이 ${jos(p.name,'을','를')} 감싸자 KBO가 직접 72경기 출전 정지 징계를 내렸어요. 팬과 구단주가 크게 분노했어요.`,'bad');fanEv(`${p.name} 감싸는 구단 실망이다. 불매 운동이라도 해야 하나`,'bad');}
+        if(i===0){outFor(p,left,'징계');const save=sr(p.sal*left/144);S.cash+=save;S.fans=clamp(S.fans+3,0,100);S.owner=clamp(S.owner+3,0,100);evtSum='무관용 시즌 아웃으로 구단 이미지를 지켰어요';news(`${p.name}에게 시즌 아웃 징계를 내리고 잔여 연봉 지급을 중단했어요 (${won(save)} 절감). 무관용 원칙에 여론이 박수를 보내요.`,'good');fanEv(`구단이 제대로 결단했다. ${p.name} 이번엔 용서 못 함`,'good');}
+        else if(i===1){outFor(p,Math.min(left,50),'징계');S.fans=clamp(S.fans-3,0,100);evtSum='50경기 징계를 내렸지만 부족하다는 비판을 받았어요';news(`${p.name}에게 50경기 출전 정지 징계를 내렸어요. "그걸로 충분하냐"는 비판도 나와요.`,'bad');}
+        else{outFor(p,Math.min(left,72),'징계');S.fans=clamp(S.fans-15,0,100);S.owner=clamp(S.owner-8,0,100);evtSum='선수를 감싸서 더 큰 KBO 징계(72경기)를 받았어요';news(`구단이 ${jos(p.name,'을','를')} 감싸자 KBO가 직접 72경기 출전 정지 징계를 내렸어요. 팬과 구단주가 크게 분노했어요.`,'bad');fanEv(`${p.name} 감싸는 구단 실망이다. 불매 운동이라도 해야 하나`,'bad');}
         break;}
       if(e.sev===2){
-        if(i===0){outFor(p,30,'징계');const fine=sr(p.sal*0.1);S.cash+=fine;S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+2,0,100);news(`${p.name}에게 30경기 출전 정지와 벌금 ${won(fine)}을 부과했어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
-        else if(i===1){outFor(p,10,'징계');S.fans=clamp(S.fans-4,0,100);if(rand()<0.4){S.owner=clamp(S.owner-4,0,100);news(`${p.name} 관련 추가 보도가 나오며 "솜방망이 징계" 비판이 쏟아져요. 구단주가 불쾌해해요.`,'bad');}else news(`${p.name}에게 10경기 출전 정지를 내렸지만 징계가 가볍다는 목소리가 있어요.`,'bad');}
-        else{S.fans=clamp(S.fans-10,0,100);if(rand()<0.5){outFor(p,20,'징계');S.owner=clamp(S.owner-5,0,100);news(`구단이 감쌌지만 KBO가 ${p.name}에게 직접 20경기 출전 정지 징계를 내렸어요. 구단주가 크게 불쾌해해요.`,'bad');}else news(`${jos(p.name,'을','를')} 감쌌지만 팬들의 분노가 커지고 있어요.`,'bad');}
+        if(i===0){outFor(p,30,'징계');const fine=sr(p.sal*0.1);S.cash+=fine;S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+2,0,100);evtSum='단호한 중징계로 여론을 얻었어요';news(`${p.name}에게 30경기 출전 정지와 벌금 ${won(fine)}을 부과했어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
+        else if(i===1){outFor(p,10,'징계');S.fans=clamp(S.fans-4,0,100);if(rand()<0.4){S.owner=clamp(S.owner-4,0,100);evtSum='솜방망이 징계로 추가 보도가 터졌어요';news(`${p.name} 관련 추가 보도가 나오며 "솜방망이 징계" 비판이 쏟아져요. 구단주가 불쾌해해요.`,'bad');}else{evtSum='징계가 가볍다는 말이 나왔지만 큰 탈은 없었어요';news(`${p.name}에게 10경기 출전 정지를 내렸지만 징계가 가볍다는 목소리가 있어요.`,'bad');}}
+        else{S.fans=clamp(S.fans-10,0,100);if(rand()<0.5){outFor(p,20,'징계');S.owner=clamp(S.owner-5,0,100);evtSum='선수를 감싸서 더 큰 KBO 징계(20경기)를 받았어요';news(`구단이 감쌌지만 KBO가 ${p.name}에게 직접 20경기 출전 정지 징계를 내렸어요. 구단주가 크게 불쾌해해요.`,'bad');}else{evtSum='KBO 징계는 피했지만 팬들의 분노를 샀어요';news(`${jos(p.name,'을','를')} 감쌌지만 팬들의 분노가 커지고 있어요.`,'bad');}}
         break;}
-      if(i===0){outFor(p,10,'징계');S.fans=clamp(S.fans+1,0,100);S.owner=clamp(S.owner+1,0,100);news(`${p.name}에게 10경기 출전 정지 징계를 내렸어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
-      else{S.fans=clamp(S.fans-5,0,100);if(rand()<0.35){S.owner=clamp(S.owner-4,0,100);news(`${p.name} 관련 추가 보도가 나왔어요. 구단주가 크게 불쾌해해요.`,'bad');}else news(`${jos(p.name,'을','를')} 감쌌지만 팬들의 시선이 곱지 않아요.`,'bad');}break;
+      if(i===0){outFor(p,10,'징계');S.fans=clamp(S.fans+1,0,100);S.owner=clamp(S.owner+1,0,100);evtSum='자체 징계로 여론과 구단주의 신뢰를 얻었어요';news(`${p.name}에게 10경기 출전 정지 징계를 내렸어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
+      else{S.fans=clamp(S.fans-5,0,100);if(rand()<0.35){S.owner=clamp(S.owner-4,0,100);evtSum='선수를 감쌌다가 추가 보도가 터졌어요';news(`${p.name} 관련 추가 보도가 나왔어요. 구단주가 크게 불쾌해해요.`,'bad');}else{evtSum='전력은 지켰지만 팬들의 시선이 곱지 않아요';news(`${jos(p.name,'을','를')} 감쌌지만 팬들의 시선이 곱지 않아요.`,'bad');}}break;
     case 'homesick':if(!ok)break;if(i===0){outFor(p,5,'휴가');p.fm=0.5;news(`${p.name}에게 짧은 휴가를 줬어요.`);}else{p.fm=-0.8;news(`${jos(p.name,'이','가')} 향수병을 안고 경기에 나서요.`,'bad');}break;
     case 'rookie':if(!ok)break;if(i===0){if(activeCount(ut)<ACT_MAX){p.act=true;p.fm=0.7;news(`${jos(p.name,'을','를')} 1군에 올렸어요.`,'good');}else{p.fm=0.5;news(`1군 엔트리가 꽉 차 ${jos(p.name,'을','를')} 올리지 못했어요. 로스터에서 자리를 만들어 주세요.`);}}
       else{if(isP(p)){p.stf=Math.min(p.pot+5,p.stf+1);p.ctl=Math.min(p.pot+5,p.ctl+1);}else{p.con=Math.min(p.pot+5,p.con+1);p.pow=Math.min(p.pot+5,p.pow+1);}news(`${jos(p.name,'이','가')} 2군에서 한 단계 더 성장했어요.`,'good');}break;
@@ -4142,7 +4158,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${saveFailBar()}${guestBar()}${ui.tab==='home'?tipHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${saveFailBar()}${guestBar()}${ui.tab==='home'?tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -5340,6 +5356,7 @@ function act(a,v,el,e){
     case 'milAll':ui.milAll=!ui.milAll;render();return;
     case 'milRec':{const a=S.milApp=S.milApp||[];const ut=T(S.user);for(const p of ut.roster.map(P).filter(milDom).filter(p=>p.age>=21&&p.age<=28&&milAdvice(p).k==='go').sort((x,y)=>y.age-x.age)){if(a.length>=3)break;if(!a.includes(p.id))a.push(p.id);}toast(`상무 지원 명단: ${a.length}명`);commit();return;}
     case 'milApp':{const id=+v,a=S.milApp=S.milApp||[],i=a.indexOf(id);if(i>=0)a.splice(i,1);else{const p=P(id);if(!p||p.age>28||p.age<21){toast('상무는 21~28세만 지원할 수 있어요.');return;}if(a.length>=3){toast('상무 지원은 한 해 3명까지예요.');return;}a.push(id);}commit();return;}
+    case 'evrOk':S.evtRes=(S.evtRes||[]).filter(c=>c.id!==v);commit();return;
     case 'absOk':S.absCards=(S.absCards||[]).filter(c=>c.id!==v);commit();return;
     case 'evtPick':evtResolve(+v);commit();return;
     case 'condSub':{const [a,b]=String(v).split(':').map(Number);condSub(a,b);commit();return;}
@@ -5538,8 +5555,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-58';
+const APP_VER='2026.12.06-59';
 const CHANGELOG=[
+ {v:'2026.12.06-59',d:'12월 6일',t:'결정 결과 카드',items:['돌발 상황 결정 결과를 홈 화면 카드로 표시']},
  {v:'2026.12.06-58',d:'12월 6일',t:'공백 결산 강조',items:['대체 선수 활약 결산을 홈 화면 카드로 표시']},
  {v:'2026.12.06-57',d:'12월 6일',t:'사생활 논란 단계화',items:['더 심각한 사생활 논란과 중징계 선택지 추가']},
  {v:'2026.12.06-56',d:'12월 6일',t:'공백 결산',items:['부상·휴식 선수 복귀 때 대체 선수 활약 결산 소식 추가']},

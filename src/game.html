@@ -1195,9 +1195,13 @@ function autoLineup(t){
   if(t.id!==S.user)autoActive(t,false);
   const hs=hitters(t).filter(p=>!p.inj&&p.act).sort((a,b)=>ovr(b)-ovr(a));
   const used=new Set(),slots=[];
-  for(const pos of ['C','SS','CF','2B','3B','RF','LF','1B']){
-    let c=hs.find(p=>!used.has(p.id)&&p.pos===pos);
-    if(!c)c=hs.find(p=>!used.has(p.id)&&canPlay(p,pos));
+  const fitSc=(p,pos)=>ovr(p)-(p.pos===pos?0:3);
+  const order=['C','SS','CF','2B','3B','RF','LF','1B'].map(pos=>({pos,n:hs.filter(p=>canPlay(p,pos)).length})).sort((a,b)=>a.n-b.n).map(x=>x.pos);
+  for(const pos of order){
+    let c=hs.filter(p=>!used.has(p.id)&&canPlay(p,pos)).sort((a,b)=>fitSc(b,pos)-fitSc(a,pos))[0];
+    if(!c&&t.id===S.user&&S.phase!=='post'){const fm=hitters(t).filter(p=>!p.act&&!p.inj&&canPlay(p,pos)&&(S.phase!=='season'||(p.downUntil||0)<=S.day)).sort((a,b)=>fitSc(b,pos)-fitSc(a,pos))[0];
+      if(fm){if(activeCount(t)>=ACT_MAX){const dn=hs.filter(p=>!used.has(p.id)&&p.pos!=='C').sort((a,b)=>ovr(a)-ovr(b))[0];if(dn){dn.act=false;if(S.phase==='season')dn.downUntil=S.day+10;const k=hs.indexOf(dn);if(k>=0)hs.splice(k,1);news(`${POS_KO[pos]} 수비를 볼 선수가 없어 ${fm.name}을(를) 1군에 올리고 ${dn.name}을(를) 2군으로 보냈어요.`);}}
+        if(activeCount(t)<ACT_MAX){fm.act=true;hs.push(fm);c=fm;if(S.phase==="season")news(`${fm.name}, ${POS_KO[pos]} 자리를 메우려고 1군에 등록됐어요.`);}}}
     if(!c)c=hs.filter(p=>!used.has(p.id)).sort((a,b)=>b.def-a.def)[0];
     if(c){used.add(c.id);slots.push({id:c.id,pos});}
   }
@@ -5572,8 +5576,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-65';
+const APP_VER='2026.12.06-66';
 const CHANGELOG=[
+ {v:'2026.12.06-66',d:'12월 6일',t:'자동 라인업 수비 보완',items:['자동 라인업이 수비 가능한 선수를 우선 배치']},
  {v:'2026.12.06-65',d:'12월 6일',t:'아시아쿼터 보강',items:['아시아쿼터 시장에 수준급 선수가 가끔 등장']},
  {v:'2026.12.06-64',d:'12월 6일',t:'예산 회수 조정',items:['구단주·모기업 예산 회수 금액 상향']},
  {v:'2026.12.06-63',d:'12월 6일',t:'백업 수비 표시',items:['백업 추천 선수의 수비 가능 여부 표시']},

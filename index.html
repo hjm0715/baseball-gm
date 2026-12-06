@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796479780"></script>
-<script src="firebase-adapter.js?v=1796479780"></script>
-<script src="analytics.js?v=1796479780"></script>
+<script src="config.js?v=1796525487"></script>
+<script src="firebase-adapter.js?v=1796525487"></script>
+<script src="analytics.js?v=1796525487"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1032,7 +1032,7 @@ const CAMP=[{k:'dom',n:'국내 (제주·거제)',c:0.5,fm:0,inj:1,d:'비용은 �
 const STAD={board:{n:'대형 전광판 교체',i:'📺',c:6,d:'팬 여론 +3, 관중 +3%'},seat:{n:'좌석 리모델링',i:'💺',c:12,d:'관중 +6%'},sky:{n:'스카이박스 · 프리미엄석',i:'🥂',c:15,d:'입장 수입 +8%'},food:{n:'푸드코트 · 편의시설',i:'🍗',c:8,d:'관중 +3%, 굿즈 매출 +10%'},museum:{n:'구단 역사관',i:'🏛️',c:5,d:'팬 여론 +2, 구단주 신뢰 +2'}};
 const LEASE=0.07;
 function inv(){return S.inv=S.inv||{ana:0,camp:null,stad:{}};}
-const NS={req:8,own:65,down:250,inst:[250,250,250],maint:4,name:15,nameY:10,side:10,fans:25,own2:20,att:1.3,cap:35000,rev:1.25,merch:1.35,home:0.014};
+const NS={req:8,own:65,down:1250,inst:[1250,1250,1250],maint:4,name:15,nameY:10,side:10,fans:25,own2:20,att:1.3,cap:35000,rev:1.25,merch:1.35,home:0.014};
 function nsRew(){return [['팬 여론',`+${NS.fans}`],['구단주 신뢰',`+${NS.own2}`],['관중',`+${Math.round((NS.att-1)*100)}% · 최대 ${(NS.cap/10000)}만 명`],['개장 시즌','관중 추가 +10%'],['입장 수입',`+${Math.round((NS.rev-1)*100)}%`],['굿즈 매출',`+${Math.round((NS.merch-1)*100)}%`],['홈 경기','집중력 크게 상승'],['명명권 계약',`${won(NS.name)} × ${NS.nameY}시즌`],['구장 부대수입',`매 시즌 ${won(NS.side)} (콘서트·대관)`],['업적','🏟️ 신구장 시대 (+600점)'],['구장 사용료·노후 보수비','면제']];}
 const LOAN_R=0.06;
 function loanBal(){return (S.loan&&S.loan.bal)||0;}
@@ -1065,7 +1065,7 @@ const NS_SVG=(lit)=>`<svg class="ns-svg" viewBox="0 0 320 120" aria-hidden="true
   </svg>`;
 function nsBar(v,max,lab,sub){const pc=Math.max(0,Math.min(100,max?v/max*100:0));return `<div class="ns-bar"><div class="ns-bl"><span>${lab}</span><b>${sub}</b></div><div class="ns-track"><i style="width:${pc}%"></i></div></div>`;}
 function nsHtml(){const I=inv(),n=I.ns,tot=NS.down+NS.inst.reduce((a,x)=>a+x,0),fd=I.fund||0,t=T(S.user);
-  const fundBtns=`<div class="ns-fund"><span>💰 적립금 <b>${won(fd)}</b></span>${[10,30,50].map(a=>`<button class="btn sm" data-act="nsFund" data-arg="${a}" ${S.cash>=a&&S.phase!=='post'?'':'disabled'}>+${won(a)}</button>`).join('')}<span class="muted small">적립금은 회수되지 않고 신구장에만 써요.</span></div>`;
+  const fundBtns=`<div class="ns-fund"><span>💰 적립금 <b>${won(fd)}</b></span>${[10,30,50,100].map(a=>`<button class="btn sm" data-act="nsFund" data-arg="${a}" ${S.cash>=a&&S.phase!=='post'?'':'disabled'}>+${won(a)}</button>`).join('')}<span class="muted small">적립금은 회수되지 않고 신구장에만 써요.</span></div>`;
   const rew=`<div class="ns-rew">${nsRew().map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
   const wrap=(cls,inner)=>`<div class="card span2 ns-card ${cls}" style="--tc:${t.color}">${inner}</div>`;
   if(n&&n.done)return wrap('open',`<div class="ns-hero">${NS_SVG(true)}<div class="ns-ht"><div class="ns-eb">🏟️ 우리 홈구장 · ${n.done}년 개장</div><h2 class="ns-title">${esc(nsName())}</h2><div class="ns-sub">총 ${won(tot)} 투입 · 최대 ${(NS.cap/10000)}만 관중 · 유지비 연 ${won(NS.maint)}${(n.nmLeft||0)>0?` · 명명권 ${won(NS.name)}씩 ${n.nmLeft}시즌 남음`:''}</div></div></div>${rew}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn sm" data-act="nsCerReplay">🎆 개장식 다시 보기</button></div>${aiStadLine()}`);
@@ -5510,8 +5510,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.05-47';
+const APP_VER='2026.12.06-48';
 const CHANGELOG=[
+ {v:'2026.12.06-48',d:'12월 6일',t:'신구장 비용 조정',items:['신구장 총비용 5000억으로 상향']},
  {v:'2026.12.05-47',d:'12월 5일',t:'자동 라인업',items:['매 경기 최적 라인업 자동 편성 (직접 편성 시 유지)']},
  {v:'2026.12.05-46',d:'12월 5일',t:'부상 복귀 자동화',items:['부상 회복 선수 1군 자동 등록 · 라인업 자동 반영 강화']},
  {v:'2026.12.05-45',d:'12월 5일',t:'영구결번 후보 정리',items:['기준 미달 선수의 영구결번 후보 표시 제거']},

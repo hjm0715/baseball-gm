@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796529122"></script>
-<script src="firebase-adapter.js?v=1796529122"></script>
-<script src="analytics.js?v=1796529122"></script>
+<script src="config.js?v=1796529245"></script>
+<script src="firebase-adapter.js?v=1796529245"></script>
+<script src="analytics.js?v=1796529245"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1697,7 +1697,10 @@ function evtMake(k,ut){
   if(k==='feud'){const v=pick(act.filter(x=>x.age>=31&&!x.foreign));if(!v)return null;
     return {pid:v.id,title:'클럽하우스 불화',text:`${jos(v.name,'을','를')} 중심으로 베테랑과 젊은 선수들 사이에 마찰이 생겼다는 소문이에요.`,def:1,opts:[['선수단 회식 (5,000만원)','돈이 들지만 분위기가 좋아져요'],['감독에게 맡기기','잘 풀릴 수도, 더 나빠질 수도 있어요'],[`${v.name} 2군행`,'분위기는 잡히지만 팬들이 싫어해요']]};}
   if(k==='scandal'){const p=pick(act.filter(x=>!x.foreign));if(!p)return null;
-    return {pid:p.id,title:`${p.name} 사생활 논란`,text:`${p.name}의 사생활 논란 기사가 나왔어요. 구단 대응을 정해야 해요.`,def:0,opts:[['자체 징계 (10경기 출전 정지)','전력 손실은 있지만 여론과 구단주가 좋게 봐요'],['감싸기','전력은 지키지만 팬 여론이 나빠지고 추가 보도 위험이 있어요']]};}
+    const left=Math.max(0,144-S.day),r=rand(),sev=r<0.12&&left>=20?3:r<0.42?2:1;
+    if(sev===3)return {pid:p.id,sev,title:`🚨 ${p.name} 중대 일탈 파문`,text:`${p.name}의 음주 관련 중대 일탈이 보도돼 리그 전체가 들끓고 있어요. KBO도 상벌위원회를 예고했어요. 구단의 결단이 필요해요.`,def:1,opts:[[`시즌 아웃 · 잔여 연봉 지급 중단 (남은 ${left}경기 출전 불가)`,'전력 손실은 크지만 구단 이미지를 지켜요'],['자체 징계 (50경기 출전 정지)','KBO 징계 수준이에요. 여론은 "그 정도로는 부족하다"는 반응도 있어요'],['감싸기','KBO가 직접 72경기 징계를 내리고 팬과 구단주가 크게 분노해요']]};
+    if(sev===2)return {pid:p.id,sev,title:`⚠️ ${p.name} 심각한 사생활 논란`,text:`${p.name}의 사생활 논란이 커지고 있어요. 단순한 해프닝이 아니라는 보도가 이어지고 있어요.`,def:0,opts:[['중징계 (30경기 출전 정지 + 벌금)','전력 손실은 크지만 여론과 구단주가 좋게 봐요'],['경징계 (10경기 출전 정지)','솜방망이 징계 비판과 추가 보도 위험이 있어요'],['감싸기','팬 여론이 크게 나빠지고 KBO가 직접 징계할 수 있어요']]};
+    return {pid:p.id,sev,title:`${p.name} 사생활 논란`,text:`${p.name}의 사생활 논란 기사가 나왔어요. 구단 대응을 정해야 해요.`,def:0,opts:[['자체 징계 (10경기 출전 정지)','전력 손실은 있지만 여론과 구단주가 좋게 봐요'],['감싸기','전력은 지키지만 팬 여론이 나빠지고 추가 보도 위험이 있어요']]};}
   if(k==='homesick'){const p=pick(act.filter(x=>x.foreign||x.asia));if(!p)return null;
     return {pid:p.id,title:`${p.name} 향수병`,text:`외국인 선수 ${jos(p.name,'이','가')} 가족을 그리워하며 힘들어하고 있어요.`,def:1,opts:[['짧은 휴가 (5경기)','5경기 빠지지만 돌아오면 컨디션이 좋아요'],['그대로 기용','당분간 컨디션이 크게 떨어져요']]};}
   if(k==='rookie'){const p=pick(ut.roster.map(P).filter(x=>x&&!x.act&&!x.inj&&x.age<=23&&x.pot-ovr(x)>=8));if(!p)return null;
@@ -1738,7 +1741,18 @@ function evtResolve(i){
     case 'feud':if(i===0){S.cash-=0.5;mood(0.002);news('선수단 회식으로 분위기를 다잡았어요.','good');}
       else if(i===1){if(rand()<0.5){mood(0.001);news('감독이 잘 중재해 불화가 가라앉았어요.','good');}else{mood(-0.004);news('불화가 커졌어요. 선수단 분위기가 가라앉았어요.','bad');fanEv('라커룸 분위기 안 좋다는 얘기 사실이냐','bad');}}
       else if(ok){p.act=false;S.fans=clamp(S.fans-2,0,100);mood(0.002);news(`${jos(p.name,'을','를')} 2군으로 내려 분위기를 정리했어요.`,'');}break;
-    case 'scandal':if(!ok)break;if(i===0){outFor(p,10,'징계');S.fans=clamp(S.fans+1,0,100);S.owner=clamp(S.owner+1,0,100);news(`${p.name}에게 10경기 출전 정지 징계를 내렸어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
+    case 'scandal':if(!ok)break;
+      if(e.sev===3){const left=Math.max(1,144-S.day);
+        if(i===0){outFor(p,left,'징계');const save=sr(p.sal*left/144);S.cash+=save;S.fans=clamp(S.fans+3,0,100);S.owner=clamp(S.owner+3,0,100);news(`${p.name}에게 시즌 아웃 징계를 내리고 잔여 연봉 지급을 중단했어요 (${won(save)} 절감). 무관용 원칙에 여론이 박수를 보내요.`,'good');fanEv(`구단이 제대로 결단했다. ${p.name} 이번엔 용서 못 함`,'good');}
+        else if(i===1){outFor(p,Math.min(left,50),'징계');S.fans=clamp(S.fans-3,0,100);news(`${p.name}에게 50경기 출전 정지 징계를 내렸어요. "그걸로 충분하냐"는 비판도 나와요.`,'bad');}
+        else{outFor(p,Math.min(left,72),'징계');S.fans=clamp(S.fans-15,0,100);S.owner=clamp(S.owner-8,0,100);news(`구단이 ${jos(p.name,'을','를')} 감싸자 KBO가 직접 72경기 출전 정지 징계를 내렸어요. 팬과 구단주가 크게 분노했어요.`,'bad');fanEv(`${p.name} 감싸는 구단 실망이다. 불매 운동이라도 해야 하나`,'bad');}
+        break;}
+      if(e.sev===2){
+        if(i===0){outFor(p,30,'징계');const fine=sr(p.sal*0.1);S.cash+=fine;S.fans=clamp(S.fans+2,0,100);S.owner=clamp(S.owner+2,0,100);news(`${p.name}에게 30경기 출전 정지와 벌금 ${won(fine)}을 부과했어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
+        else if(i===1){outFor(p,10,'징계');S.fans=clamp(S.fans-4,0,100);if(rand()<0.4){S.owner=clamp(S.owner-4,0,100);news(`${p.name} 관련 추가 보도가 나오며 "솜방망이 징계" 비판이 쏟아져요. 구단주가 불쾌해해요.`,'bad');}else news(`${p.name}에게 10경기 출전 정지를 내렸지만 징계가 가볍다는 목소리가 있어요.`,'bad');}
+        else{S.fans=clamp(S.fans-10,0,100);if(rand()<0.5){outFor(p,20,'징계');S.owner=clamp(S.owner-5,0,100);news(`구단이 감쌌지만 KBO가 ${p.name}에게 직접 20경기 출전 정지 징계를 내렸어요. 구단주가 크게 불쾌해해요.`,'bad');}else news(`${jos(p.name,'을','를')} 감쌌지만 팬들의 분노가 커지고 있어요.`,'bad');}
+        break;}
+      if(i===0){outFor(p,10,'징계');S.fans=clamp(S.fans+1,0,100);S.owner=clamp(S.owner+1,0,100);news(`${p.name}에게 10경기 출전 정지 징계를 내렸어요. 단호한 대응에 여론이 우호적이에요.`,'good');}
       else{S.fans=clamp(S.fans-5,0,100);if(rand()<0.35){S.owner=clamp(S.owner-4,0,100);news(`${p.name} 관련 추가 보도가 나왔어요. 구단주가 크게 불쾌해해요.`,'bad');}else news(`${jos(p.name,'을','를')} 감쌌지만 팬들의 시선이 곱지 않아요.`,'bad');}break;
     case 'homesick':if(!ok)break;if(i===0){outFor(p,5,'휴가');p.fm=0.5;news(`${p.name}에게 짧은 휴가를 줬어요.`);}else{p.fm=-0.8;news(`${jos(p.name,'이','가')} 향수병을 안고 경기에 나서요.`,'bad');}break;
     case 'rookie':if(!ok)break;if(i===0){if(activeCount(ut)<ACT_MAX){p.act=true;p.fm=0.7;news(`${jos(p.name,'을','를')} 1군에 올렸어요.`,'good');}else{p.fm=0.5;news(`1군 엔트리가 꽉 차 ${jos(p.name,'을','를')} 올리지 못했어요. 로스터에서 자리를 만들어 주세요.`);}}
@@ -5553,8 +5567,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-56';
+const APP_VER='2026.12.06-57';
 const CHANGELOG=[
+ {v:'2026.12.06-57',d:'12월 6일',t:'사생활 논란 단계화',items:['더 심각한 사생활 논란과 중징계 선택지 추가']},
  {v:'2026.12.06-56',d:'12월 6일',t:'공백 결산',items:['부상·휴식 선수 복귀 때 대체 선수 활약 결산 소식 추가']},
  {v:'2026.12.06-55',d:'12월 6일',t:'외국인 시장 확대',items:['주전급 외국인 선수가 시장에 더 자주 등장','외국인 시장 선수 수와 유형 확대']},
  {v:'2026.12.06-54',d:'12월 6일',t:'포스팅 요청 강조',items:['포스팅 요청 카드를 눈에 띄게 표시']},

@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796529617"></script>
-<script src="firebase-adapter.js?v=1796529617"></script>
-<script src="analytics.js?v=1796529617"></script>
+<script src="config.js?v=1796530070"></script>
+<script src="firebase-adapter.js?v=1796530070"></script>
+<script src="analytics.js?v=1796530070"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -216,7 +216,7 @@ table.tbl{border-collapse:collapse;width:100%;font-size:13px}
 .area-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:10px}
 .area{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow)}
 .grade{font-family:var(--f-display);font-size:1.35rem;line-height:1}
-.grade.ga{color:var(--r-elite)}.grade.gb{color:var(--good)}.grade.gc{color:var(--muted)}.grade.gd{color:var(--amber)}.grade.gf{color:var(--bad)}
+.grade.gs{color:#e0a020;text-shadow:0 0 8px rgba(224,160,32,.55);font-weight:700}.grade.ga{color:var(--r-elite)}.grade.gb{color:var(--good)}.grade.gc{color:var(--muted)}.grade.gd{color:var(--amber)}.grade.gf{color:var(--bad)}
 .team-pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .tp{border:2px solid transparent;background:none;padding:2px;border-radius:7px;cursor:pointer;opacity:.55}
 .tp.on{border-color:var(--accent);opacity:1}.tp:hover{opacity:1}
@@ -3445,11 +3445,12 @@ const AREAS=[
   {k:'def',n:'수비',val:t=>defVal(t.lineup.filter(e=>P(e.id))),match:p=>!isP(p)&&p.def>=62,better:(p,v)=>p.def>=v+8&&ovr(p)>=55},
   {k:'dep',n:'벤치 뎁스',val:t=>benchAvg(t),match:p=>!isP(p),better:(p,v)=>ovr(p)>=v+5}];
 const AREA_TXT={sp:'선발 로테이션이 약해 경기 초반에 흐름을 내주는 날이 많습니다.',rp:'불펜이 불안해 경기 후반에 역전을 허용하기 쉽습니다.',c:'포수 자리가 약점입니다. 공수 모두 아쉽습니다.',if:'내야 주전들의 기량이 리그 하위권입니다.',of:'외야진 보강이 필요합니다.',con:'타선의 정확도가 떨어져 연타가 잘 나오지 않습니다.',pow:'한 방을 쳐 줄 거포가 부족합니다.',eye:'타자들이 공을 잘 고르지 못해 출루가 적습니다.',spd:'발 빠른 선수가 적어 작전을 걸기 어렵습니다.',def:'수비가 불안해 투수들이 손해를 봅니다.',dep:'주전이 다치면 메울 백업이 마땅치 않습니다.'};
-const gradeCls=g=>({A:'ga',B:'gb',C:'gc',D:'gd',F:'gf'}[g]);
+const gradeCls=g=>({S:'gs',A:'ga',B:'gb',C:'gc',D:'gd',F:'gf'}[g]);
 function analyzeAll(){
   if(_an)return _an;
   const vals=AREAS.map(a=>S.teams.map(t=>a.val(t)));_an={};
-  S.teams.forEach((t,i)=>{_an[t.id]=AREAS.map((a,ai)=>{const v=vals[ai][i],rank=1+vals[ai].filter(x=>x>v+1e-9).length;return{a,v,rank,grade:rank<=2?'A':rank<=4?'B':rank<=6?'C':rank<=8?'D':'F'};});});
+  const zs=vals.map(L=>{const m=L.reduce((x,y)=>x+y,0)/L.length,sd=Math.sqrt(L.reduce((x,y)=>x+(y-m)*(y-m),0)/L.length)||1;return {m,sd};});
+  S.teams.forEach((t,i)=>{_an[t.id]=AREAS.map((a,ai)=>{const v=vals[ai][i],rank=1+vals[ai].filter(x=>x>v+1e-9).length,z=(v-zs[ai].m)/zs[ai].sd;return{a,v,rank,z,grade:rank===1&&z>=1.8?'S':rank<=2?'A':rank<=4?'B':rank<=6?'C':rank<=8?'D':'F'};});});
   return _an;
 }
 function teamNeeds(t){return analyzeAll()[t.id].filter(x=>x.rank>=6).sort((x,y)=>y.rank-x.rank);}
@@ -5596,8 +5597,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-59';
+const APP_VER='2026.12.06-60';
 const CHANGELOG=[
+ {v:'2026.12.06-60',d:'12월 6일',t:'전력 분석 S등급',items:['전력 분석에 S등급 추가']},
  {v:'2026.12.06-59',d:'12월 6일',t:'결정 결과 카드',items:['돌발 상황 결정 결과를 홈 화면 카드로 표시']},
  {v:'2026.12.06-58',d:'12월 6일',t:'공백 결산 강조',items:['대체 선수 활약 결산을 홈 화면 카드로 표시']},
  {v:'2026.12.06-57',d:'12월 6일',t:'사생활 논란 단계화',items:['더 심각한 사생활 논란과 중징계 선택지 추가']},

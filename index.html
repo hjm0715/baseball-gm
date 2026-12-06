@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796530070"></script>
-<script src="firebase-adapter.js?v=1796530070"></script>
-<script src="analytics.js?v=1796530070"></script>
+<script src="config.js?v=1796530149"></script>
+<script src="firebase-adapter.js?v=1796530149"></script>
+<script src="analytics.js?v=1796530149"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3450,7 +3450,7 @@ function analyzeAll(){
   if(_an)return _an;
   const vals=AREAS.map(a=>S.teams.map(t=>a.val(t)));_an={};
   const zs=vals.map(L=>{const m=L.reduce((x,y)=>x+y,0)/L.length,sd=Math.sqrt(L.reduce((x,y)=>x+(y-m)*(y-m),0)/L.length)||1;return {m,sd};});
-  S.teams.forEach((t,i)=>{_an[t.id]=AREAS.map((a,ai)=>{const v=vals[ai][i],rank=1+vals[ai].filter(x=>x>v+1e-9).length,z=(v-zs[ai].m)/zs[ai].sd;return{a,v,rank,z,grade:rank===1&&z>=1.8?'S':rank<=2?'A':rank<=4?'B':rank<=6?'C':rank<=8?'D':'F'};});});
+  S.teams.forEach((t,i)=>{_an[t.id]=AREAS.map((a,ai)=>{const v=vals[ai][i],rank=1+vals[ai].filter(x=>x>v+1e-9).length,z=(v-zs[ai].m)/zs[ai].sd;return{a,v,rank,z,grade:rank===1&&z>=2.4?'S':rank<=2?'A':rank<=4?'B':rank<=6?'C':rank<=8?'D':'F'};});});
   return _an;
 }
 function teamNeeds(t){return analyzeAll()[t.id].filter(x=>x.rank>=6).sort((x,y)=>y.rank-x.rank);}
@@ -5599,7 +5599,7 @@ function boot(data){
 /* ---------- 업데이트 소식 ---------- */
 const APP_VER='2026.12.06-60';
 const CHANGELOG=[
- {v:'2026.12.06-60',d:'12월 6일',t:'전력 분석 S등급',items:['전력 분석에 S등급 추가']},
+ {v:'2026.12.06-60',d:'12월 6일',t:'전력 분석 S등급',items:['전력 분석에 최상위 S등급 추가 (압도적인 전력만)']},
  {v:'2026.12.06-59',d:'12월 6일',t:'결정 결과 카드',items:['돌발 상황 결정 결과를 홈 화면 카드로 표시']},
  {v:'2026.12.06-58',d:'12월 6일',t:'공백 결산 강조',items:['대체 선수 활약 결산을 홈 화면 카드로 표시']},
  {v:'2026.12.06-57',d:'12월 6일',t:'사생활 논란 단계화',items:['더 심각한 사생활 논란과 중징계 선택지 추가']},

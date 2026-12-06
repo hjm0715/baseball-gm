@@ -518,13 +518,13 @@ function newPlayer(pos,q,o={}){
   resetStats(p);
   return p;
 }
-function legendCand(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=7&&p.age<=37&&(ovr(p)>=58||(p.awards||[]).length>=2);}
+function legendCand(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=9&&p.age<=37&&peakOf(p)>=64&&(ovr(p)>=63||(p.awards||[]).length>=3);}
 /* ---------- 레전드 은퇴 권유 ---------- */
 function peakOf(p){return Math.max(p.peak||0,ovr(p),p.peak==null?ovr(p)+Math.max(0,p.age-31)*2:0);}
 function retCand(p){if(!p||p.team!==S.user||p.foreign||p.asia||p.age<33)return false;const leg=(p.home&&(p.tyrs||0)>=7)||(p.awards||[]).length>=2||peakOf(p)>=65;if(!leg)return false;return peakOf(p)-ovr(p)>=5||ovr(p)<55;}
 function clubCareer(p){const sh=T(S.user).short;if(p.cc&&p.ccT===S.user)return p.cc;const c={n:0,war:0,st:{},ps:{}};for(const h of (p.hist||[]).filter(h=>h.t===sh)){c.n++;c.war=r1(c.war+warOf(p.pos,h));for(const k in (h.st||{}))c.st[k]=(c.st[k]||0)+h.st[k];for(const k in (h.ps||{}))c.ps[k]=(c.ps[k]||0)+h.ps[k];}return c;}
 function awN(p,n){return (p.awards||[]).filter(a=>a.n===n).length;}
-function retNumber(p){if(!p||p.foreign||p.asia||!p.home||(p.tyrs||0)<10)return false;const pk=peakOf(p);return awN(p,'MVP')>=1||pk>=72||(pk>=69&&awN(p,'골든글러브')>=3);}
+function retNumber(p){if(!p||p.foreign||p.asia||!p.home||(p.tyrs||0)<12)return false;const pk=peakOf(p),mv=awN(p,'MVP');return mv>=2||(mv>=1&&pk>=71)||pk>=75||(pk>=72&&awN(p,'골든글러브')>=4);}
 function ccLine(p,c){if(isP(p)){const q=c.ps;if(!q.outs)return '-';return `${q.g||0}경기 ${q.w||0}승 ${q.l||0}패 ${q.sv||0}세이브 · ERA ${(q.er*27/q.outs).toFixed(2)} · ${q.so||0}탈삼진`;}const x=c.st;if(!x.ab)return '-';return `${x.g||0}경기 타율 ${(x.h/x.ab).toFixed(3).replace(/^0/,'')} · ${x.hr||0}홈런 · ${x.rbi||0}타점 · ${x.h||0}안타`;}
 function numSupport(p,c){const pk=peakOf(p),aw=(p.awards||[]).length+awN(p,'MVP')*2;return Math.round(clamp(20+(pk-62)*5+aw*7+Math.min(25,(c.war||0)*0.6)+((p.tyrs||0)-12)*3+(S.fans-50)*0.2,5,98));}
 function retNumAsk(p,how){const c=clubCareer(p),aw=(p.awards||[]);(S.retNumAsk=S.retNumAsk||[]).push({name:p.name,pos:p.pos,age:p.age,tyrs:p.tyrs||0,peak:peakOf(p),aw:aw.map(a=>`${a.y} ${a.n}`).slice(-6),awN:aw.length,war:c.war||0,line:ccLine(p,c),sup:numSupport(p,c),how,y:S.year});}
@@ -547,7 +547,7 @@ function retireHtml(){
   const L=T(S.user).roster.map(P).filter(retCand);if(!L.length)return '';
   const lv=c=>c>=0.65?['높음','var(--good,#2a7)']:c>=0.4?['보통','inherit']:['낮음','var(--bad,#c33)'];
   return `<div class="card span2" style="margin-top:14px"><div class="card-h"><h2>🎗️ 레전드 은퇴 권유</h2><span class="muted small">기량이 떨어진 팀의 상징 선수</span></div>
-   <p class="small muted" style="margin:0 0 8px">명예롭게 은퇴하도록 권유할 수 있어요. 받아들이면 은퇴식을 열고${'(원클럽 10년 이상 + MVP급 활약이면 영구결번 결정)'} 남은 연봉 부담이 사라지며 팬들이 기뻐해요. 코치직을 함께 제안하면 받아들일 가능성이 올라가고, 2군 유망주 성장에 도움이 돼요 (계약금 1억). 거절하면 올겨울에는 다시 제안할 수 없어요. ${retOpen()?'':'<b>제안은 시즌 결산이 끝난 오프시즌에 할 수 있어요.</b>'}</p>
+   <p class="small muted" style="margin:0 0 8px">명예롭게 은퇴하도록 권유할 수 있어요. 받아들이면 은퇴식을 열고${'(원클럽 12년 이상 + MVP급 활약이면 영구결번 결정)'} 남은 연봉 부담이 사라지며 팬들이 기뻐해요. 코치직을 함께 제안하면 받아들일 가능성이 올라가고, 2군 유망주 성장에 도움이 돼요 (계약금 1억). 거절하면 올겨울에는 다시 제안할 수 없어요. ${retOpen()?'':'<b>제안은 시즌 결산이 끝난 오프시즌에 할 수 있어요.</b>'}</p>
    <div class="tw"><table class="tbl"><thead><tr><th class="l">이름</th><th>나이</th><th>OVR</th><th>전성기</th><th>팀 재적</th><th class="l">수락 가능성</th><th></th></tr></thead><tbody>
    ${L.map(p=>{const a=lv(retChance(p,false)),b=lv(retChance(p,true)),no=p.retNo===S.year;return `<tr><td class="l name">${nameBtn(p)} ${retNumber(p)?'<span class="tag f" title="은퇴하면 영구결번 여부를 결정할 수 있어요">영구결번 후보</span>':''}</td><td>${p.age}</td><td><span class="ovr">${ovr(p)}</span></td><td>${peakOf(p)}</td><td>${p.tyrs||0}년</td>
      <td class="l small">그냥 권유 <b style="color:${a[1]}">${a[0]}</b> · 코치 제안 시 <b style="color:${b[1]}">${b[0]}</b></td>
@@ -560,7 +560,7 @@ function retOffer(pid,coach){
     const num=retNumber(p),yl=p.ct==='fa'?(p.yrs||1):1,gift=yl>1?sr(p.sal*0.3*(yl-1)):0;
     if(coach){S.cash-=1;if(S.fin)S.fin.coach=(S.fin.coach||0)+1;(S.legCoach=S.legCoach||[]).push({name:p.name,y:S.year+1,until:S.year+3});}
     if(gift){S.cash-=gift;if(S.fin)S.fin.release=(S.fin.release||0)+gift;}
-    if(num)retNumAsk(p,'offer');else if(p.home&&(p.tyrs||0)>=7)(t.legends=t.legends||[]).push({name:p.name,pos:p.pos,yrs:p.tyrs,year:S.year,num:false});
+    if(num)retNumAsk(p,'offer');else if(p.home&&(p.tyrs||0)>=9&&peakOf(p)>=64)(t.legends=t.legends||[]).push({name:p.name,pos:p.pos,yrs:p.tyrs,year:S.year,num:false});
     S.fans=clamp(S.fans+3+(coach?1:0),0,100);S.owner=clamp(S.owner+1,0,100);
     news(`🎗️ ${p.name}, ${tname(t)}에서 ${p.tyrs||0}년의 선수 생활을 마치고 은퇴합니다. ${num?'영구결번 여부는 단장님이 결정해 주세요.':'성대한 은퇴식을 열었어요.'}${coach?' 내년부터 2군 코치로 합류합니다.':''}${gift?` (은퇴 위로금 ${won(gift)})`:''}`,'good');
     fanEv(`${p.name} 은퇴식 눈물 났다… 고마웠어요`,'good');toast(`${p.name} 은퇴 수락`);
@@ -571,7 +571,7 @@ function retOffer(pid,coach){
   }
 }
 function legendTag(p){return retNumber(p)?'<span class="tag f" title="원클럽에서 MVP급 활약을 한 선수. 은퇴하면 영구결번 여부를 결정할 수 있어요.">🏛️ 영구결번 후보</span>':legendCand(p)?'<span class="tag" title="원클럽에서 오래 뛴 상징적인 선수. 놓치면 팬과 구단주가 실망합니다.">⭐ 프랜차이즈 레전드</span>':'';}
-function isFranchise(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=6&&ovr(p)>=63;}
+function isFranchise(p){return !!p&&!p.foreign&&!p.asia&&!!p.home&&(p.tyrs||0)>=8&&ovr(p)>=66;}
 function fanEv(text,tone){text=posTag(text);(S.fanEv=S.fanEv||[]).unshift({y:S.year,d:S.phase==='season'?S.day:999,text,tone});if(S.fanEv.length>12)S.fanEv.length=12;}
 const FAN_MOODS=[[80,'열광','#16a34a'],[65,'만족','#22a06b'],[45,'보통','#a17d00'],[30,'불만','#e0701f'],[0,'분노','#c62828']];
 function fanMood(f){return FAN_MOODS.find(m=>f>=m[0]);}
@@ -2346,7 +2346,7 @@ function doOffseason(){
     if(p.age>=40||(p.age>=36&&rand()<0.35)||(p.age>=33&&o<45&&rand()<0.5)){
       if(p.team===S.user)retired.push(p.name);
       if(p.team===S.user&&retNumber(p)){S.fans=clamp(S.fans+3,0,100);retNumAsk(p,'nat');news(`${p.name}, ${T(S.user).name}에서만 ${p.tyrs}년을 뛰고 은퇴합니다. 영구결번 여부를 결정해 주세요.`,'good');}
-      else if(p.team!==null&&(wasStar||(p.home&&(p.tyrs||0)>=10))){const tt=T(p.team);(tt.legends=tt.legends||[]).push({name:p.name,pos:p.pos,yrs:p.tyrs,year:S.year});
+      else if(p.team!==null&&(wasStar||(p.home&&(p.tyrs||0)>=12))){const tt=T(p.team);(tt.legends=tt.legends||[]).push({name:p.name,pos:p.pos,yrs:p.tyrs,year:S.year});
         if(tt.id===S.user){S.fans=clamp(S.fans+3,0,100);news(`${p.name}, ${tt.name}에서 ${p.tyrs}년을 뛰고 은퇴합니다. 성대한 은퇴식을 열었어요.`,'good');}
         else if(o>=60)news(`${tname(tt)}의 레전드 ${p.name} 은퇴`);}
       removeFromTeam(p);S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];continue;
@@ -5556,8 +5556,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-60';
+const APP_VER='2026.12.06-61';
 const CHANGELOG=[
+ {v:'2026.12.06-61',d:'12월 6일',t:'레전드 기준 상향',items:['프랜차이즈 스타·레전드·영구결번 후보 기준 상향']},
  {v:'2026.12.06-60',d:'12월 6일',t:'전력 분석 S등급',items:['전력 분석에 최상위 S등급 추가 (압도적인 전력만)']},
  {v:'2026.12.06-59',d:'12월 6일',t:'결정 결과 카드',items:['돌발 상황 결정 결과를 홈 화면 카드로 표시']},
  {v:'2026.12.06-58',d:'12월 6일',t:'공백 결산 강조',items:['대체 선수 활약 결산을 홈 화면 카드로 표시']},

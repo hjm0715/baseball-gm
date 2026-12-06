@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796526035"></script>
-<script src="firebase-adapter.js?v=1796526035"></script>
-<script src="analytics.js?v=1796526035"></script>
+<script src="config.js?v=1796526784"></script>
+<script src="firebase-adapter.js?v=1796526784"></script>
+<script src="analytics.js?v=1796526784"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -522,6 +522,7 @@ function askSalary(p){
   if(p.team==null&&p.noBid)s*=1-mktDisc(p);
   return Math.max(0.3,r1(s));
 }
+function aiYrs(p){if(p.foreign||p.asia)return 1;const o=ovr(p);let y=wantYears(p)+(faPref(p)==='total'&&rand()<0.4?1:0);if(p.age<=30&&o>=64)y+=ri(0,o>=70?4:o>=67?3:2);else if(p.age<=33&&o>=66)y+=ri(0,1);return clamp(y,1,Math.max(1,Math.min(8,39-p.age)));}
 function wantYears(p){return p.foreign||p.asia?1:p.faGrade?(p.age<=30?4:p.age<=33?3:2):p.age>=34?1:p.age>=31?2:ovr(p)>=68?4:3;}
 function newPlayer(pos,q,o={}){
   const age=o.age??ri(21,34);
@@ -2780,7 +2781,7 @@ function aiBids(){
       const sal=sr(Math.min(askSalary(p)*(ovr(p)>=63&&!isF(p)?1.05+rand()*0.25:1+rand()*0.22),capFor(p)));
       if(foreignRule(t,p,sal,[],pend)||bidRule(t,p,sal))continue;
       if(!p.foreign&&!p.asia&&capPayroll(t)+committed+sal*(p.prev===t.id&&(p.tyrs||0)>=7&&!frEx(t)?0.5:1)>Math.min(CAP*1.02,aiBudget(t)))continue;
-      (p.bids=p.bids||[]).push({t:t.id,sal,yrs:Math.min(5,wantYears(p)+(faPref(p)==='total'&&rand()<0.4?1:0)),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
+      (p.bids=p.bids||[]).push({t:t.id,sal,yrs:aiYrs(p),br:p.foreign||p.asia?0.2:sr(0.25+rand()*0.2),opt:p.foreign||p.asia?sr(0.1+Math.floor(rand()*4)*0.05):undefined});
       committed+=sal;if(isF(p))slotsF--;else slotsD--;pend.push(p);
     }
   }
@@ -2805,7 +2806,7 @@ function aiRaise(){
         if(ns<=x.b.sal||!ok(ns))continue;
         x.b.sal=ns;
         if(dom&&rand()<0.3)x.b.br=Math.min(0.5,sr((x.b.br??0.3)+0.05));
-        if(dom&&rand()<0.2&&x.b.yrs<5)x.b.yrs++;
+        if(dom&&rand()<0.2&&!p.foreign&&!p.asia&&x.b.yrs<Math.min(8,39-p.age))x.b.yrs++;
       }
     }
   }
@@ -5514,8 +5515,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-50';
+const APP_VER='2026.12.06-51';
 const CHANGELOG=[
+ {v:'2026.12.06-51',d:'12월 6일',t:'AI 구단 장기계약',items:['AI 구단도 FA에게 최대 8년 계약 제시']},
  {v:'2026.12.06-50',d:'12월 6일',t:'계약 기간 확대',items:['FA·비FA 다년계약 최대 8년까지 가능']},
  {v:'2026.12.06-49',d:'12월 6일',t:'신구장 보상 · 적립금 정리',items:['신구장 개장 보상 대폭 강화','비정상적으로 불어난 적립금 조정 · 적립 한도 추가']},
  {v:'2026.12.06-48',d:'12월 6일',t:'신구장 비용 조정',items:['신구장 총비용 5000억으로 상향']},

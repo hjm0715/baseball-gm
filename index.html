@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796624287"></script>
-<script src="firebase-adapter.js?v=1796624287"></script>
-<script src="analytics.js?v=1796624287"></script>
+<script src="config.js?v=1796624517"></script>
+<script src="firebase-adapter.js?v=1796624517"></script>
+<script src="analytics.js?v=1796624517"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -4032,17 +4032,21 @@ async function cloudSave(){
   cloud.busy=true;cloud.status='saving';cloudPaint();
   try{
     const zs=LZ.zip(str),v=Date.now().toString(36),parts=Math.ceil(zs.length/CHUNK);
-    for(let i=0;i<parts;i++)await cloud.col.doc('chunk_'+i).set({v,i,s:zs.slice(i*CHUNK,(i+1)*CHUNK)});
-    const t=T(S.user),meta={v,parts,z:1,gid:S.gid,savedAt:S.savedAt||Date.now(),year:S.year,team:t?tname(t):'',gm:S.gm||'',phase:S.phase,rec:t?`${t.w}승 ${t.l}패 ${t.d}무`:''};
+    let rm=null;try{const m=await cloud.col.doc('save_meta').get();rm=m.exists?m.data():null;}catch(e){}
+    if(cloud.bak===undefined){try{const b=await cloud.col.doc('save_bak').get();cloud.bak=b.exists?b.data():null;}catch(e){cloud.bak=null;}}
+    const bk=cloud.bak,used=new Set([rm?(rm.slot||'L'):'',bk?(bk.slot||'L'):'']),slot=['A','B','C'].find(x=>!used.has(x))||'A';
+    for(let i=0;i<parts;i++)await cloud.col.doc('c'+slot+'_'+i).set({v,i,s:zs.slice(i*CHUNK,(i+1)*CHUNK)});
+    if(rm&&rm.v&&(!bk||!rm.gid||rm.gid!==S.gid||(rm.year||0)>(S.year||0)||Date.now()-(bk.savedAt||0)>6*3600e3)){await cloud.col.doc('save_bak').set(rm);cloud.bak=rm;}
+    const t=T(S.user),meta={v,parts,z:1,slot,gid:S.gid,savedAt:S.savedAt||Date.now(),year:S.year,team:t?tname(t):'',gm:S.gm||'',phase:S.phase,rec:t?`${t.w}승 ${t.l}패 ${t.d}무`:''};
     await cloud.col.doc('save_meta').set(meta);
     cloud.meta=meta;cloud.lastStr=str;cloud.lastAt=Date.now();cloud.status='saved';cloud.newer=false;
   }catch(e){cloud.status='error';}
   cloud.busy=false;cloudPaint();
   if(cloud.pending){cloud.pending=false;cloudSchedule();}
 }
-async function cloudFetch(){
-  const m=await cloud.col.doc('save_meta').get();if(!m.exists)return null;
-  const meta=m.data(),snaps=await Promise.all(Array.from({length:meta.parts},(_,i)=>cloud.col.doc('chunk_'+i).get()));
+async function cloudFetch(which){
+  const m=await cloud.col.doc(which||'save_meta').get();if(!m.exists)return null;
+  const meta=m.data(),snaps=await Promise.all(Array.from({length:meta.parts},(_,i)=>cloud.col.doc(meta.slot?'c'+meta.slot+'_'+i:'chunk_'+i).get()));
   let str='';for(const sn of snaps){const d=sn.exists?sn.data():null;if(!d||d.v!==meta.v)throw new Error('incomplete');str+=d.s;}
   if(meta.z){str=LZ.unzip(str);if(!str)throw new Error('corrupt');}
   return {obj:JSON.parse(str),str,meta};
@@ -4054,16 +4058,16 @@ async function cloudInit(){
   let id=null;try{id=await user.id();}catch(e){}
   if(!id){cloud.status='local';cloudPaint();if(!S)render();return;}
   cloud.db=db;cloud.uid=id;
-  try{cloud.col=db.collection('data/users/'+id);const m=await cloud.col.doc('save_meta').get();cloud.meta=m.exists?m.data():null;cloud.status=cloud.meta?'saved':'ready';cloud.lastAt=cloud.meta?cloud.meta.savedAt:0;}
+  try{cloud.col=db.collection('data/users/'+id);const m=await cloud.col.doc('save_meta').get();cloud.meta=m.exists?m.data():null;try{const b=await cloud.col.doc('save_bak').get();cloud.bak=b.exists?b.data():null;}catch(e){}cloud.status=cloud.meta?'saved':'ready';cloud.lastAt=cloud.meta?cloud.meta.savedAt:0;}
   catch(e){cloud.status='error';cloudPaint();if(!S)render();return;}
-  if(S&&cloud.meta&&(cloud.meta.savedAt>(S.savedAt||0)+2000||(cloud.meta.gid&&S.gid&&cloud.meta.gid!==S.gid)||(!cloud.meta.gid&&(cloud.meta.year||0)>(S.year||0))))cloud.newer=true;
+  if(S&&cloud.meta&&(cloud.meta.savedAt>(S.savedAt||0)+2000||(cloud.meta.gid&&S.gid&&cloud.meta.gid!==S.gid)||(!cloud.meta.gid&&((cloud.meta.year||0)>(S.year||0)||(cloud.meta.gm&&S.gm&&cloud.meta.gm!==S.gm)))))cloud.newer=true;
   else if(S&&(!cloud.meta||(S.savedAt||0)>cloud.meta.savedAt+2000))cloudSave();
   render();
 }
-async function cloudLoadNow(){
+async function cloudLoadNow(which){
   if(!cloud.col)return;
   toast('온라인 계정에서 불러오는 중…');
-  try{const r=await cloudFetch();if(!r){toast('클라우드에 저장된 게임이 없어요.');return;}
+  try{const r=await cloudFetch(which);if(!r){toast('클라우드에 저장된 게임이 없어요.');return;}
     cloud.lastStr=r.str;cloud.newer=false;cloud.lastAt=Date.now();cloud.meta=r.meta;ui.tab='home';ui.modal=null;ui.startStep=null;boot({S:r.obj});save();toast(`${r.meta.year} 시즌 ${r.meta.team} 게임을 불러왔어요.`);}
   catch(e){toast('불러오기에 실패했어요. 잠시 후 다시 시도해 주세요.');}
 }
@@ -4344,7 +4348,7 @@ function renderStart(){
   </div></section>
   <main class="wrap stack">
     ${siteLoginCard(true)}
-    ${cloud.meta?`<div class="card cloud-cont"><div class="card-h"><h2>이어서 하기</h2><span class="muted small">온라인 계정에 저장된 게임</span></div><p style="margin:0 0 10px">${cloudMetaText(cloud.meta)}</p><button class="btn primary" data-act="cloudLoad">이어서 하기</button></div>`
+    ${cloud.meta?`<div class="card cloud-cont"><div class="card-h"><h2>이어서 하기</h2><span class="muted small">온라인 계정에 저장된 게임</span></div><p style="margin:0 0 10px">${cloudMetaText(cloud.meta)}</p><button class="btn primary" data-act="cloudLoad">이어서 하기</button>${cloud.bak&&cloud.bak.v&&cloud.bak.v!==cloud.meta.v?`<p class="small muted" style="margin:10px 0 6px">🛟 백업: ${cloudMetaText(cloud.bak)}</p><button class="btn sm" data-act="cloudLoadBak">백업 불러오기</button>`:''}</div>`
       :`<p class="muted small" style="margin:0">${cloud.status==='checking'?'저장된 게임을 찾는 중이에요…':cloud.status==='local'?'게임은 자동으로 저장돼요. 구단 운영 탭에서 구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요.':''}</p>`}
     <div class="card"><div class="card-h"><h2>맡을 구단을 고르세요</h2><span class="muted small">구단과 선수는 모두 가상입니다 · 이름과 색으로 어느 구단인지 떠올려 보세요</span></div>
       <div class="team-grid">${L.teams.map((t,i)=>`<button class="team-card" data-act="startPick" data-arg="${i}" aria-pressed="${sel===i}">${`<span class="tchip lg" style="--tc:${t.color};--tx:${inkFor(t.color)}">${t.short}</span>`}<div><b>${t.city} ${t.name}</b><span>${stars(strengths[i])} · 전력 ${strengths[i].toFixed(1)}</span></div></button>`).join('')}</div>
@@ -5293,7 +5297,7 @@ function renderOffice(){
     <div class="cloud-box"><span id="cloudDot" class="cloud-dot ${cloud.status}" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>온라인 계정 저장</b><div id="cloudStat" class="small muted">${esc(cloudStatusText())}</div>
       <div class="small muted" style="margin-top:4px">구글로 로그인하면 어느 기기에서든 같은 게임을 이어서 할 수 있어요. 로그인하지 않으면 이 브라우저에서만 이어집니다. 세이브는 나만 볼 수 있어요.</div></div>
       ${window.gmSiteLogin?`<div style="margin-top:8px">${window.gmSiteUser&&window.gmSiteUser.google?`<span class="small">구글 계정 연결됨${window.gmSiteUser.name?' · '+esc(window.gmSiteUser.name):''}</span> <button class="btn sm" data-act="siteLogout" style="margin-left:6px">로그아웃</button>`:`<button class="gbtn" data-act="siteLogin">${G_SVG}Google로 로그인해서 다른 기기에서도 이어하기</button>`}</div>`:''}
-      ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button><button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button></span>`:''}</div>
+      ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button><button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button></span>${cloud.bak&&cloud.bak.v?`<div class="small" style="margin-top:8px">🛟 계정 백업: ${cloudMetaText(cloud.bak)} <button class="btn sm" data-act="cloudLoadBak">백업 불러오기</button></div>`:''}`:''}</div>
     <p class="muted small" style="margin:12px 0 8px">로그인 없이 옮기려면 저장 코드를 복사해 두었다가 아래 칸에 붙여넣고 불러오세요.</p>
     <textarea id="saveCode" class="inp" rows="3" placeholder="저장 코드를 붙여넣으세요" style="font-family:var(--f-mono);font-size:11px"></textarea>
     <div class="btn-group" style="margin-top:8px"><button class="btn" data-act="export">저장 코드 복사</button><button class="btn" data-act="import">불러오기</button>
@@ -5657,6 +5661,7 @@ function act(a,v,el,e){
     case 'import':{try{const o=importCode(document.getElementById('saveCode').value);ui.tab='home';ui.modal=null;ui.startStep=null;ui.msg='';boot({S:o});save();toast(`${tname(T(S.user))} 게임을 불러왔습니다.`);}catch(err){ui.msg='저장 코드를 읽을 수 없습니다. 코드 전체를 정확히 붙여넣었는지 확인하세요.';render();}return;}
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
+    case 'cloudLoadBak':if(!cloud.bak||!confirm(`계정 백업을 불러올까요?\n${cloud.bak.year} 시즌 · ${cloud.bak.team} · ${cloud.bak.gm} 단장\n\n지금 게임은 백업으로 옮겨져서 다시 되돌릴 수 있어요.`))return;cloudLoadNow('save_bak');return;
     case 'siteLogin':if(window.gmSiteLogin)window.gmSiteLogin();return;
     case 'siteLogout':{const lo=window.gmSiteLogout||(window.firebase&&window.firebase.auth?()=>window.firebase.auth().signOut():null);if(!lo){toast('잠시 후 다시 눌러 주세요. 새로고침(Ctrl+F5)하면 해결될 수 있어요.');return;}
       if(!confirm('로그아웃할까요?\n\n게임은 구글 계정에 저장돼 있어서, 다시 로그인하면 이어서 할 수 있어요. 로그아웃하면 이 기기에서는 게임 화면이 지워져요.'))return;
@@ -5737,8 +5742,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.07-80';
+const APP_VER='2026.12.07-81';
 const CHANGELOG=[
+ {v:'2026.12.07-81',d:'12월 7일',t:'계정 저장 백업',items:['계정 저장 자동 백업 추가','저장 중 끊겨도 데이터가 깨지지 않게 개선']},
  {v:'2026.12.07-80',d:'12월 7일',t:'저장 안정화',items:['저장 데이터가 덮어써지는 문제 수정']},
  {v:'2026.12.06-79',d:'12월 6일',t:'순위 싸움',items:['시즌 막판 순위 경쟁 강화','매직넘버·트래직넘버 표시','순위 변동 소식 추가']},
  {v:'2026.12.06-78',d:'12월 6일',t:'연봉 조정',items:['기존 선수 재계약 연봉 인상폭 축소','FA 시장 이동 활성화']},

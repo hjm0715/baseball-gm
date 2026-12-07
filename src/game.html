@@ -3752,6 +3752,9 @@ function save(){if(!S||window.__staleLock)return;
   S.savedAt=Date.now();let str;try{str=JSON.stringify(S);}catch(e){return;}
   const ok=lsWrite(str);if(ok){_myAt=S.savedAt;try{localStorage.setItem(LS_AT,String(_myAt));}catch(e){}}if(!ok&&!ui.saveFail){ui.saveFail=true;setTimeout(()=>{try{render();}catch(e){}},0);}else if(ok&&ui.saveFail){ui.saveFail=false;}
   cloudSchedule();}
+const IN_APP=(()=>{try{const u=navigator.userAgent||'';return /KAKAOTALK/i.test(u)?'kakao':/NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\//i.test(u)?'app':'';}catch(e){return '';}})();
+function inAppBar(){if(!IN_APP||ui.inAppHide)return '';
+  return `<div class="guest-bar" role="alert" style="background:#7a1f1f;color:#fff"><span>⚠️ <b>${IN_APP==='kakao'?'카카오톡':'앱'} 안의 브라우저로 열려 있어요.</b> 이 화면에서는 창을 닫으면 저장이 사라지거나 구글 로그인이 안 될 수 있어요. 크롬·사파리 같은 기본 브라우저로 열어 주세요.</span>${IN_APP==='kakao'?'<button class="btn sm" data-act="openExt" style="background:#fff;color:#000">기본 브라우저로 열기</button>':''}<button class="btn sm" data-act="inAppHide" style="background:transparent;color:#fff;border-color:#fff">닫기</button></div>`;}
 function saveFailBar(){return ui.saveFail?`<div class="guest-bar" role="alert"><span>⚠️ <b>이 브라우저의 저장 공간이 가득 차서 게임을 저장하지 못했어요.</b> 지금 바로 구글 로그인을 하거나, 시스템 탭에서 저장 코드를 복사해 백업해 주세요.</span>${siteOn()&&!siteG()?`<button class="gbtn sm" data-act="siteLogin">${G_SVG}지금 로그인</button>`:''}</div>`:'';}
 /* ---------- Claude 계정 클라우드 저장 ---------- */
 /* ---------- 랭킹 (명예의 전당) & 성적 공유 ---------- */
@@ -4262,7 +4265,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${saveFailBar()}${guestBar()}${ui.tab==='home'?tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -4300,7 +4303,7 @@ function renderStart(){
   const strengths=L.teams.map(t=>{const prev=S;S=L;const s=strength(t);S=prev;return s;});
   const sorted=[...strengths].sort((a,b)=>b-a);
   const stars=s=>{const r=sorted.indexOf(s);return r<2?'우승 후보':r<5?'중위권':r<8?'다크호스':'리빌딩';};
-  return `<section class="hero"><div class="hero-in">
+  return `${inAppBar()}<section class="hero"><div class="hero-in">
     <div class="lights"><i></i><i></i><i></i></div>
     <h1>야구 단장실</h1>
     <p>10개 구단, 144경기 정규시즌, 와일드카드부터 한국시리즈까지. 단장으로서 타순과 마운드를 짜고, 트레이드와 FA, 신인 드래프트로 구단을 우승으로 이끄세요. 구단주의 신뢰를 잃으면 해임됩니다.</p>
@@ -5620,6 +5623,8 @@ function act(a,v,el,e){
     case 'import':{try{const o=importCode(document.getElementById('saveCode').value);ui.tab='home';ui.modal=null;ui.startStep=null;ui.msg='';boot({S:o});save();toast(`${tname(T(S.user))} 게임을 불러왔습니다.`);}catch(err){ui.msg='저장 코드를 읽을 수 없습니다. 코드 전체를 정확히 붙여넣었는지 확인하세요.';render();}return;}
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
+    case 'openExt':location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);return;
+    case 'inAppHide':ui.inAppHide=1;render();return;
     case 'cloudLoadBak':if(!cloud.bak||!confirm(`계정 백업을 불러올까요?\n${cloud.bak.year} 시즌 · ${cloud.bak.team} · ${cloud.bak.gm} 단장\n\n지금 게임은 백업으로 옮겨져서 다시 되돌릴 수 있어요.`))return;cloudLoadNow('save_bak');return;
     case 'siteLogin':if(window.gmSiteLogin)window.gmSiteLogin();return;
     case 'siteLogout':{const lo=window.gmSiteLogout||(window.firebase&&window.firebase.auth?()=>window.firebase.auth().signOut():null);if(!lo){toast('잠시 후 다시 눌러 주세요. 새로고침(Ctrl+F5)하면 해결될 수 있어요.');return;}
@@ -5701,8 +5706,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.07-81';
+const APP_VER='2026.12.07-82';
 const CHANGELOG=[
+ {v:'2026.12.07-82',d:'12월 7일',t:'저장 안내',items:['카카오톡 등 앱 내 브라우저 접속 시 저장 주의 안내']},
  {v:'2026.12.07-81',d:'12월 7일',t:'계정 저장 백업',items:['계정 저장 자동 백업 추가','저장 중 끊겨도 데이터가 깨지지 않게 개선']},
  {v:'2026.12.07-80',d:'12월 7일',t:'저장 안정화',items:['저장 데이터가 덮어써지는 문제 수정']},
  {v:'2026.12.06-79',d:'12월 6일',t:'순위 싸움',items:['시즌 막판 순위 경쟁 강화','매직넘버·트래직넘버 표시','순위 변동 소식 추가']},

@@ -15,9 +15,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796539431"></script>
-<script src="firebase-adapter.js?v=1796539431"></script>
-<script src="analytics.js?v=1796539431"></script>
+<script src="config.js?v=1796624287"></script>
+<script src="firebase-adapter.js?v=1796624287"></script>
+<script src="analytics.js?v=1796624287"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3781,9 +3781,17 @@ function lsWrite(str){
   try{localStorage.removeItem(LS_KEY);localStorage.setItem(LS_KEY,z);return true;}catch(e){}
   return false;}
 function lsRead(){let raw=null;try{raw=localStorage.getItem(LS_KEY);}catch(e){return null;}if(!raw)return null;if(raw.startsWith('LZ1:')){const u=LZ.unzip(raw.slice(4));return u||null;}return raw;}
-let _saveT=null;
-function save(){if(!S)return;S.savedAt=Date.now();let str;try{str=JSON.stringify(S);}catch(e){return;}
-  const ok=lsWrite(str);if(!ok&&!ui.saveFail){ui.saveFail=true;setTimeout(()=>{try{render();}catch(e){}},0);}else if(ok&&ui.saveFail){ui.saveFail=false;}
+let _saveT=null,_myAt=0;
+const LS_AT=LS_KEY+'_at';
+function lsAt(){try{return +localStorage.getItem(LS_AT)||0;}catch(e){return 0;}}
+function staleLock(){if(window.__staleLock)return;window.__staleLock=1;window.__updLock=window.__updLock||{stale:1};
+  try{clearTimeout(cloud.timer);}catch(e){}updLockShow();}
+try{addEventListener('storage',e=>{if(e.key===LS_AT&&S&&_myAt&&(+e.newValue||0)>_myAt+500)staleLock();});}catch(e){}
+function save(){if(!S||window.__staleLock)return;
+  if(_myAt&&lsAt()>_myAt+500){staleLock();return;}
+  if(!S.gid)S.gid='g'+Date.now().toString(36)+Math.floor(rand()*1e6).toString(36);
+  S.savedAt=Date.now();let str;try{str=JSON.stringify(S);}catch(e){return;}
+  const ok=lsWrite(str);if(ok){_myAt=S.savedAt;try{localStorage.setItem(LS_AT,String(_myAt));}catch(e){}}if(!ok&&!ui.saveFail){ui.saveFail=true;setTimeout(()=>{try{render();}catch(e){}},0);}else if(ok&&ui.saveFail){ui.saveFail=false;}
   cloudSchedule();}
 function saveFailBar(){return ui.saveFail?`<div class="guest-bar" role="alert"><span>⚠️ <b>이 브라우저의 저장 공간이 가득 차서 게임을 저장하지 못했어요.</b> 지금 바로 구글 로그인을 하거나, 시스템 탭에서 저장 코드를 복사해 백업해 주세요.</span>${siteOn()&&!siteG()?`<button class="gbtn sm" data-act="siteLogin">${G_SVG}지금 로그인</button>`:''}</div>`:'';}
 /* ---------- 온라인 계정 클라우드 저장 ---------- */
@@ -4016,12 +4024,16 @@ try{document.addEventListener('visibilitychange',()=>{if(document.visibilityStat
 async function cloudSave(){
   if(!cloud.col||!S)return;
   if(cloud.busy){cloud.pending=true;return;}
+  if(cloud.newer||window.__staleLock)return;
+  if(!S.gid)S.gid='g'+Date.now().toString(36)+Math.floor(rand()*1e6).toString(36);
   const str=JSON.stringify(S);if(str===cloud.lastStr)return;
+  try{const m=await cloud.col.doc('save_meta').get(),rm=m.exists?m.data():null;
+    if(rm&&rm.savedAt>(cloud.lastAt||0)+2000&&((rm.gid&&rm.gid!==S.gid)||rm.savedAt>(S.savedAt||0)+2000||(rm.year||0)>(S.year||0))){cloud.meta=rm;cloud.newer=true;cloudPaint();try{render();}catch(e){}return;}}catch(e){}
   cloud.busy=true;cloud.status='saving';cloudPaint();
   try{
     const zs=LZ.zip(str),v=Date.now().toString(36),parts=Math.ceil(zs.length/CHUNK);
     for(let i=0;i<parts;i++)await cloud.col.doc('chunk_'+i).set({v,i,s:zs.slice(i*CHUNK,(i+1)*CHUNK)});
-    const t=T(S.user),meta={v,parts,z:1,savedAt:S.savedAt||Date.now(),year:S.year,team:t?tname(t):'',gm:S.gm||'',phase:S.phase,rec:t?`${t.w}승 ${t.l}패 ${t.d}무`:''};
+    const t=T(S.user),meta={v,parts,z:1,gid:S.gid,savedAt:S.savedAt||Date.now(),year:S.year,team:t?tname(t):'',gm:S.gm||'',phase:S.phase,rec:t?`${t.w}승 ${t.l}패 ${t.d}무`:''};
     await cloud.col.doc('save_meta').set(meta);
     cloud.meta=meta;cloud.lastStr=str;cloud.lastAt=Date.now();cloud.status='saved';cloud.newer=false;
   }catch(e){cloud.status='error';}
@@ -4044,7 +4056,7 @@ async function cloudInit(){
   cloud.db=db;cloud.uid=id;
   try{cloud.col=db.collection('data/users/'+id);const m=await cloud.col.doc('save_meta').get();cloud.meta=m.exists?m.data():null;cloud.status=cloud.meta?'saved':'ready';cloud.lastAt=cloud.meta?cloud.meta.savedAt:0;}
   catch(e){cloud.status='error';cloudPaint();if(!S)render();return;}
-  if(S&&cloud.meta&&cloud.meta.savedAt>(S.savedAt||0)+2000)cloud.newer=true;
+  if(S&&cloud.meta&&(cloud.meta.savedAt>(S.savedAt||0)+2000||(cloud.meta.gid&&S.gid&&cloud.meta.gid!==S.gid)||(!cloud.meta.gid&&(cloud.meta.year||0)>(S.year||0))))cloud.newer=true;
   else if(S&&(!cloud.meta||(S.savedAt||0)>cloud.meta.savedAt+2000))cloudSave();
   render();
 }
@@ -4052,7 +4064,7 @@ async function cloudLoadNow(){
   if(!cloud.col)return;
   toast('온라인 계정에서 불러오는 중…');
   try{const r=await cloudFetch();if(!r){toast('클라우드에 저장된 게임이 없어요.');return;}
-    cloud.lastStr=r.str;cloud.newer=false;ui.tab='home';ui.modal=null;ui.startStep=null;boot({S:r.obj});save();toast(`${r.meta.year} 시즌 ${r.meta.team} 게임을 불러왔어요.`);}
+    cloud.lastStr=r.str;cloud.newer=false;cloud.lastAt=Date.now();cloud.meta=r.meta;ui.tab='home';ui.modal=null;ui.startStep=null;boot({S:r.obj});save();toast(`${r.meta.year} 시즌 ${r.meta.team} 게임을 불러왔어요.`);}
   catch(e){toast('불러오기에 실패했어요. 잠시 후 다시 시도해 주세요.');}
 }
 function cloudMetaText(m){return `${m.year} 시즌 · ${esc(m.team)} · ${esc(m.gm)} 단장${m.rec?' · '+esc(m.rec):''} · ${new Date(m.savedAt).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 저장`;}
@@ -4091,7 +4103,7 @@ function siteLoginChip(){
   return siteG()?`<div class="hstat" title="구글 계정에 자동 저장 중"><b style="font-size:13px">☁️ 저장 중</b><span>${esc(window.gmSiteUser.name||'구글 계정')} · <button class="link" data-act="siteLogout" style="font-size:11px">로그아웃</button></span></div>`
     :`<div class="hstat" style="justify-content:center"><button class="gbtn sm" data-act="siteLogin" title="구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요">${G_SVG}로그인</button></div>`;
 }
-function cloudBanner(){return cloud.newer&&cloud.meta?`<div class="cloud-banner"><span>온라인 계정에 더 최근 저장이 있어요: ${cloudMetaText(cloud.meta)}</span><span class="btn-group"><button class="btn sm primary" data-act="cloudLoad">불러오기</button><button class="btn sm" data-act="cloudDismiss">지금 게임 유지</button></span></div>`:'';}
+function cloudBanner(){return cloud.newer&&cloud.meta?`<div class="cloud-banner"><span>온라인 계정에 이 기기와 다른(더 최근) 저장이 있어요: ${cloudMetaText(cloud.meta)}</span><span class="btn-group"><button class="btn sm primary" data-act="cloudLoad">불러오기</button><button class="btn sm" data-act="cloudDismiss">지금 게임 유지</button></span></div>`:'';}
 function exportCode(){return btoa(unescape(encodeURIComponent(JSON.stringify(S))));}
 function importCode(c){const o=JSON.parse(decodeURIComponent(escape(atob(c.trim()))));if(!o||!o.teams||!o.players)throw new Error('bad');return o;}
 
@@ -5379,6 +5391,7 @@ function act(a,v,el,e){
     case 'gmRaise':ui.gmRaise=!!el.checked;render();return;
     case 'signGM':{
       if(ui.startTeam===null)return;
+      if(cloud.meta&&!confirm(`계정에 저장된 게임이 있어요.\n${cloud.meta.year} 시즌 · ${cloud.meta.team} · ${cloud.meta.gm} 단장\n\n새로 시작하면 이 게임을 덮어쓰게 돼요. 새로 시작할까요?`))return;
       S=ui.preview;S.user=ui.startTeam;S.gm=ui.gmName||'초보';
       const t=T(S.user);if(ui.cityIn!=null)t.city=ui.cityIn;if(ui.nameIn)t.name=ui.nameIn;
       const tm=gmTerms(ui.gmPick||'std',ui.gmRaise);
@@ -5656,7 +5669,7 @@ function act(a,v,el,e){
       return;}
     case 'loginLater':try{localStorage.setItem('gm_login_later',String(Date.now()));}catch(e){}toast('3일 뒤에 다시 알려드릴게요. 상단의 로그인 버튼으로 언제든 로그인할 수 있어요.');render();return;
     case 'cloudSaveNow':clearTimeout(cloud.timer);cloud.lastStr='';cloudSave();toast('온라인 계정에 저장합니다.');return;
-    case 'cloudDismiss':cloud.newer=false;render();cloudSave();return;
+    case 'cloudDismiss':if(cloud.meta&&!confirm('계정에 저장된 게임을 지금 이 기기의 게임으로 덮어써요. 계정에 있던 진행 상황은 사라져요. 계속할까요?'))return;cloud.newer=false;cloud.lastAt=Date.now();render();cloudSave();return;
     case 'newgameGo':S=null;ui.confirm=null;ui.preview=buildLeague();ui.startTeam=null;ui.tab='home';try{localStorage.removeItem(LS_KEY);}catch(err){}render();return;
     case 'autoLU':S.luMode='auto';autoDaily(T(S.user));toast('최적 라인업으로 편성했어요. 이제 매 경기 자동으로 편성해요.');commit();return;
     case 'luAutoOn':S.luMode='auto';autoDaily(T(S.user));toast('매 경기 자동 편성으로 돌아갔어요.');commit();return;
@@ -5687,9 +5700,11 @@ document.addEventListener('input',e=>{if(e.target.id==='gmName')ui.gmName=e.targ
 /* ---------- boot ---------- */
 try{window.claude?.hot?.snapshot?.(()=>({S,tab:ui.tab}));}catch(e){}
 function boot(data){
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});}catch(e){}
   if(data&&data.S){S=data.S;if(data.tab)ui.tab=data.tab;}
   else{try{const raw=lsRead();if(raw)S=JSON.parse(raw);}catch(e){S=null;}}
   if(S&&(!S.teams||S.user==null))S=null;
+  _myAt=S?Math.max(S.savedAt||0,lsAt()):0;
   if(S&&S.inv&&!S.inv.fixDep){S.inv.fixDep=1;const cap=100+80*((S.history||[]).length),f=S.inv.fund||0;if(f>cap){(S.news=S.news||[]).unshift({y:S.year,d:'알림',t:`🏦 신구장 적립금이 재임 기간에 비해 비정상적으로 많아 ${won(cap)}으로 조정했어요 (기존 ${won(f)}).`,k:''});S.inv.fund=cap;}S.inv.dep=Math.max(S.inv.dep||0,S.inv.fund||0);}
   if(S&&S.loan&&S.loan.bal>0){S.cash=r1(S.cash-S.loan.bal);(S.news=S.news||[]).unshift({y:S.year,d:'알림',t:`🏦 은행 대출 제도가 없어지면서 남은 대출 ${won(S.loan.bal)}을 운영 자금으로 정산했어요.`,k:''});S.loan=null;}
   if(S&&S.players){for(const p of Object.values(S.players))if(!p.throws)assignHands(p);}
@@ -5722,8 +5737,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.06-79';
+const APP_VER='2026.12.07-80';
 const CHANGELOG=[
+ {v:'2026.12.07-80',d:'12월 7일',t:'저장 안정화',items:['저장 데이터가 덮어써지는 문제 수정']},
  {v:'2026.12.06-79',d:'12월 6일',t:'순위 싸움',items:['시즌 막판 순위 경쟁 강화','매직넘버·트래직넘버 표시','순위 변동 소식 추가']},
  {v:'2026.12.06-78',d:'12월 6일',t:'연봉 조정',items:['기존 선수 재계약 연봉 인상폭 축소','FA 시장 이동 활성화']},
  {v:'2026.12.06-77',d:'12월 6일',t:'AI 구단 보강',items:['AI 구단이 약한 포지션 위주로 보강']},
@@ -5831,7 +5847,7 @@ function updLockShow(){
   if(document.getElementById('updLock'))return;const j=window.__updLock||{};
   const b=document.createElement('div');b.id='updLock';
   b.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px';
-  b.innerHTML=`<div class="card" style="max-width:380px;width:100%;text-align:center;padding:22px 18px"><div style="font-size:34px">🆕</div><h3 style="margin:6px 0">새 업데이트가 나왔어요</h3>${j.t?`<div class="muted small" style="margin-bottom:6px">${esc(j.t)}</div>`:''}<div class="small" style="margin-bottom:14px">새로고침해야 계속 플레이할 수 있어요.<br>진행 상황은 저장돼 있어요.</div><button class="btn primary" id="updReload" style="width:100%">새로고침</button></div>`;
+  b.innerHTML=`<div class="card" style="max-width:380px;width:100%;text-align:center;padding:22px 18px"><div style="font-size:34px">🆕</div><h3 style="margin:6px 0">${j.stale?'다른 창에서 게임이 진행됐어요':'새 업데이트가 나왔어요'}</h3>${j.t?`<div class="muted small" style="margin-bottom:6px">${esc(j.t)}</div>`:''}<div class="small" style="margin-bottom:14px">${j.stale?'이 창의 게임은 예전 상태라, 최신 저장을 지키기 위해 멈췄어요.<br>새로고침하면 최신 진행 상황으로 이어서 할 수 있어요.':'새로고침해야 계속 플레이할 수 있어요.<br>진행 상황은 저장돼 있어요.'}</div><button class="btn primary" id="updReload" style="width:100%">새로고침</button></div>`;
   document.body.appendChild(b);
   b.querySelector('#updReload').onclick=()=>location.reload();
 }
@@ -5839,7 +5855,6 @@ function pollVersion(){
   if(!/github\.io$/.test(location.hostname))return;
   const chk=()=>{if(window.__updLock)return;fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
     if(!j||!j.v||window.__updLock||String(j.v).localeCompare(APP_VER,undefined,{numeric:true})<=0)return;
-    try{save();}catch(e){}
     window.__updLock=j;try{if(typeof stopAuto==='function')stopAuto();}catch(e){}updLockShow();
   }).catch(()=>{});};
   setTimeout(chk,8000);setInterval(chk,60000);

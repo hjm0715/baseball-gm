@@ -28,6 +28,20 @@ head='''<!doctype html>
 <meta name="google-site-verification" content="9ZmrHLt9TmBhDECnWChvobTRk0gwQt_MeZTBHHliSsw" />
 <link rel="canonical" href="https://hjm0715.github.io/baseball-gm/">
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
+<meta property="og:site_name" content="야구 단장실">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://hjm0715.github.io/baseball-gm/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="야구 단장실 - 무료 웹 야구 단장 게임">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="야구 단장실 - 내가 만드는 프로야구 구단">
+<meta name="twitter:description" content="FA, 트레이드, 드래프트, 감독 계약까지. 구단주에게 잘리지 않고 왕조를 세워 보세요.">
+<meta name="twitter:image" content="https://hjm0715.github.io/baseball-gm/og.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="야구 단장실">
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">

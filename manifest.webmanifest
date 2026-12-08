@@ -1,0 +1,24 @@
+{
+ "name": "야구 단장실 - 야구 단장 게임",
+ "short_name": "야구 단장실",
+ "description": "프로야구 구단 단장이 되어 FA, 트레이드, 드래프트까지 운영하는 무료 웹 야구 매니지먼트 게임",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#0d2a1c",
+ "theme_color": "#0b2a5b",
+ "lang": "ko",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

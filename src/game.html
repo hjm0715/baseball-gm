@@ -4356,6 +4356,7 @@ function renderStart(){
     <div class="lights"><i></i><i></i><i></i></div>
     <h1>야구 단장실</h1>
     <p>10개 구단, 144경기 정규시즌, 와일드카드부터 한국시리즈까지. 단장으로서 타순과 마운드를 짜고, 트레이드와 FA, 신인 드래프트로 구단을 우승으로 이끄세요. 구단주의 신뢰를 잃으면 해임됩니다.</p>
+    <p style="margin-top:12px"><button class="btn sm" data-act="shareGame" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.5)">📣 친구에게 게임 알려주기</button></p>
   </div></section>
   <main class="wrap stack">
     ${siteLoginCard(true)}
@@ -5308,6 +5309,7 @@ function renderOffice(){
     <div class="cloud-box"><span id="cloudDot" class="cloud-dot ${cloud.status}" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>Claude 계정 저장</b><div id="cloudStat" class="small muted">${esc(cloudStatusText())}</div>
       <div class="small muted" style="margin-top:4px">claude.ai에 구글 계정 등으로 로그인한 상태라면, 어느 기기에서든 이 링크를 열어 같은 게임을 이어서 할 수 있어요. 세이브는 내 계정 전용이라 게임을 공유해도 다른 사람은 볼 수 없어요.</div></div>
       ${window.gmSiteLogin?`<div style="margin-top:8px">${window.gmSiteUser&&window.gmSiteUser.google?`<span class="small">구글 계정 연결됨${window.gmSiteUser.name?' · '+esc(window.gmSiteUser.name):''}</span> <button class="btn sm" data-act="siteLogout" style="margin-left:6px">로그아웃</button>`:`<button class="gbtn" data-act="siteLogin">${G_SVG}Google로 로그인해서 다른 기기에서도 이어하기</button>`}</div>`:''}
+      <div style="margin:0 0 8px"><button class="btn sm" data-act="shareGame">📣 친구에게 게임 알려주기</button></div>
       ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button><button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button></span>${saveHistHtml()}`:''}</div>
     <p class="muted small" style="margin:12px 0 8px">로그인 없이 옮기려면 저장 코드를 복사해 두었다가 아래 칸에 붙여넣고 불러오세요.</p>
     <textarea id="saveCode" class="inp" rows="3" placeholder="저장 코드를 붙여넣으세요" style="font-family:var(--f-mono);font-size:11px"></textarea>
@@ -5672,6 +5674,11 @@ function act(a,v,el,e){
     case 'import':{try{const o=importCode(document.getElementById('saveCode').value);ui.tab='home';ui.modal=null;ui.startStep=null;ui.msg='';boot({S:o});save();toast(`${tname(T(S.user))} 게임을 불러왔습니다.`);}catch(err){ui.msg='저장 코드를 읽을 수 없습니다. 코드 전체를 정확히 붙여넣었는지 확인하세요.';render();}return;}
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
+    case 'shareGame':{const url='https://hjm0715.github.io/baseball-gm/',t=S&&S.teams?T(S.user):null;
+      const text=t?`야구 단장실에서 ${tname(t)} 단장 ${(()=>{try{return gmYear();}catch(e){return 1;}})()}년째! 너도 구단 하나 맡아 봐 ⚾`:'내가 프로야구 단장이 된다면? 무료 야구 단장 게임 ⚾';
+      try{gmTrack('share_game',{});}catch(e){}
+      if(navigator.share){navigator.share({title:'야구 단장실',text,url}).catch(()=>{});return;}
+      const full=text+'\n'+url;(navigator.clipboard?navigator.clipboard.writeText(full):Promise.reject()).then(()=>toast('링크를 복사했어요. 카톡이나 커뮤니티에 붙여넣어 주세요!')).catch(()=>{prompt('아래 링크를 복사해 주세요',url);});return;}
     case 'cloudLoadHist':{const m=(cloud.hist||[])[+v];if(m)cloudLoadMeta(m,'저장 기록');return;}
     case 'localAutoLoad':case 'localPrevLoad':{const key=LS_KEY+(a==='localAutoLoad'?'_auto':'_prev');let raw=null;try{raw=localStorage.getItem(key);}catch(e){}if(!raw)return;const str=raw.startsWith('LZ1:')?LZ.unzip(raw.slice(4)):raw;let o=null;try{o=JSON.parse(str);}catch(e){}if(!o||!o.teams){toast('백업을 읽지 못했어요.');return;}
       const t=o.teams.find(x=>x.id===o.user)||{};if(!confirm(`이 기기 백업을 불러올까요?\n${o.year} 시즌 · ${t.w||0}승 ${t.l||0}패 · ${o.gm||''} 단장\n\n지금 게임은 '이 기기 백업'과 계정 백업에 남겨 둬서 다시 되돌릴 수 있어요.`))return;
@@ -5761,8 +5768,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.07-84';
+const APP_VER='2026.12.08-85';
 const CHANGELOG=[
+ {v:'2026.12.08-85',d:'12월 8일',t:'공유',items:['친구에게 게임 알려주기 버튼 추가','홈 화면에 앱처럼 설치 가능']},
  {v:'2026.12.07-84',d:'12월 7일',t:'저장 보호 강화',items:['진행이 더 많은 저장만 계정에 저장','시즌 단계별 저장 기록·백업 추가','손상된 저장 자동 복구']},
  {v:'2026.12.07-83',d:'12월 7일',t:'저장 안전장치',items:['예전 진행을 실수로 불러오지 않도록 비교 안내 추가']},
  {v:'2026.12.07-82',d:'12월 7일',t:'저장 안내',items:['카카오톡 등 앱 내 브라우저 접속 시 저장 주의 안내']},

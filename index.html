@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796702024"></script>
-<script src="firebase-adapter.js?v=1796702024"></script>
-<script src="analytics.js?v=1796702024"></script>
+<script src="config.js?v=1796703823"></script>
+<script src="firebase-adapter.js?v=1796703823"></script>
+<script src="analytics.js?v=1796703823"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2013,6 +2013,9 @@ function simDay(){
   if(S.day%5===0){try{const r=standings().indexOf(T(S.user))+1;S.rkHist=(S.rkHist&&S.rkHist.y===S.year)?S.rkHist:{y:S.year,a:[]};S.rkHist.a.push({d:S.day,r});if(S.rkHist.a.length>12)S.rkHist.a.shift();}catch(e){}}
   if(S.day%10===9)hotSeatCheck();
   try{raceTick();}catch(e){console.warn(e);}
+  if(S.day===10)S.cashMark={d:10,c:S.cash};
+  if((S.day===40||S.day===80)&&S.cashMark&&S.cashMark.d<S.day){const sl=(S.cash-S.cashMark.c)/(S.day-S.cashMark.d),proj=S.cash+sl*(144-S.day);
+    if(proj<0)news(`💸 재무팀 보고: 지금 추세면 시즌이 끝날 때 운영 자금이 약 ${won(Math.round(proj))}로 적자예요. 입장권 가격, 연봉이 큰 벤치 선수 정리, 불필요한 투자 축소를 검토해 보세요.`,'bad');}
   if(S.day===14||S.day===59){try{genSeasonReqs();}catch(e){console.warn(e);}}
   try{sreqTick();}catch(e){}
   (S.fanHist=S.fanHist||[]).push(Math.round(S.fans*10)/10);if(S.fanHist.length>60)S.fanHist.shift();
@@ -2275,7 +2278,7 @@ function enterReview(){
   }
   {const nsB=S.inv&&S.inv.ns&&(!S.inv.ns.done||S.inv.ns.done===S.year);
   if(nsB&&S.cash<0){const d=S.cash<-30?6:3;delta-=d;lines.push(`신구장 공사 중 적자 (구단주가 양해) -${d}`);}
-  else if(S.cash<-30){delta-=22;lines.push('운영 자금 대규모 적자 -22');}else if(S.cash<0){delta-=12;lines.push('운영 자금 적자 -12');}
+  else if(S.cash<-30){const d=gmYear()===1?11:22;delta-=d;lines.push(`운영 자금 대규모 적자 -${d}${gmYear()===1?' (첫 시즌이라 구단주가 일부 양해)':''}`);}else if(S.cash<0){const d=gmYear()===1?6:12;delta-=d;lines.push(`운영 자금 적자 -${d}${gmYear()===1?' (첫 시즌이라 구단주가 일부 양해)':''}`);}
   else if(S.cash-loanBal()>60){delta+=2;lines.push('흑자 운영 +2');}}
   if(delta>18){lines.push(`한 시즌 신뢰 상승 한도 +18 (원래 +${delta})`);delta=18;}
   {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot'&&!x.reb).length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
@@ -3276,7 +3279,7 @@ const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 
   {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
   {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
 const BC_BASE=46;
-function opsDay(){return 0.42+Math.min(0.30,(S.history||[]).length*0.02);}
+function opsDay(){return 0.32+Math.min(0.30,(S.history||[]).length*0.02);}
 function tenY(){return (S.history||[]).length;}
 function fixedCosts(){const y=tenY(),pay=cashPay(T(S.user));const ins=r1(1+pay*0.05),fac=nsOpen()?0:r1(Math.min(12,y*0.7)),trv=r1(Math.min(5,1.5+y*0.25));return {ins,fac,trv,tot:r1(ins+fac+trv)};}
 const BC_RANK=[6,4,3,2,1,0,-1,-2,-3,-4];
@@ -3403,7 +3406,7 @@ function startSeason(first){
 function buildLeague(){
   const prev=S;
   S={v:1,v2:true,year:2027,user:null,gm:'',phase:'pre',offStage:null,day:0,schedule:[],teams:[],players:{},nextId:1,fa:[],news:[],lastBox:null,post:null,draft:null,review:null,
-     owner:50,target:5,ticket:1,fans:50,cash:25,cashCut2:true,salFix1:true,salFix2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
+     owner:50,target:5,ticket:1,fans:50,cash:40,cashCut2:true,salFix1:true,salFix2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
   for(let i=0;i<10;i++)S.teams.push(genTeam(i));
   for(const t of S.teams){const cp=capPayroll(t),tg=CAP*(0.72+rand()*0.2);if(cp>tg)for(const id of t.roster){const p=P(id);if(!p.foreign&&!p.asia){p.sal=Math.max(0.3,sr(p.sal*tg/cp));refreshK(p);}}}
   for(let k=0;k<16;k++){const p=newPlayer(pick(['SP','RP','RP','1B','3B','LF','RF','C','2B']),norm(49,4),{age:ri(27,35)});S.players[p.id]=p;S.fa.push(p.id);}
@@ -4559,7 +4562,7 @@ function hotSeat(){
   if(S.owner<55){const v=(55-S.owner)*1.2;sc+=v;rs.push(`구단주 신뢰 ${Math.round(S.owner)}`);}
   if(S.fans<45){const v=(45-S.fans)*0.8;sc+=v;rs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
   if(S.phase==='season'&&S.day>=20){const gap=standings().indexOf(ut)+1-S.target;if(gap>0){sc+=gap*5;rs.push(`목표보다 ${gap}계단 아래`);}}
-  if(S.cash<0){sc+=12;rs.push('운영 자금 적자');}
+  if(S.cash<0){sc+=gmYear()===1?6:12;rs.push('운영 자금 적자');}
   if(capPayroll(ut)>CAP){sc+=6;rs.push('샐러리캡 초과');}
   const bad=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='out')===(x.flag==='hot'))).length;
   if(bad>=1){sc+=bad*4;rs.push(`실패한 트레이드 ${bad}건`);}
@@ -5836,8 +5839,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.08-87';
+const APP_VER='2026.12.08-88';
 const CHANGELOG=[
+ {v:'2026.12.08-88',d:'12월 8일',t:'운영 자금',items:['초반 운영 자금 여유 확대','적자 예상 시 재무팀 경고']},
  {v:'2026.12.08-87',d:'12월 8일',t:'경질 규칙',items:['경질된 게임은 이어서 하기 버튼 숨김']},
  {v:'2026.12.08-86',d:'12월 8일',t:'경질 규칙',items:['경질되면 예전 저장으로 이어 할 수 없음 (새 게임만 가능)']},
  {v:'2026.12.08-85',d:'12월 8일',t:'공유',items:['친구에게 게임 알려주기 버튼 추가','홈 화면에 앱처럼 설치 가능']},

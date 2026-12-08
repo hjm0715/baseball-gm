@@ -3999,7 +3999,7 @@ function sameGame(m){if(!m||!S)return true;
   const t=T(S.user),tn=t?tname(t):'';
   if(m.gid&&S.gid&&m.gid!==S.gid){if(S.gidLegacy&&m.gm===S.gm&&m.team===tn){S.gid=m.gid;delete S.gidLegacy;return true;}return false;}
   return !(m.gm&&S.gm&&m.gm!==S.gm)&&!(m.team&&tn&&m.team!==tn);}
-function cloudConflict(m){if(!m||!S||!S.teams)return '';if(!sameGame(m))return 'diff';const a=progMeta(m),b=progLocal();if(a>b)return 'ahead';if(a===b&&m.savedAt>(S.savedAt||0)+2000)return 'ahead';return '';}
+function cloudConflict(m){if(!m||!S||!S.teams)return '';if(metaFired(m)&&!sameGame(m))return '';if(!sameGame(m))return 'diff';const a=progMeta(m),b=progLocal();if(a>b)return 'ahead';if(a===b&&m.savedAt>(S.savedAt||0)+2000)return 'ahead';return '';}
 async function cloudLoadBaks(){const l=await cloudGetDoc('save_baks');let L=(l&&l.list)||[];if(!l){const b=await cloudGetDoc('save_bak');if(b&&b.v)L=[b];}cloud.baks=L;}
 async function cloudGetDoc(id){try{const m=await cloud.col.doc(id).get();return m.exists?m.data():null;}catch(e){return undefined;}}
 async function cloudWriteSlot(slot,zs,v){const parts=Math.ceil(zs.length/CHUNK);for(let i=0;i<parts;i++)await cloud.col.doc('c'+slot+'_'+i).set({v,i,s:zs.slice(i*CHUNK,(i+1)*CHUNK)});return parts;}
@@ -4111,11 +4111,10 @@ function siteLoginChip(){
   return siteG()?`<div class="hstat" title="구글 계정에 자동 저장 중"><b style="font-size:13px">☁️ 저장 중</b><span>${esc(window.gmSiteUser.name||'구글 계정')} · <button class="link" data-act="siteLogout" style="font-size:11px">로그아웃</button></span></div>`
     :`<div class="hstat" style="justify-content:center"><button class="gbtn sm" data-act="siteLogin" title="구글로 로그인하면 다른 기기에서도 이어서 할 수 있어요">${G_SVG}로그인</button></div>`;
 }
-function lsPeek(key){try{const raw=localStorage.getItem(key);if(!raw)return null;const str=raw.startsWith('LZ1:')?LZ.unzip(raw.slice(4)):raw;const o=JSON.parse(str);if(!o||!o.teams)return null;const t=o.teams.find(x=>x.id===o.user)||{};return `${o.year} 시즌 · ${esc(o.gm||'')} 단장 · ${t.w||0}승 ${t.l||0}패 ${t.d||0}무`;}catch(e){return null;}}
+function lsPeek(key){try{const raw=localStorage.getItem(key);if(!raw)return null;const str=raw.startsWith('LZ1:')?LZ.unzip(raw.slice(4)):raw;const o=JSON.parse(str);if(!o||!o.teams||o.fired||isFiredGid(o.gid))return null;const t=o.teams.find(x=>x.id===o.user)||{};return `${o.year} 시즌 · ${esc(o.gm||'')} 단장 · ${t.w||0}승 ${t.l||0}패 ${t.d||0}무`;}catch(e){return null;}}
 function saveHistHtml(){const rows=[];
-  const fb=m=>isFiredGid(m.gid)&&!m.fired?' <span class="muted">(경질된 게임 · 불러올 수 없음)</span>':'';
-  (cloud.baks||[]).forEach((m,i)=>rows.push(`<li>🛟 계정 백업 · ${cloudMetaText(m)} ${fb(m)||`<button class="btn sm" data-act="cloudLoadBak" data-arg="${i}">불러오기</button>`}</li>`));
-  (cloud.hist||[]).forEach((m,i)=>rows.push(`<li>🗂️ 계정 기록 · ${cloudMetaText(m)} ${fb(m)||`<button class="btn sm" data-act="cloudLoadHist" data-arg="${i}">불러오기</button>`}</li>`));
+  (cloud.baks||[]).forEach((m,i)=>{if(!metaFired(m))rows.push(`<li>🛟 계정 백업 · ${cloudMetaText(m)} <button class="btn sm" data-act="cloudLoadBak" data-arg="${i}">불러오기</button></li>`);});
+  (cloud.hist||[]).forEach((m,i)=>{if(!metaFired(m))rows.push(`<li>🗂️ 계정 기록 · ${cloudMetaText(m)} <button class="btn sm" data-act="cloudLoadHist" data-arg="${i}">불러오기</button></li>`);});
   if(ui.tab==='office'||true){const a=lsPeek(LS_KEY+'_auto'),pv=lsPeek(LS_KEY+'_prev');if(a)rows.push(`<li>💾 이 기기 자동 백업 · ${a} <button class="btn sm" data-act="localAutoLoad">불러오기</button></li>`);if(pv)rows.push(`<li>💾 이 기기 백업 · ${pv} <button class="btn sm" data-act="localPrevLoad">불러오기</button></li>`);}
   return rows.length?`<details style="margin-top:8px"><summary class="small"><b>저장 기록 · 백업 ${rows.length}개</b> (잘못 불러왔거나 진행이 사라졌을 때)</summary><ul class="small" style="margin:6px 0 0;padding-left:18px;line-height:2">${rows.join('')}</ul></details>`:'';}
 function localMetaText(){const t=T(S.user);return `${S.year} 시즌 · ${t?esc(tname(t)):''} · ${esc(S.gm||'')} 단장${t?` · ${t.w}승 ${t.l}패 ${t.d}무`:''}`;}
@@ -4363,7 +4362,7 @@ function renderStart(){
   </div></section>
   <main class="wrap stack">
     ${siteLoginCard(true)}
-    ${cloud.meta?`<div class="card cloud-cont"><div class="card-h"><h2>이어서 하기</h2><span class="muted small">Claude 계정에 저장된 게임</span></div><p style="margin:0 0 10px">${cloudMetaText(cloud.meta)}</p><button class="btn primary" data-act="cloudLoad">이어서 하기</button>${saveHistHtml()}</div>`
+    ${cloud.meta&&!metaFired(cloud.meta)?`<div class="card cloud-cont"><div class="card-h"><h2>이어서 하기</h2><span class="muted small">Claude 계정에 저장된 게임</span></div><p style="margin:0 0 10px">${cloudMetaText(cloud.meta)}</p><button class="btn primary" data-act="cloudLoad">이어서 하기</button>${saveHistHtml()}</div>`
       :`<p class="muted small" style="margin:0">${cloud.status==='checking'?'저장된 게임을 찾는 중이에요…':cloud.status==='local'?'claude.ai에 로그인하면 게임이 계정에 저장돼서 다른 기기에서도 이어서 할 수 있어요.':''}</p>`}
     <div class="card"><div class="card-h"><h2>맡을 구단을 고르세요</h2><span class="muted small">구단과 선수는 모두 가상입니다 · 이름과 색으로 어느 구단인지 떠올려 보세요</span></div>
       <div class="team-grid">${L.teams.map((t,i)=>`<button class="team-card" data-act="startPick" data-arg="${i}" aria-pressed="${sel===i}">${`<span class="tchip lg" style="--tc:${t.color};--tx:${inkFor(t.color)}">${t.short}</span>`}<div><b>${t.city} ${t.name}</b><span>${stars(strengths[i])} · 전력 ${strengths[i].toFixed(1)}</span></div></button>`).join('')}</div>
@@ -4553,6 +4552,7 @@ function isFiredGid(g){return !!g&&(firedList().includes(g)||(cloud.fired||[]).i
 function markFired(){S.fired=true;if(!S.gid)S.gid='g'+Date.now().toString(36)+Math.floor(rand()*1e6).toString(36);
   try{const L=firedList();if(!L.includes(S.gid)){L.push(S.gid);localStorage.setItem('gm_fired',JSON.stringify(L.slice(-50)));}}catch(e){}
   if(cloud.col){(async()=>{try{const d=await cloudGetDoc('fired');const L=(d&&d.list)||[];if(!L.includes(S.gid)){L.push(S.gid);await cloud.col.doc('fired').set({list:L.slice(-50)});}cloud.fired=L;}catch(e){}})();}}
+function metaFired(m){return !!m&&(m.fired||isFiredGid(m.gid));}
 function firedBlock(o){if(o&&!o.fired&&isFiredGid(o.gid)){toast('경질된 게임이라 이어서 할 수 없어요. 새 게임을 시작해 주세요.');return true;}return false;}
 function fireMid(h){
   const ut=T(S.user),rank=standings().indexOf(ut)+1;
@@ -5320,7 +5320,7 @@ function renderOffice(){
       <div class="small muted" style="margin-top:4px">claude.ai에 구글 계정 등으로 로그인한 상태라면, 어느 기기에서든 이 링크를 열어 같은 게임을 이어서 할 수 있어요. 세이브는 내 계정 전용이라 게임을 공유해도 다른 사람은 볼 수 없어요.</div></div>
       ${window.gmSiteLogin?`<div style="margin-top:8px">${window.gmSiteUser&&window.gmSiteUser.google?`<span class="small">구글 계정 연결됨${window.gmSiteUser.name?' · '+esc(window.gmSiteUser.name):''}</span> <button class="btn sm" data-act="siteLogout" style="margin-left:6px">로그아웃</button>`:`<button class="gbtn" data-act="siteLogin">${G_SVG}Google로 로그인해서 다른 기기에서도 이어하기</button>`}</div>`:''}
       <div style="margin:0 0 8px"><button class="btn sm" data-act="shareGame">📣 친구에게 게임 알려주기</button></div>
-      ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button><button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button></span>${saveHistHtml()}`:''}</div>
+      ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button>${metaFired(cloud.meta)&&!(S&&S.gid===cloud.meta.gid)?'':'<button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button>'}</span>${saveHistHtml()}`:''}</div>
     <p class="muted small" style="margin:12px 0 8px">로그인 없이 옮기려면 저장 코드를 복사해 두었다가 아래 칸에 붙여넣고 불러오세요.</p>
     <textarea id="saveCode" class="inp" rows="3" placeholder="저장 코드를 붙여넣으세요" style="font-family:var(--f-mono);font-size:11px"></textarea>
     <div class="btn-group" style="margin-top:8px"><button class="btn" data-act="export">저장 코드 복사</button><button class="btn" data-act="import">불러오기</button>
@@ -5419,7 +5419,8 @@ function act(a,v,el,e){
     case 'gmRaise':ui.gmRaise=!!el.checked;render();return;
     case 'signGM':{
       if(ui.startTeam===null)return;
-      if(cloud.meta){if(!confirm(`계정에 저장된 게임이 있어요.\n${cloud.meta.year} 시즌 · ${cloud.meta.team} · ${cloud.meta.gm} 단장\n\n이어서 하려면 '취소'를 누르고 '이어서 하기'를 눌러 주세요.\n새로 시작하면 계정 게임은 계정 백업으로 옮겨져요(시스템 탭에서 다시 불러올 수 있어요). 새로 시작할까요?`))return;cloud.newer=false;cloud.force=true;}
+      if(cloud.meta&&metaFired(cloud.meta)){cloud.newer=false;cloud.force=true;}
+      else if(cloud.meta){if(!confirm(`계정에 저장된 게임이 있어요.\n${cloud.meta.year} 시즌 · ${cloud.meta.team} · ${cloud.meta.gm} 단장\n\n이어서 하려면 '취소'를 누르고 '이어서 하기'를 눌러 주세요.\n새로 시작하면 계정 게임은 계정 백업으로 옮겨져요(시스템 탭에서 다시 불러올 수 있어요). 새로 시작할까요?`))return;cloud.newer=false;cloud.force=true;}
       S=ui.preview;S.user=ui.startTeam;S.gm=ui.gmName||'초보';
       const t=T(S.user);if(ui.cityIn!=null)t.city=ui.cityIn;if(ui.nameIn)t.name=ui.nameIn;
       const tm=gmTerms(ui.gmPick||'std',ui.gmRaise);
@@ -5780,8 +5781,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.08-86';
+const APP_VER='2026.12.08-87';
 const CHANGELOG=[
+ {v:'2026.12.08-87',d:'12월 8일',t:'경질 규칙',items:['경질된 게임은 이어서 하기 버튼 숨김']},
  {v:'2026.12.08-86',d:'12월 8일',t:'경질 규칙',items:['경질되면 예전 저장으로 이어 할 수 없음 (새 게임만 가능)']},
  {v:'2026.12.08-85',d:'12월 8일',t:'공유',items:['친구에게 게임 알려주기 버튼 추가','홈 화면에 앱처럼 설치 가능']},
  {v:'2026.12.07-84',d:'12월 7일',t:'저장 보호 강화',items:['진행이 더 많은 저장만 계정에 저장','시즌 단계별 저장 기록·백업 추가','손상된 저장 자동 복구']},

@@ -5724,9 +5724,12 @@ function act(a,v,el,e){
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
     case 'careerRestore':{const o=cloud.boardRestore;if(!o)return;if(S&&S.teams&&!confirm(`단장 경력을 복구할까요?\n${o.team} · ${o.seasons}시즌 · 우승 ${o.titles||0}회 · ${o.year}년까지\n\n새 리그에서 ${(o.year||2026)+1}년 시즌부터 시작해요. 선수 명단은 복구되지 않아요.\n지금 게임은 이 기기 백업에 남아요.`))return;
-      localKeep();ui.restore=o;S=null;ui.preview=buildLeague();ui.startTeam=null;ui.startStep=null;ui.tab='home';ui.cityIn=null;ui.nameIn=null;
+      const gmN=(S&&S.gm)||ui.gmName||'단장';localKeep();ui.restore=o;S=null;ui.preview=buildLeague();ui.startStep=null;ui.tab='home';ui.cityIn=null;ui.nameIn=null;
       try{const parts=String(o.team||'').split(' ');if(parts.length>=2){ui.cityIn=parts[0];ui.nameIn=parts.slice(1).join(' ');}}catch(e){}
-      try{localStorage.removeItem(LS_KEY);}catch(e){}cloud.newer=false;cloud.force=true;render();window.scrollTo(0,0);toast('구단을 고르고 단장 이름을 입력하면 경력이 이어져요.');return;}
+      {const TL=ui.preview.teams;let i=TL.findIndex(t=>ui.nameIn&&t.name===ui.nameIn);if(i<0)i=TL.findIndex(t=>ui.cityIn&&t.city===ui.cityIn);ui.startTeam=i<0?0:i;}
+      ui.gmName=gmN;ui.gmPick='std';ui.gmRaise=false;
+      try{localStorage.removeItem(LS_KEY);}catch(e){}cloud.newer=false;cloud.force=true;
+      act('signGM');try{save();}catch(e){}try{cloudSave();}catch(e){}window.scrollTo(0,0);toast(S&&S.restoredFrom?'🏛️ 단장 경력을 복구했어요!':'복구에 실패했어요. 다시 시도해 주세요.');return;}
     case 'careerSkip':if(!confirm('랭킹의 예전 단장 기록을 지금 게임 기록으로 바꿀까요? 예전 기록은 되돌릴 수 없어요.'))return;if(S&&S.teams){S.restoreSkip=true;cloud.boardRestore=null;save();boardPost(false);}else{cloud.boardRestore=null;render();}return;
     case 'shareGame':{const url='https://hjm0715.github.io/baseball-gm/',t=S&&S.teams?T(S.user):null;
       const text=t?`야구 단장실에서 ${tname(t)} 단장 ${(()=>{try{return gmYear();}catch(e){return 1;}})()}년째! 너도 구단 하나 맡아 봐 ⚾`:'내가 프로야구 단장이 된다면? 무료 야구 단장 게임 ⚾';
@@ -5823,8 +5826,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.10-91';
+const APP_VER='2026.12.10-92';
 const CHANGELOG=[
+ {v:'2026.12.10-92',d:'12월 10일',t:'경력 복구',items:['단장 경력 복구가 버튼 한 번에 끝나도록 수정']},
  {v:'2026.12.10-91',d:'12월 10일',t:'경력 복구',items:['랭킹 기록 단장 경력 복구 보완']},
  {v:'2026.12.10-90',d:'12월 10일',t:'경력 복구',items:['랭킹 기록으로 단장 경력 복구 기능 추가']},
  {v:'2026.12.10-89',d:'12월 10일',t:'랭킹',items:['랭킹 기록이 현재 플레이와 맞지 않던 문제 수정']},

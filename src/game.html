@@ -3904,8 +3904,11 @@ function shareText(){
 }
 const BOARD_N=50;
 /* 같은 게임(gid)이 여러 번 올라갔거나, 게스트로 하다 로그인해서 두 줄이 된 경우 최신 것만 */
+/* 랭킹 서버에서 덮어써지기 전 받아 둔 기록 (계정별 1회 복구용) */
+const RESTORE_SNAP={'cXblfV9smfeZ5fja1TX1Zk0MDyP2':{"gm":"방****츠","team":"롯데 자이언츠","short":"G","color":"#0b2a5b","seasons":28,"titles":21,"w":2539,"l":1419,"d":74,"year":2054,"hist":[{"rank":1,"post":"우승","y":2054,"sw":1,"rec":"87-54-3"},{"post":"우승","rank":1,"sw":1,"rec":"97-45-2","y":2053},{"y":2052,"rank":1,"rec":"90-52-2","post":"우승","sw":1},{"rec":"87-55-2","y":2051,"sw":1,"rank":1,"post":"우승"},{"rec":"104-39-1","rank":1,"sw":1,"y":2050,"post":"우승"},{"rec":"97-46-1","post":"우승","rank":1,"sw":1,"y":2049},{"sw":1,"rank":1,"y":2048,"post":"우승","rec":"97-46-1"},{"rank":1,"post":"우승","rec":"89-52-3","sw":1,"y":2047},{"sw":1,"post":"우승","rec":"99-42-3","rank":1,"y":2046},{"sw":1,"rec":"105-37-2","post":"우승","rank":1,"y":2045},{"sw":1,"rank":1,"post":"우승","rec":"107-35-2","y":2044},{"sw":0,"rec":"96-47-1","y":2043,"post":"와일드카드 탈락","rank":2},{"rec":"93-49-2","y":2042,"post":"우승","rank":1,"sw":1},{"y":2041,"rec":"90-52-2","sw":2,"rank":1,"post":"우승"},{"post":"와일드카드 탈락","rank":2,"sw":0,"y":2040,"rec":"92-48-4"},{"sw":1,"rec":"106-35-3","y":2039,"post":"우승","rank":1},{"y":2038,"rank":1,"rec":"103-37-4","post":"우승","sw":1},{"rank":4,"post":"한국시리즈 탈락","y":2037,"sw":3,"rec":"76-67-1"},{"y":2036,"rec":"79-59-6","sw":2,"post":"우승","rank":2},{"post":"우승","rank":1,"sw":1,"y":2035,"rec":"87-53-4"}],"ach":["ps1","ps3","ks5","ks8","reg1","integ","reg3","integ2","champ","b2b","dyn","threepeat","ring5","w80","w90","w95","w100","p600","p650","p700","w150","w300","w800","w1200","s3","s5","s10","s15","under","trust","trust3","trust5","fan","fan3","fan90","mvp","gg3","mvp3","roy","roy2","roy3","trade","trade6","trade10","ops1","era1","both1","rd200","cash50","merch5","cash150","att15","att18","att21","newpark"],"achN":55,"achPts":6410,"fired":false}};
+function restorePick(o){const sn=cloud.uid&&RESTORE_SNAP[cloud.uid];if(sn&&!(S&&S.restoredFrom)&&(!o||(o.seasons||0)<sn.seasons))return sn;return o;}
 function restoreCand(o){return !!(o&&o.gm&&!o.fired&&(o.seasons||0)>=2&&(o.seasons||0)>((S&&S.history||[]).length)+1&&(!o.gid||!S||o.gid!==S.gid));}
-async function restoreCheck(){if(!cloud.db||!cloud.uid||(S&&S.restoreSkip))return;try{const od=await cloud.db.collection('board').doc(cloud.uid).get();const o=od&&od.exists?od.data():null;if(restoreCand(o)){cloud.boardRestore=o;render();}}catch(e){}}
+async function restoreCheck(){if(!cloud.db||!cloud.uid||(S&&S.restoreSkip))return;try{const od=await cloud.db.collection('board').doc(cloud.uid).get();const o=restorePick(od&&od.exists?od.data():null);if(restoreCand(o)){cloud.boardRestore=o;render();}}catch(e){}}
 function restoreCard(){const o=cloud.boardRestore;if(!o||(S&&S.restoreSkip)||ui.restore)return '';
   return `<div class="card" style="border:2px solid var(--accent)"><div class="card-h"><h2>🏛️ 랭킹 기록으로 단장 경력 복구</h2></div>
    <p style="margin:0 0 8px">이 계정의 랭킹에 지금 게임보다 긴 단장 기록이 남아 있어요: <b>${esc(o.team||'')} · ${o.seasons}시즌 · 우승 ${o.titles||0}회 · ${o.year}년까지</b> (통산 ${o.w||0}승 ${o.l||0}패)</p>
@@ -3947,7 +3950,7 @@ async function boardPost(auto){
   if(!cloud.db||!cloud.uid||!S||S.user==null||!S.teams)return;
   if(window.__staleLock||(cloud.newer&&cloud.meta&&cloudConflict(cloud.meta))){if(!auto)toast('다른 기기에 더 진행된 게임이 있어서 랭킹에 올리지 않았어요. 먼저 계정 저장을 정리해 주세요.');return;}
   if(!S.gid)S.gid='g'+Date.now().toString(36)+Math.floor(rand()*1e6).toString(36);
-  if(!S.restoreSkip){try{const od=await cloud.db.collection('board').doc(cloud.uid).get();const o=od&&od.exists?od.data():null;
+  if(!S.restoreSkip){try{const od=await cloud.db.collection('board').doc(cloud.uid).get();const o=restorePick(od&&od.exists?od.data():null);
     if(restoreCand(o)){cloud.boardRestore=o;if(!auto)toast('랭킹에 이 계정의 더 긴 단장 기록이 있어요. 먼저 복구할지 정해 주세요.');try{render();}catch(e){}return;}}catch(e){}}
   try{const cs=careerSummary();if(!cloud.board){try{await boardLoad(true);}catch(e){}}const doc={...cs,gm:maskName(cs.gm)};await cloud.db.collection('board').doc(cloud.uid).set(doc);S.boardAt=Date.now();if(cloud.board){cloud.board=cloud.board.filter(x=>x.id!==cloud.uid).concat([{...doc,id:cloud.uid}]);}
     const arr=boardClean(cloud.board).filter(x=>x.id!==cloud.uid).concat([{...cs,id:cloud.uid}]).sort((a,d)=>boardScore(d)-boardScore(a));const nr=arr.findIndex(x=>x.id===cloud.uid)+1,pr=S.boardRank;S.boardRank=nr;
@@ -5820,8 +5823,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.10-90';
+const APP_VER='2026.12.10-91';
 const CHANGELOG=[
+ {v:'2026.12.10-91',d:'12월 10일',t:'경력 복구',items:['랭킹 기록 단장 경력 복구 보완']},
  {v:'2026.12.10-90',d:'12월 10일',t:'경력 복구',items:['랭킹 기록으로 단장 경력 복구 기능 추가']},
  {v:'2026.12.10-89',d:'12월 10일',t:'랭킹',items:['랭킹 기록이 현재 플레이와 맞지 않던 문제 수정']},
  {v:'2026.12.08-88',d:'12월 8일',t:'운영 자금',items:['초반 운영 자금 여유 확대','적자 예상 시 재무팀 경고']},

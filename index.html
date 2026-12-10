@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796703823"></script>
-<script src="firebase-adapter.js?v=1796703823"></script>
-<script src="analytics.js?v=1796703823"></script>
+<script src="config.js?v=1796875668"></script>
+<script src="firebase-adapter.js?v=1796875668"></script>
+<script src="analytics.js?v=1796875668"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1994,7 +1994,7 @@ function simDay(){
     if(t.id!==S.user)autoLineup(t);
   }
   try{formTick();agTick();evtTick();teamMoTick();aiSeasonFA();}catch(e){console.warn(e);}
-  if(S.day%30===1&&S.autoBoard!==false&&cloud.db)setTimeout(()=>boardPost('quiet'),200);
+  if(S.day%10===1&&S.autoBoard!==false&&cloud.db)setTimeout(()=>boardPost('quiet'),200);
   try{for(const c of [...(S.compPick||[])])if(c.d!=null&&S.day-c.d>=5){const pk=autoCompPick(c);news(`⏰ 기한이 지나 ${c.name} 보상을 스태프가 대신 정했어요.`,'');settleComp(c,pk);}
     for(const c of [...(S.protPend||[])])if(c.d!=null&&S.day-c.d>=5){news(`⏰ 기한이 지나 ${c.name} 보호선수 명단을 스태프가 대신 제출했어요.`,'');settleProt(c,c.sel);}}catch(e){console.warn(e);}
   ensureLineup(T(S.user));
@@ -3930,7 +3930,7 @@ function boardScore(x){return x.score!=null?x.score:gmScore({titles:x.titles,w:x
 function tierBadge(sc,sm,x){const t=tierOf(sc,x);return `<span class="tier${sm?' sm':''}" style="--tc:${t.c}">${t.n}</span>`;}
 function hofMini(){
   const al=achList(),pts=al.reduce((a,x)=>a+x.pt,0),c=careerSummary(),t=tierOf(c.score,c);
-  const b=(cloud.board||[]).filter(x=>x&&x.gm).map(x=>x.id===cloud.uid?{...x,score:c.score}:x);
+  const b=boardClean(cloud.board).map(x=>x.id===cloud.uid?{...x,score:c.score}:x);
   if(cloud.uid&&!b.some(x=>x.id===cloud.uid)&&c.seasons)b.push({id:cloud.uid,gm:c.gm,score:c.score});
   const srt=b.sort((a,d)=>boardScore(d)-boardScore(a)),my=srt.findIndex(x=>x.id===cloud.uid),above=my>0?srt[my-1]:null;
   return `<div class="card hof-mini"><div class="card-h"><h2>명예의 전당</h2>${tierBadge(c.score,false,c)}</div>
@@ -3945,7 +3945,7 @@ function careerSummary0(){
   for(const h of hs){const [a,b,c]=String(h.rec).split('-').map(Number);w+=a||0;l+=b||0;d+=c||0;const pct=(a+b)?a/(a+b):0;if(!best||pct>best.pct)best={y:h.y,rec:h.rec,pct,rank:h.rank,post:h.post};}
   return {gm:S.gm||'단장',team:tname(t),short:t.short,color:t.color,seasons:hs.length,titles:(t.titles||[]).filter(y=>hs.some(h=>h.y===y)).length,
     w,l,d,pct:(w+l)?w/(w+l):0,best,owner:Math.round(S.owner),fired:!!S.fired,year:S.year,
-    hist:hs.slice(0,20).map(h=>({y:h.y,rank:h.rank,rec:h.rec,post:h.post,sw:h.sw||0})),updated:Date.now(),guest:siteOn()&&!siteG(),...(()=>{const al=achList(),achPts=al.reduce((a,x)=>a+x.pt,0);return {ach:al.map(a=>a.id),achN:al.length,achPts};})()};
+    hist:hs.slice(0,20).map(h=>({y:h.y,rank:h.rank,rec:h.rec,post:h.post,sw:h.sw||0})),gid:S.gid||'',cur:S.phase==='season'&&!S.fired?{y:S.year,w:t.w,l:t.l,d:t.d,rk:standings().indexOf(t)+1}:null,updated:Date.now(),guest:siteOn()&&!siteG(),...(()=>{const al=achList(),achPts=al.reduce((a,x)=>a+x.pt,0);return {ach:al.map(a=>a.id),achN:al.length,achPts};})()};
 }
 function shareText(){
   const c=careerSummary(),t=T(S.user),last=(S.history||[])[0],rv=S.review;
@@ -3958,6 +3958,13 @@ function shareText(){
   return lines.join('\n');
 }
 const BOARD_N=50;
+/* 같은 게임(gid)이 여러 번 올라갔거나, 게스트로 하다 로그인해서 두 줄이 된 경우 최신 것만 */
+function boardClean(arr){const me=cloud.uid,L=(arr||[]).filter(x=>x&&x.gm),best=new Map();
+  for(const x of L){const k=x.gid?'g:'+x.gid:'i:'+x.id;const o=best.get(k);if(!o||x.id===me||(o.id!==me&&(x.updated||0)>(o.updated||0)))best.set(k,x);}
+  let out=[...best.values()];
+  out=out.filter(x=>!(x.guest&&x.id!==me&&out.some(y=>y!==x&&!y.guest&&y.gm===x.gm&&y.team===x.team&&(y.updated||0)>=(x.updated||0))));
+  if(S&&S.gid&&me)out=out.filter(x=>x.id===me||x.gid!==S.gid);
+  return out;}
 function boardLoad(force){if(!cloud.db||cloud.boardLoading)return;if(!force&&cloud.boardAt&&Date.now()-cloud.boardAt<6e5)return;if(force&&cloud.boardAt&&Date.now()-cloud.boardAt<6e4)return;
   let c;try{c=cloud.db.collection('board');}catch(e){return;}
   if(!c.top){boardSubscribe();return;}
@@ -3974,10 +3981,11 @@ function boardSubscribe(){
 function maskName(n){const c=[...String(n||'단장')];if(c.length<=1)return '*';if(c.length===2)return c[0]+'*';return c[0]+'*'.repeat(c.length-2)+c[c.length-1];}
 function gmName(x){return x&&cloud.uid&&x.id===cloud.uid?(S&&S.gm||x.gm):maskName(x&&x.gm);}
 async function boardPost(auto){
-  if(!cloud.db||!cloud.uid||!S||S.user==null)return;
-  const fresh=!(S.history||[]).length;if(fresh&&!(S.phase==='season'&&S.day>=1)){if(!auto)toast('첫 경기를 치르면 랭킹에 올릴 수 있어요.');return;}
+  if(!cloud.db||!cloud.uid||!S||S.user==null||!S.teams)return;
+  if(window.__staleLock||(cloud.newer&&cloud.meta&&cloudConflict(cloud.meta))){if(!auto)toast('다른 기기에 더 진행된 게임이 있어서 랭킹에 올리지 않았어요. 먼저 계정 저장을 정리해 주세요.');return;}
+  if(!S.gid)S.gid='g'+Date.now().toString(36)+Math.floor(rand()*1e6).toString(36);
   try{const cs=careerSummary();if(!cloud.board){try{await boardLoad(true);}catch(e){}}const doc={...cs,gm:maskName(cs.gm)};await cloud.db.collection('board').doc(cloud.uid).set(doc);S.boardAt=Date.now();if(cloud.board){cloud.board=cloud.board.filter(x=>x.id!==cloud.uid).concat([{...doc,id:cloud.uid}]);}
-    const arr=(cloud.board||[]).filter(x=>x&&x.gm&&x.id!==cloud.uid).concat([{...cs,id:cloud.uid}]).sort((a,d)=>boardScore(d)-boardScore(a));const nr=arr.findIndex(x=>x.id===cloud.uid)+1,pr=S.boardRank;S.boardRank=nr;
+    const arr=boardClean(cloud.board).filter(x=>x.id!==cloud.uid).concat([{...cs,id:cloud.uid}]).sort((a,d)=>boardScore(d)-boardScore(a));const nr=arr.findIndex(x=>x.id===cloud.uid)+1,pr=S.boardRank;S.boardRank=nr;
     const up=pr&&nr<pr?` 종합 랭킹 ${pr}위 → ${nr}위로 올라섰어요!`:'';save();
     if(!auto)toast('랭킹에 내 기록을 올렸어요.'+up);else if(auto!=='quiet')news(`이번 시즌 기록이 랭킹에 올라갔습니다 (종합 ${cloud.boardTop&&nr>BOARD_N?`${BOARD_N}위 밖`:`${nr}위`}${cloud.boardTop?'':` / ${arr.length}명`}).${up}`,up?'good':undefined);if(ui.tab==='rank')render();}
   catch(e){if(!auto)toast(e&&e.code==='not_granted'?'기록을 올릴 권한이 없어요. 새로고침 후 다시 시도해 주세요.':'랭킹 등록에 실패했어요. 잠시 후 다시 시도해 주세요.');}
@@ -3992,7 +4000,7 @@ function achCardHtml(allB){const myAch=achList().map(a=>a.id);
 }
 function renderRank(){
   if(cloud.db&&(!cloud.board||Date.now()-(cloud.boardAt||0)>6e5))setTimeout(()=>boardLoad(),0);
-  const me=cloud.uid,b=(cloud.board||[]).filter(x=>x&&x.gm);
+  const me=cloud.uid,b=boardClean(cloud.board);
   const shareCard=`<div class="card"><div class="card-h"><h2>내 성적 공유하기</h2><span class="muted small">카카오톡이나 커뮤니티에 붙여넣으세요</span></div>
     <pre class="share-pre">${esc(shareText())}</pre><div class="row" style="margin-top:8px"><button class="btn primary" data-act="shareCard">복사하기</button></div></div>`;
   if(!cloud.db)return `<div class="stack">${shareCard}${achCardHtml([])}<div class="card"><div class="card-h"><h2>랭킹</h2></div><p class="muted" style="margin:0">${cloud.status==='checking'?'연결을 확인하는 중이에요…':'지금은 온라인 랭킹에 연결할 수 없어요. 잠시 후 다시 열어 주세요.'}</p></div></div>`;
@@ -4003,7 +4011,7 @@ function renderRank(){
   const allB=b.map(x=>x.id===me?{...x,...mc,id:me}:x);if(me&&!allB.some(x=>x.id===me)&&mc.seasons)allB.push({...mc,id:me,mine:true});
   const ov=allB.slice().sort((a,c)=>boardScore(c)-boardScore(a)),ind=ov.filter(isInducted),myI=ov.findIndex(x=>x.id===me);
   const overall=`<div class="card"><div class="card-h"><h2>종합 랭킹 · 단장 점수</h2><span class="muted small">우승 100 · 가을야구 15 · 시리즈 승리 10 · 시즌 완주 5 · 업적 점수 · 승패 마진</span></div>
-    ${ov.length?`<ol class="rank-list big">${ov.slice(0,20).map((x,i)=>`<li class="${x.id===me?'me':''}"><span class="rk">${i+1}</span><span class="tchip" style="--tc:${esc(x.color||'#555')};--tx:${inkFor(x.color||'#555')}">${esc(x.short||'')}</span><span class="nm"><b>${esc(gmName(x))}</b> ${tierBadge(boardScore(x),1,x)}${isInducted(x)?' 🏛️':''}${x.guest?' <span class="tag" title="로그인하지 않고 플레이 중">게스트</span>':''} <span class="muted small">${esc(x.team||'')} · ${x.seasons||0}시즌 · 우승 ${x.titles||0} · 업적 ${x.achN??(x.ach||[]).length}${x.fired?' · 해임':''}</span></span><span class="num"><b>${boardScore(x)}</b>점</span></li>`).join('')}</ol>`:'<p class="muted small" style="margin:0">아직 기록이 없어요.</p>'}
+    ${ov.length?`<ol class="rank-list big">${ov.slice(0,20).map((x,i)=>`<li class="${x.id===me?'me':''}"><span class="rk">${i+1}</span><span class="tchip" style="--tc:${esc(x.color||'#555')};--tx:${inkFor(x.color||'#555')}">${esc(x.short||'')}</span><span class="nm"><b>${esc(gmName(x))}</b> ${tierBadge(boardScore(x),1,x)}${isInducted(x)?' 🏛️':''}${x.guest?' <span class="tag" title="로그인하지 않고 플레이 중">게스트</span>':''} <span class="muted small">${esc(x.team||'')} · ${x.seasons||0}시즌 · 우승 ${x.titles||0} · 업적 ${x.achN??(x.ach||[]).length}${x.fired?' · 해임':''}${x.cur?` · ${x.cur.y} 진행 중 ${x.cur.w}승 ${x.cur.l}패${x.cur.rk?` (${x.cur.rk}위)`:''}`:''}</span></span><span class="num"><b>${boardScore(x)}</b>점</span></li>`).join('')}</ol>`:'<p class="muted small" style="margin:0">아직 기록이 없어요.</p>'}
     ${myI>0?`<p class="small" style="margin:8px 0 0">내 순위 <b>${myI+1}위</b> · 바로 위 <b>${esc(gmName(ov[myI-1]))}</b> 단장까지 <b>${boardScore(ov[myI-1])-boardScore(ov[myI])}점</b></p>`:myI===0&&ov.length>1?'<p class="small" style="margin:8px 0 0">👑 지금 종합 1위예요! 다른 단장들이 쫓아오고 있어요.</p>':''}</div>`;
   const wall=`<div class="card hof-wall"><div class="card-h"><h2>🏛️ 명예의 전당 헌액</h2><span class="muted small">우승 5회 이상, 또는 10시즌 이상 재임 · 우승 2회 · 단장 점수 2,500점 이상</span></div>
    <p class="muted small" style="margin:0 0 8px">등급 기준: 브론즈 150 · 실버 400 · 골드 800(3시즌) · 플래티넘 1,400(우승 1회 · 5시즌) · 다이아몬드 2,200(우승 2회 · 7시즌) · <b>레전드 3,500(우승 5회 · 10시즌)</b></p>
@@ -4012,7 +4020,7 @@ function renderRank(){
   return `<div class="stack">
    <div class="card"><div class="card-h"><h2>명예의 전당</h2><span class="muted small">${cloud.boardTop?`상위 ${BOARD_N}명 표시`:`이 게임을 함께 하는 단장 ${b.length}명`}${cloud.boardTop?` · <button class="link" data-act="boardRefresh">새로고침</button>`:''}</span></div>
     <div class="row" style="margin-bottom:10px;gap:10px"><span>내 단장 점수 <b class="big-num">${mc.score}</b></span>${tierBadge(mc.score,false,mc)}${mc.inducted?'<span class="tag f">명예의 전당 헌액</span>':''}${(()=>{const t=tierOf(mc.score,mc);return t.next?`<span class="muted small">${t.next.n}까지 ${Math.max(0,t.next.at-mc.score)}점${t.next.need.length?` + ${t.next.need.join(' · ')}`:''}</span>`:'';})()}</div>
-    <p class="small muted" style="margin:0 0 10px">시즌 중에도 30일마다, 그리고 시즌이 끝날 때 내 기록이 자동으로 올라가요. 로그인하지 않은 단장도 <b>게스트</b>로 함께 올라가요. 다른 단장의 이름은 익명 보호를 위해 일부를 가려서 보여요 (예: 김*철). 내 이름만 그대로 보여요.</p>
+    <p class="small muted" style="margin:0 0 10px">게임을 열 때, 시즌 중 10일마다, 그리고 시즌이 끝날 때 지금 하고 있는 게임 기록으로 자동으로 바뀌어요. 로그인하지 않은 단장도 <b>게스트</b>로 함께 올라가요. 다른 단장의 이름은 익명 보호를 위해 일부를 가려서 보여요 (예: 김*철). 내 이름만 그대로 보여요.</p>
     <div class="row"><button class="btn sm primary" data-act="boardPost">지금 내 기록 올리기</button>
      <label class="row small" style="gap:6px;cursor:pointer"><input type="checkbox" data-act="autoBoard" ${S.autoBoard!==false?'checked':''}> 시즌 끝나면 자동 등록</label>
      ${mine?`<span class="muted small">마지막 등록: ${new Date(mine.updated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span>`:''}</div>
@@ -4113,6 +4121,7 @@ async function cloudInit(){
   if(S&&S.teams&&!S.fired&&isFiredGid(S.gid)){S.fired=true;if(S.phase==='season'&&!S.firedMid){const ut=T(S.user);S.firedMid={y:S.year,day:S.day,rank:'-',rec:ut?`${ut.w}승 ${ut.l}패 ${ut.d}무`:'',reasons:['다른 기기에서 경질된 게임'],owner:Math.round(S.owner||0),fans:Math.round(S.fans||0)};}try{save();}catch(e){}}
   if(S&&S.teams&&cloud.meta){if(cloudConflict(cloud.meta))cloud.newer=true;else cloudSave();}
   else if(S&&S.teams)cloudSave();
+  if(S&&S.teams&&S.autoBoard!==false&&!cloud.newer)setTimeout(()=>boardPost('quiet'),1500);
   render();
 }
 function localKeep(){try{const cur=localStorage.getItem(LS_KEY);if(cur)localStorage.setItem(LS_KEY+'_prev',cur);}catch(e){}}
@@ -4124,7 +4133,7 @@ async function cloudLoadMeta(meta,label){
   try{const r=await cloudFetchMeta(meta);if(firedBlock(r.obj))return;
     if(S&&S.teams){localKeep();const cm=cloud.meta;if(!cm||!sameGame(cm)||progLocal()>progMeta(cm)){try{cloud.force=true;cloud.newer=false;cloud.lastStr='';await cloudSave();}catch(e){}}}
     cloud.lastStr=r.str;cloud.newer=false;cloud.force=true;cloud.lastAt=Date.now();ui.tab='home';ui.modal=null;ui.startStep=null;
-    r.obj.savedAt=Date.now();boot({S:r.obj});save();toast(`${meta.year} 시즌 ${meta.team} 게임을 불러왔어요.`);}
+    r.obj.savedAt=Date.now();boot({S:r.obj});save();setTimeout(()=>boardPost('quiet'),800);toast(`${meta.year} 시즌 ${meta.team} 게임을 불러왔어요.`);}
   catch(e){toast('불러오기에 실패했어요. 잠시 후 다시 시도해 주세요.');}
 }
 async function cloudLoadNow(which){
@@ -5483,7 +5492,7 @@ function act(a,v,el,e){
       const t=T(S.user);if(ui.cityIn!=null)t.city=ui.cityIn;if(ui.nameIn)t.name=ui.nameIn;
       const tm=gmTerms(ui.gmPick||'std',ui.gmRaise);
       S.gmc={type:tm.type,years:tm.years,start:S.year,sal:tm.sal,mod:tm.mod,modYears:tm.modYears,winBonus:tm.winBonus};S.gmEarn=0;
-      gmTrack('game_start',{team:t.short});
+      gmTrack('game_start',{team:t.short});setTimeout(()=>{try{boardPost('quiet');}catch(e){}},1500);
       startSeason(true);S.owner=tm.trust;if(tm.cash){S.cash+=tm.cash;}
       ui.startStep=null;ui.tab='home';S.secIntro=true;ui.sec=true;
       news(`${S.gm} 단장이 ${tname(t)}와 ${tm.years}년 ${tm.n} 계약 (연봉 ${won(tm.sal)})을 맺고 취임했습니다.${tm.cash?` 모기업이 운영 자금 ${won(tm.cash)}을 추가로 투자합니다.`:''}`,'good');commit();return;}
@@ -5753,7 +5762,7 @@ function act(a,v,el,e){
     case 'localAutoLoad':case 'localPrevLoad':{const key=LS_KEY+(a==='localAutoLoad'?'_auto':'_prev');let raw=null;try{raw=localStorage.getItem(key);}catch(e){}if(!raw)return;const str=raw.startsWith('LZ1:')?LZ.unzip(raw.slice(4)):raw;let o=null;try{o=JSON.parse(str);}catch(e){}if(!o||!o.teams){toast('백업을 읽지 못했어요.');return;}if(firedBlock(o))return;
       const t=o.teams.find(x=>x.id===o.user)||{};if(!confirm(`이 기기 백업을 불러올까요?\n${o.year} 시즌 · ${t.w||0}승 ${t.l||0}패 · ${o.gm||''} 단장\n\n지금 게임은 '이 기기 백업'과 계정 백업에 남겨 둬서 다시 되돌릴 수 있어요.`))return;
       (async()=>{if(S&&S.teams){if(cloud.col){try{cloud.force=true;cloud.newer=false;cloud.lastStr='';await cloudSave();}catch(e){}}if(a==='localPrevLoad'){try{const cur=localStorage.getItem(LS_KEY);if(cur)localStorage.setItem(LS_KEY+'_prev',cur);}catch(e){}}else localKeep();}
-        ui.tab='home';ui.modal=null;cloud.newer=false;cloud.force=true;cloud.lastAt=Date.now();o.savedAt=Date.now();boot({S:o});save();toast('이 기기 백업을 불러왔어요.');})();return;}
+        ui.tab='home';ui.modal=null;cloud.newer=false;cloud.force=true;cloud.lastAt=Date.now();o.savedAt=Date.now();boot({S:o});save();setTimeout(()=>boardPost('quiet'),800);toast('이 기기 백업을 불러왔어요.');})();return;}
     case 'openExt':location.href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);return;
     case 'inAppHide':ui.inAppHide=1;render();return;
     case 'cloudLoadBak':{const m=(cloud.baks||[])[+v||0];if(m)cloudLoadMeta(m,'계정 백업');return;}
@@ -5839,8 +5848,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.08-88';
+const APP_VER='2026.12.10-89';
 const CHANGELOG=[
+ {v:'2026.12.10-89',d:'12월 10일',t:'랭킹',items:['랭킹 기록이 현재 플레이와 맞지 않던 문제 수정']},
  {v:'2026.12.08-88',d:'12월 8일',t:'운영 자금',items:['초반 운영 자금 여유 확대','적자 예상 시 재무팀 경고']},
  {v:'2026.12.08-87',d:'12월 8일',t:'경질 규칙',items:['경질된 게임은 이어서 하기 버튼 숨김']},
  {v:'2026.12.08-86',d:'12월 8일',t:'경질 규칙',items:['경질되면 예전 저장으로 이어 할 수 없음 (새 게임만 가능)']},

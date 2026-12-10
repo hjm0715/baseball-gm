@@ -25,7 +25,8 @@
     return {
       doc: function(id){var r=c.doc(id);return {
         get: async function(){return wrapDoc(await r.get());},
-        set: function(d){return r.set(JSON.parse(JSON.stringify(d)));}
+        set: function(d){return r.set(JSON.parse(JSON.stringify(d)));},
+        delete: function(){return r.delete();}
       };},
       top: async function(field, n){var q=await c.orderBy(field,'desc').limit(n).get();return {docs:q.docs.map(wrapDoc)};},
       onSnapshot: function(next, err){return c.onSnapshot(function(s){next({docs:s.docs.map(wrapDoc)});}, function(e){if(err)err({code:(e&&e.code)||'error'});});}
@@ -38,7 +39,11 @@
       try{
         if (u && u.isAnonymous) await u.linkWithPopup(p); else await auth.signInWithPopup(p);
       }catch(e){
-        if (e.code === 'auth/credential-already-in-use' && e.credential) await auth.signInWithCredential(e.credential);
+        if (e.code === 'auth/credential-already-in-use' && e.credential) {
+          // 게스트로 올라간 랭킹 기록은 지우고 구글 계정으로 옮겨 감 (게임은 이 기기에 남아 있어 로그인 후 다시 올라감)
+          try{ if (u && u.isAnonymous) await firebase.firestore().collection('board').doc(u.uid).set({gm:'',moved:true,updated:Date.now()}); }catch(_){}
+          await auth.signInWithCredential(e.credential);
+        }
         else throw e;
       }
       location.reload();

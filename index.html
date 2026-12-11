@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1796876909"></script>
-<script src="firebase-adapter.js?v=1796876909"></script>
-<script src="analytics.js?v=1796876909"></script>
+<script src="config.js?v=1796974467"></script>
+<script src="firebase-adapter.js?v=1796974467"></script>
+<script src="analytics.js?v=1796974467"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1611,7 +1611,7 @@ function userGameEffects(res,post){
     const t=T(S.user),pct=t.w+t.l?t.w/(t.w+t.l):.5;
     const fsN=t.roster.filter(id=>isFranchise(P(id))).length;
     let att=(6000+S.fans*120+(pct-.5)*20000+Math.min(3,fsN)*600)*[1.15,1,0.82][S.ticket]*(0.9+rand()*0.2);
-    if(S.champBoostYear===S.year)att*=1.1;
+    if(S.champBoostYear===S.year)att*=1.18;
     if(!post&&S.day>=20){const rk=standings().indexOf(t)+1;att*=rk<=3?1.05:rk>=8?0.94:1;}
     if(S.boycott>S.day)att*=0.75;if(S.sellout>S.day)att=Math.max(att,23000+rand()*1000);
     att*=stadMult('att');
@@ -2086,8 +2086,8 @@ function onChampion(w,l,se){
   (ct.titles=ct.titles||[]).push(S.year);(S.champs=S.champs||[]).unshift({y:S.year,t:w,opp:l,integ});
   news(`${tname(ct)}, ${S.year} 한국시리즈 우승!${integ?' 정규시즌 1위에 이은 통합 우승입니다.':''}`,w===S.user?'good':'');
   if(w!==S.user)return;
-  const prize=12;S.cash+=prize;if(S.fin)S.fin.prize=(S.fin.prize||0)+prize;
-  S.fans=clamp(S.fans+15,0,100);S.champBoostYear=S.year+1;
+  const prize=30+(integ?10:0);S.cash+=prize;if(S.fin)S.fin.prize=(S.fin.prize||0)+prize;
+  S.fans=clamp(S.fans+20,0,100);S.champBoostYear=S.year+1;
   const ks=po.ks||{},mvpId=Object.keys(ks).filter(id=>P(+id)).sort((a,b)=>ks[b].sc-ks[a].sc)[0];
   const mine=se.hi===w?se.wins[0]:se.wins[1],theirs=se.hi===w?se.wins[1]:se.wins[0];
   let play=null,quote=null;try{const g=se.games[se.games.length-1],home=g.h===w,us=home?g.s[1]:g.s[0],them=home?g.s[0]:g.s[1];const cl=P(ct.cl),ob=(gameLineup(T(l))||[]).map(e=>P(e.id||e)).filter(Boolean),bat=ob.length?ob[ri(0,ob.length-1)]:null;
@@ -2107,7 +2107,7 @@ function celebrateHtml(){
    <h1>${esc(tname(t))} 우승!</h1>
    <p class="cel-sub">${c.integ?'정규시즌 1위에 이은 <b>통합 우승</b> · ':''}${esc(tname(opp))}에 ${c.w}승 ${c.l}패</p>
    ${m?`<div class="cel-mvp"><span>한국시리즈 MVP</span><b>${esc(m.name)}</b><span>${POS_KO[m.pos]} · OVR ${ovr(m)}</span>${c.quote?`<span style="font-style:italic;margin-top:4px">🎤 ${esc(c.quote)}</span>`:''}</div>`:''}
-   <ul class="cel-rw"><li><b>+${won(c.prize)}</b><span>우승 상금</span></li><li><b>+15</b><span>팬 열기</span></li><li><b>+12</b><span>구단주 신뢰 (결산 때)</span></li>${c.bonus?`<li><b>+${won(c.bonus)}</b><span>단장 우승 보너스</span></li>`:''}<li><b>+10%</b><span>다음 시즌 관중</span></li></ul>
+   <ul class="cel-rw"><li><b>+${won(c.prize)}</b><span>우승 상금</span></li><li><b>+20</b><span>팬 열기</span></li><li><b>+18</b><span>구단주 신뢰 (결산 때)</span></li><li><b>+18%</b><span>내년 관중</span></li>${c.bonus?`<li><b>+${won(c.bonus)}</b><span>단장 우승 보너스</span></li>`:''}<li><b>+10%</b><span>다음 시즌 관중</span></li></ul>
    <div class="cel-count">구단 통산 <b>${c.n}</b>번째 우승 ${'★'.repeat(Math.min(c.n,10))}</div>
    <button class="btn primary cel-btn" data-act="celebrateDone">우승 세리머니 마치기</button></div></div>`;
 }
@@ -2263,7 +2263,7 @@ function enterReview(){
   if(ur<=5){delta+=3;lines.push('가을야구 진출 +3');}
   if(ur>=9){delta-=4;lines.push('최하위권 추락 -4');}
   const sw=po.results.filter(r=>r.w===S.user).length;if(sw){delta+=sw*4;lines.push(`포스트시즌 시리즈 ${sw}승 +${sw*4}`);}
-  if(po.champion===S.user){delta+=12;lines.push('우승 +12');}
+  if(po.champion===S.user){delta+=18;lines.push('우승 +18');}
   {const fa=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans,fd=fa<30?-6:fa<40?-3:fa>=75?4:fa>=62?2:0;if(fd){delta+=fd;lines.push(`시즌 평균 팬 여론 '${fanMood(fa)[1]}' (${Math.round(fa)}) ${fd>0?'+':''}${fd}`);}}
   {const k=trk(),pr=perfRanks(),rdT=ut.rs-ut.ra,add=(d,t)=>{if(d){delta+=d;lines.push(`${t} ${d>0?'+':''}${d}`);}};
     add(rdT<=-100?-4:rdT<=-50?-2:rdT>=100?2:0,`시즌 득실차 ${rdT>0?'+':''}${rdT}`);
@@ -5884,8 +5884,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.10-93';
+const APP_VER='2026.12.11-94';
 const CHANGELOG=[
+ {v:'2026.12.11-94',d:'12월 11일',t:'우승 보상',items:['우승 보상 상향']},
  {v:'2026.12.10-93',d:'12월 10일',t:'구단 이름',items:['복구된 구단 이름 수정']},
  {v:'2026.12.10-92',d:'12월 10일',t:'경력 복구',items:['단장 경력 복구가 버튼 한 번에 끝나도록 수정']},
  {v:'2026.12.10-91',d:'12월 10일',t:'경력 복구',items:['랭킹 기록 단장 경력 복구 보완']},

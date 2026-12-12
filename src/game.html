@@ -1256,9 +1256,9 @@ function autoLineup(t){
   autoStaff(t);
 }
 function luAuto(){return S.luMode!=='manual';}
-function autoDaily(t){const old=t.rot.slice(),oc=t.cl;autoLineup(t);const best=t.rot.slice();
+function autoDaily(t){const old=t.rot.slice(),oc=t.cl,nxt=old.length?old[(t.rotIdx||0)%old.length]:null;autoLineup(t);const best=t.rot.slice();
   const res=old.map(id=>best.includes(id)?id:null);for(const id of best)if(!res.includes(id)){const k=res.indexOf(null);if(k>=0)res[k]=id;else res.push(id);}
-  t.rot=res.filter(x=>x!=null).slice(0,5);if(oc!=null&&t.cl!==oc){const o=P(oc),n=P(t.cl);if(o&&o.act&&!o.inj&&!t.rot.includes(oc)&&n&&ovr(n)-ovr(o)<3)t.cl=oc;}}
+  t.rot=res.filter(x=>x!=null).slice(0,5);t.rot.sort((a,b)=>ovr(P(b))-ovr(P(a)));{const k=nxt!=null?t.rot.indexOf(nxt):-1;t.rotIdx=k>=0?k:Math.max(0,Math.min(t.rotIdx||0,t.rot.length-1));}if(oc!=null&&t.cl!==oc){const o=P(oc),n=P(t.cl);if(o&&o.act&&!o.inj&&!t.rot.includes(oc)&&n&&ovr(n)-ovr(o)<3)t.cl=oc;}}
 function luManual(){if(S.luMode!=='manual'){S.luMode='manual';setTimeout(()=>toast('직접 편성한 라인업을 유지할게요. 자동 편성은 라인업 화면에서 다시 켤 수 있어요.'),0);}}
 function luModeHtml(){return luAuto()?`<div class="note" style="margin:0 0 10px">🤖 <b>자동 편성 중</b> · 매 경기 전에 컨디션·부상을 반영한 최적 라인업과 로테이션으로 내보내요. 직접 바꾸면 그 편성을 그대로 유지해요.</div>`
   :`<div class="note" style="margin:0 0 10px;border-color:var(--accent)">✋ <b>직접 편성 유지 중</b> · 단장님이 짠 라인업으로 경기에 나가요. 부상·휴식 선수만 자동으로 메워요. <button class="btn sm primary" data-act="luAutoOn">매 경기 자동 편성으로 돌아가기</button></div>`;}
@@ -5837,8 +5837,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-97';
+const APP_VER='2026.12.12-98';
 const CHANGELOG=[
+ {v:'2026.12.12-98',d:'12월 12일',t:'라인업',items:['자동 편성 시 선발진을 능력 순으로 1선발부터 배치']},
  {v:'2026.12.12-97',d:'12월 12일',t:'운영 자금',items:['운영 자금 여유 확대']},
  {v:'2026.12.12-96',d:'12월 12일',t:'랭킹',items:['경질된 단장 기록도 랭킹에 남도록 변경']},
  {v:'2026.12.12-95',d:'12월 12일',t:'경력 복구',items:['랭킹 기록과 현재 기록이 같으면 복구 안내를 띄우지 않음']},

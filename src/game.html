@@ -268,6 +268,11 @@ main.wrap{padding-bottom:84px}
 .sec-steps li .t{flex:1;min-width:0;font-size:13px}
 .pick-grp{padding:5px 10px;font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);background:var(--panel2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1}
 .stars{color:#d9a400;font-size:.8em;letter-spacing:.02em}
+.fire-ov{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,14,12,.72);overflow:auto}
+.fire-box{background:var(--panel);color:var(--ink);border:2px solid var(--bad);border-radius:14px;max-width:520px;width:100%;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.35);max-height:calc(100vh - 32px);overflow:auto}
+.fire-box h2{margin:0 0 6px;font-family:var(--f-display);font-weight:400;font-size:26px;color:var(--bad)}
+.fire-box .why{background:var(--bad-soft);border-radius:10px;padding:10px 12px;margin:12px 0}
+.fire-box ul{margin:6px 0 0;padding-left:18px}.fire-box li{margin:3px 0}
 .celebrate{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--tc) 70%,#000) 0%,#07100c 75%);color:#fff;overflow-y:auto}
 #conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .cel-in{position:relative;text-align:center;max-width:520px;width:100%;display:flex;flex-direction:column;align-items:center;gap:12px;animation:celIn .7s ease-out both}
@@ -2229,16 +2234,16 @@ function enterReview(){
   {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot'&&!x.reb).length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
     const md=ig*2+oc-og*3-ib*2;if(mv.length&&md){delta+=md;lines.push(`선수 이동 평가 (영입 성공 ${ig} · 잘 보냄 ${oc} · 놓친 선수 활약 ${og} · 영입 실패 ${ib}) ${md>0?'+':''}${md}`);}}
   if(tax>0){delta-=3;lines.push(`샐러리캡 ${S.capViol}회 연속 초과: 제재금 ${won(tax)} (초과분의 ${rate*100}%)${S.pickPenalty?', 다음 드래프트 1라운드 9단계 하락':''} -3`);}
-  if(ur<=S.target&&delta<0&&S.cash>=0&&!(tax>0)){lines.push(`목표 순위 달성 · 흑자 운영으로 구단주 신뢰 유지 (원래 ${delta})`);delta=0;}
+  if((ur<=S.target||(ur<=5&&ur<=S.target+1))&&delta<0&&S.cash>=0&&!(tax>0)){lines.push(`${ur<=S.target?'목표 순위 달성':'가을야구 진출 · 목표에 근접'} · 흑자 운영으로 구단주 신뢰 유지 (원래 ${delta})`);delta=0;}
   S.owner=clamp(S.owner+delta,0,100);
   const fa_=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
-  S.missN=ur>S.target?(S.missN||0)+1:0;
+  S.missN=ur>S.target&&(ur>=6||ur-S.target>=2)?(S.missN||0)+1:0;
   let fired=S.owner<(gmYear()===1?25:40),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
   if(fired&&nsShield()){fired=false;fireWhy='';lines.push('신구장 개장 효과로 구단주가 해임을 보류');}
-  const goodYr=ur<=S.target&&ur<=5&&S.cash>=-30;if(goodYr&&S.owner<45){S.owner=45;lines.push('목표 달성 · 가을야구 진출로 구단주가 신임 (신뢰 45 보장)');}
+  const goodYr=ur<=5&&ur<=S.target+1&&S.cash>=-30;if(goodYr&&S.owner<45){S.owner=45;lines.push('목표 달성 · 가을야구 진출로 구단주가 신임 (신뢰 45 보장)');}
   if(goodYr){fired=false;fireWhy='';}
   if(!fired&&!goodYr&&S.missN>=3&&!nsShield()){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
-  if(!fired&&!goodYr&&S.missN>=2&&S.owner<65&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  if(!fired&&!goodYr&&S.missN>=2&&S.owner<50&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired&&!goodYr&&S.owner<(gmYear()===1?35:50)&&fa_<40&&!nsShield()){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
   if(!fired&&!goodYr&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:48)&&!nsShield()){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
@@ -4365,8 +4370,8 @@ function render(){
   requestAnimationFrame(()=>{if(S&&(S.celebrate||S.ceremony||S.nsCer))runConfetti();});
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
-  if(S.firedMid){app.innerHTML=renderFiredMid()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?restoreCard()+tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  if(S.firedMid){app.innerHTML=renderFiredMid()+firePopup()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
+  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?restoreCard()+tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate?firePopup():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -4612,6 +4617,34 @@ function fireMid(h){
   news(`${S.gm} 단장이 시즌 ${S.day}경기 만에 경질됐습니다.`,'bad');
   if(S.autoBoard!==false)setTimeout(()=>boardPost(true),300);
 }
+function fireInfo(){
+  const t=T(S.user),rv=S.review&&S.review.fired?S.review:null,m=S.firedMid;
+  const yr1=(S.history||[]).length<=1;
+  if(m){const rs=(m.reasons||[]).filter(Boolean);
+    return {head:`${tname(t)} 구단주가 ${m.y} 시즌 ${m.day}경기 만에 ${S.gm||''} 단장을 경질했어요.`,
+      main:'시즌 도중 구단주 신뢰가 크게 떨어진 상태에서 공식 경고가 계속 쌓였어요.',
+      facts:[`경질 시점 순위: ${m.rank}위 (목표 ${S.target}위) · ${m.rec}`,`구단주 신뢰 ${m.owner} · 팬 여론 ${m.fans} (${fanMood(m.fans)[1]})`,...(rs.length?[`구단주가 문제 삼은 점: ${rs.slice(0,5).join(', ')}`]:[])],
+      rule:'시즌 중에는 연패 · 득실차 열세 · 팀 타격/마운드 최하위권 · 팬 분노가 이어지면 구단주 신뢰가 떨어지고, 경고가 3번 쌓였을 때 신뢰가 너무 낮으면 바로 경질돼요.'};}
+  if(rv){const w=rv.fireWhy||'',neg=(rv.lines||[]).filter(l=>/ -\d/.test(l)).slice(0,4);
+    let rule='';
+    if(rv.gmEnd&&!rv.gmEnd.renew&&!w)rule='단장 계약 기간이 끝났는데 구단주 신뢰가 낮아 재계약 제안을 받지 못했어요.';
+    else if(/연속 목표 순위 미달/.test(w))rule='목표 순위를 여러 시즌 연속으로 채우지 못했어요. 가을야구에 못 가거나 목표보다 2계단 이상 낮게 끝나면 미달로 쳐요.';
+    else if(/팬 여론/.test(w))rule='팬 여론이 시즌 내내 나빴고 구단주 신뢰도 낮았어요.';
+    else if(/경고/.test(w))rule='시즌 중 구단주 공식 경고를 2번 이상 받았고, 시즌이 끝났을 때 신뢰도 낮았어요.';
+    else rule=`시즌 결산 후 구단주 신뢰가 해임 기준(${yr1?'첫 시즌 25':'40'}) 아래로 떨어졌어요.`;
+    return {head:`${tname(t)} 구단주가 ${rv.year} 시즌을 마치고 ${S.gm||''} 단장을 해임했어요.`,main:rule,
+      facts:[`최종 순위 ${rv.rank}위 (목표 ${S.target}위) · ${rv.record}`,`시즌 결산 후 구단주 신뢰 ${Math.round(rv.owner)} (이번 시즌 ${rv.delta>=0?'+':''}${Math.round(rv.delta)})`,...((S.missN||0)>=1?[`목표 미달 ${S.missN}시즌 연속`]:[]),...(rv.cash<0?[`운영 자금 적자 ${won(-rv.cash)}`]:[]),...(neg.length?[`신뢰가 깎인 이유: ${neg.join(' / ')}`]:[]),...(w?[`구단 발표 사유: ${w}`]:[])],
+      rule:''};}
+  return {head:`${tname(t)} 단장에서 물러났어요.`,main:'이 게임은 경질된 게임이라 더 이어서 할 수 없어요.',facts:[],rule:''};
+}
+function firePopup(){if(!S||!S.fired||ui.fireSeen)return '';const f=fireInfo();
+  return `<div class="fire-ov" role="dialog" aria-modal="true" aria-label="단장 경질"><div class="fire-box">
+   <h2>단장에서 경질되었습니다</h2><p style="margin:0">${esc(f.head)}</p>
+   <div class="why"><b>경질 이유</b><p style="margin:4px 0 0">${esc(f.main)}</p>${f.facts.length?`<ul class="small">${f.facts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>
+   ${f.rule?`<p class="small muted" style="margin:0 0 10px">${esc(f.rule)}</p>`:''}
+   <p style="margin:0 0 12px"><b>새 게임으로 다시 시작하시겠습니까?</b> <span class="small muted">경질된 게임은 이어서 할 수 없고, 지금까지 기록은 랭킹에 남아요.</span></p>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="newgameGo">새 게임 시작하기</button><button class="btn" data-act="fireClose">기록 먼저 보기</button></div>
+  </div></div>`;}
 function renderFiredMid(){
   const m=S.firedMid,t=T(S.user);
   return `<section class="hero"><div class="hero-in"><h1>단장 경질</h1><p>${esc(tname(t))} 구단주가 ${m.y} 시즌 도중 ${esc(S.gm)} 단장을 경질했습니다.</p></div></section>
@@ -5773,6 +5806,7 @@ function act(a,v,el,e){
     case 'loginLater':try{localStorage.setItem('gm_login_later',String(Date.now()));}catch(e){}toast('3일 뒤에 다시 알려드릴게요. 상단의 로그인 버튼으로 언제든 로그인할 수 있어요.');render();return;
     case 'cloudSaveNow':clearTimeout(cloud.timer);cloud.lastStr='';cloudSave();toast('Claude 계정에 저장합니다.');return;
     case 'cloudDismiss':{const c=cloud.meta?cloudConflict(cloud.meta):'';if(c&&!confirm(c==='diff'?'계정에 있는 다른 게임 대신 지금 이 게임을 계정에 저장할까요?\n\n계정에 있던 게임은 계정 백업으로 옮겨 둬서 나중에 다시 불러올 수 있어요.':'계정에 있는 더 진행된 저장 대신 이 기기 게임을 계정에 저장할까요?\n\n계정에 있던 저장은 계정 백업으로 옮겨 둬서 나중에 다시 불러올 수 있어요.'))return;cloud.newer=false;cloud.force=true;cloud.lastStr='';render();cloudSave();return;}
+    case 'fireClose':ui.fireSeen=true;render();return;
     case 'newgameGo':S=null;ui.confirm=null;ui.preview=buildLeague();ui.startTeam=null;ui.tab='home';localKeep();try{localStorage.removeItem(LS_KEY);}catch(err){}render();return;
     case 'autoLU':S.luMode='auto';autoDaily(T(S.user));toast('최적 라인업으로 편성했어요. 이제 매 경기 자동으로 편성해요.');commit();return;
     case 'luAutoOn':S.luMode='auto';autoDaily(T(S.user));toast('매 경기 자동 편성으로 돌아갔어요.');commit();return;
@@ -5844,8 +5878,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-102';
+const APP_VER='2026.12.12-104';
 const CHANGELOG=[
+ {v:'2026.12.12-104',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 팀의 목표 미달 경질 기준 완화','경질 시 이유 안내와 새 게임 시작 팝업 추가']},
  {v:'2026.12.12-102',d:'12월 12일',t:'구단주 신뢰',items:['시즌 중 순위로 구단주 신뢰가 떨어지지 않음','목표 달성 시 시즌 결산 신뢰 하락 없음']},
  {v:'2026.12.12-101',d:'12월 12일',t:'FA',items:['아무도 영입하지 않은 FA는 FA 미아가 되어 몸값을 낮춤']},
  {v:'2026.12.12-100',d:'12월 12일',t:'단장 경질',items:['성적이 좋을 때 경질 압박 완화']},

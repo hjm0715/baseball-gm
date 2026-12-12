@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797052804"></script>
-<script src="firebase-adapter.js?v=1797052804"></script>
-<script src="analytics.js?v=1797052804"></script>
+<script src="config.js?v=1797053419"></script>
+<script src="firebase-adapter.js?v=1797053419"></script>
+<script src="analytics.js?v=1797053419"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3279,7 +3279,7 @@ const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 
   {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
   {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
 const BC_BASE=46;
-function opsDay(){return 0.32+Math.min(0.30,(S.history||[]).length*0.02);}
+function opsDay(){return 0.24+Math.min(0.12,(S.history||[]).length*0.01);}
 function tenY(){return (S.history||[]).length;}
 function fixedCosts(){const y=tenY(),pay=cashPay(T(S.user));const ins=r1(1+pay*0.05),fac=nsOpen()?0:r1(Math.min(12,y*0.7)),trv=r1(Math.min(5,1.5+y*0.25));return {ins,fac,trv,tot:r1(ins+fac+trv)};}
 const BC_RANK=[6,4,3,2,1,0,-1,-2,-3,-4];
@@ -3382,8 +3382,8 @@ function startSeason(first){
   let bc=first?BC_BASE:parentShift();
   if(!first&&S.history&&S.history[0]){const h0=S.history[0],lr=h0.rr??h0.rank;if(lr>=1&&lr<=10){const adj=BC_RANK[lr-1]-(lr>=8?2:0);bc=Math.max(10,bc+adj);
     news(adj>=0?`📺 지난 시즌 ${lr}위 성적 덕분에 중계권·모기업 지원이 ${won(adj)} 늘었습니다 (올해 ${won(bc)}).`:`📺 지난 시즌 ${lr}위 성적으로 중계권 배분과 모기업 지원이 ${won(-adj)} 줄었습니다 (올해 ${won(bc)}).`,adj>=0?'good':'bad');}}
-  if(!first&&S.cash-loanBal()>40){const cut=Math.min(Math.max(0,bc-12),Math.round((S.cash-loanBal()-40)*0.35*10)/10);if(cut>0){bc=r1(bc-cut);news(`🏢 구단 통장에 잉여 자금이 쌓여 모기업이 올해 지원금을 ${won(cut)} 줄였습니다 (올해 ${won(bc)}).`,'bad');}}
-  if(!first&&S.cash-loanBal()>90){const rp=r1((S.cash-loanBal()-90)*0.25);S.cash-=rp;news(`🏢 모기업 차입금 상환으로 ${won(rp)}이 빠져나갔습니다.`,'bad');}
+  if(!first&&S.cash-loanBal()>100){const cut=Math.min(Math.max(0,bc-12),Math.round((S.cash-loanBal()-100)*0.2*10)/10);if(cut>0){bc=r1(bc-cut);news(`🏢 구단 통장에 잉여 자금이 쌓여 모기업이 올해 지원금을 ${won(cut)} 줄였습니다 (올해 ${won(bc)}).`,'bad');}}
+  if(!first&&S.cash-loanBal()>200){const rp=r1((S.cash-loanBal()-200)*0.15);S.cash-=rp;news(`🏢 모기업 차입금 상환으로 ${won(rp)}이 빠져나갔습니다.`,'bad');}
   S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.prevAtt=S.fin&&S.fin.homeG?S.fin.att/S.fin.homeG:null;
@@ -3406,7 +3406,7 @@ function startSeason(first){
 function buildLeague(){
   const prev=S;
   S={v:1,v2:true,year:2027,user:null,gm:'',phase:'pre',offStage:null,day:0,schedule:[],teams:[],players:{},nextId:1,fa:[],news:[],lastBox:null,post:null,draft:null,review:null,
-     owner:50,target:5,ticket:1,fans:50,cash:40,cashCut2:true,salFix1:true,salFix2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
+     owner:50,target:5,ticket:1,fans:50,cash:55,cashCut2:true,salFix1:true,salFix2:true,fin:null,history:[],fired:false,finalRank:null,lastExpired:[]};
   for(let i=0;i<10;i++)S.teams.push(genTeam(i));
   for(const t of S.teams){const cp=capPayroll(t),tg=CAP*(0.72+rand()*0.2);if(cp>tg)for(const id of t.roster){const p=P(id);if(!p.foreign&&!p.asia){p.sal=Math.max(0.3,sr(p.sal*tg/cp));refreshK(p);}}}
   for(let k=0;k<16;k++){const p=newPlayer(pick(['SP','RP','RP','1B','3B','LF','RF','C','2B']),norm(49,4),{age:ri(27,35)});S.players[p.id]=p;S.fa.push(p.id);}
@@ -5892,8 +5892,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-96';
+const APP_VER='2026.12.12-97';
 const CHANGELOG=[
+ {v:'2026.12.12-97',d:'12월 12일',t:'운영 자금',items:['운영 자금 여유 확대']},
  {v:'2026.12.12-96',d:'12월 12일',t:'랭킹',items:['경질된 단장 기록도 랭킹에 남도록 변경']},
  {v:'2026.12.12-95',d:'12월 12일',t:'경력 복구',items:['랭킹 기록과 현재 기록이 같으면 복구 안내를 띄우지 않음']},
  {v:'2026.12.11-94',d:'12월 11일',t:'우승 보상',items:['우승 보상 상향']},

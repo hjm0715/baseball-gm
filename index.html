@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797086132"></script>
-<script src="firebase-adapter.js?v=1797086132"></script>
-<script src="analytics.js?v=1797086132"></script>
+<script src="config.js?v=1797086743"></script>
+<script src="firebase-adapter.js?v=1797086743"></script>
+<script src="analytics.js?v=1797086743"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2296,7 +2296,7 @@ function enterReview(){
   try{const gm=intvGoalCheck(ur,po.champion===S.user);if(gm)news(`🎤 지난겨울 인터뷰 ${gm}`,/달성/.test(gm)?'good':'bad');}catch(e){}
   let fired=S.owner<(gmYear()===1?25:40),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
   if(fired&&nsShield()){fired=false;fireWhy='';lines.push('신구장 개장 효과로 구단주가 해임을 보류');}
-  const goodYr=ur<=5&&ur<=S.target+1&&S.cash>=-30;if(goodYr&&S.owner<45){S.owner=45;lines.push('목표 달성 · 가을야구 진출로 구단주가 신임 (신뢰 45 보장)');}
+  const goodYr=ur<=5;if(goodYr&&S.owner<45){S.owner=45;lines.push('가을야구 진출로 구단주가 신임 (신뢰 45 보장)');}
   if(goodYr){fired=false;fireWhy='';}
   if(!fired&&!goodYr&&S.missN>=3&&!nsShield()){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
   if(!fired&&!goodYr&&S.missN>=2&&S.owner<50&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
@@ -2305,7 +2305,7 @@ function enterReview(){
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
   const g=S.gmc;let gmEnd=null,earn=0;
   if(g){earn=g.sal+(ur<=5||po.seeds.includes(S.user)?0.5:0)+(po.champion===S.user?g.winBonus:0);S.gmEarn=(S.gmEarn||0)+earn;
-    if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=62;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
+    if(!fired&&S.year>=g.start+g.years-1){const renew=S.owner>=62||ur<=5;gmEnd={renew,offer:renew?{years:S.owner>=75?4:3,sal:sr(g.sal*(S.owner>=75?1.5:1.2)+(po.champion===S.user?1:0))}:null};}}
   S.review={gmEnd,earn,year:S.year,rank:ur,champ:po.champion,results:po.results,awards:computeAwards(),delta,lines,owner:S.owner,fired,fireWhy,record:`${ut.w}승 ${ut.l}패 ${ut.d}무`,fin:{...S.fin},cash:S.cash};
   S.history.unshift({y:S.year,rank:ur,rr,rec:`${ut.w}-${ut.l}-${ut.d}`,post:po.champion===S.user?'우승':(sw?`${po.results.filter(r=>r.w===S.user||r.l===S.user).slice(-1)[0].name} ${po.champion===S.user?'':'탈락'}`:(ur<=5?'와일드카드 탈락':'-')),owner:S.owner,tg:S.target,sw,fan:Math.round(fa_),mvp:(()=>{const m=S.review.awards.find(a=>a[0]==='MVP');return !!(m&&m[1]&&m[1].includes(`(${ut.short})`));})()});
   try{const pr=perfRanks(),m=mz();S.history[0].x={ops:pr.ops,era:pr.era,rd:ut.rs-ut.ra,cash:Math.round(S.cash),att:S.fin&&S.fin.homeG?Math.round(S.fin.att/S.fin.homeG):0,merch:Math.round([...m.done,...m.run].reduce((a,x)=>a+x.gross-x.cost,0)*10)/10};}catch(e){console.warn(e);}
@@ -6012,8 +6012,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-108';
+const APP_VER='2026.12.12-109';
 const CHANGELOG=[
+ {v:'2026.12.12-109',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 시 경질·재계약 거절 없음']},
  {v:'2026.12.12-106',d:'12월 12일',t:'랭킹',items:['랭킹에 라이벌 단장 추가']},
  {v:'2026.12.12-105',d:'12월 12일',t:'스토브리그',items:['스토브리그 단장 인터뷰 추가']},
  {v:'2026.12.12-104',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 팀의 목표 미달 경질 기준 완화','경질 시 이유 안내와 새 게임 시작 팝업 추가']},

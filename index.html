@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797056159"></script>
-<script src="firebase-adapter.js?v=1797056159"></script>
-<script src="analytics.js?v=1797056159"></script>
+<script src="config.js?v=1797056381"></script>
+<script src="firebase-adapter.js?v=1797056381"></script>
+<script src="analytics.js?v=1797056381"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2258,7 +2258,7 @@ function enterReview(){
   if(optPaid){optPaid=sr(optPaid);S.cash-=optPaid;S.fin.opt=(S.fin.opt||0)+optPaid;news(`옵션 조건을 채운 선수들에게 옵션 ${won(optPaid)}을 지급했습니다.`);}
   let delta=(S.target-ur)*(S.target>=ur?3:7),lines=[];
   lines.push(`목표 ${S.target}위 · 최종 ${ur}위${rr!==ur?` (정규시즌 ${rr}위)`:''} → ${delta>=0?'+':''}${delta}`);
-  {const yr=gmYear(),dc=yr>=4?-10:yr>=2?-6:-3;delta+=dc;lines.push(`해가 갈수록 높아지는 구단주 기대치 ${dc}`);}
+  {const yr=gmYear();let dc=yr>=4?-10:yr>=2?-6:-3;if(ur<=S.target)dc=Math.max(dc,-2);delta+=dc;lines.push(`해가 갈수록 높아지는 구단주 기대치 ${dc}`);}
   try{if(farmSum(T(S.user))>=4&&ur>=6&&delta<0){const rb=Math.min(5,Math.round(-delta*0.3));if(rb>0){delta+=rb;lines.push(`리빌딩 계획 인정 (2군 육성 투자 ${farmSum(T(S.user))}단계) +${rb}`);}}}catch(e){}
   if(ur<=5){delta+=3;lines.push('가을야구 진출 +3');}
   if(ur>=9){delta-=4;lines.push('최하위권 추락 -4');}
@@ -2271,8 +2271,8 @@ function enterReview(){
     add(k.maxL>=10?-3:k.maxL>=7?-1:0,`시즌 최장 ${k.maxL}연패`);
     add(k.blow>=8?-2:0,`10점 차 이상 대패 ${k.blow}회`);
     if(k.dl)add(rr-k.dl>=3?-3:0,`후반기 추락 (마감일 ${k.dl}위 → 정규시즌 ${rr}위)`);
-    if(rr===1&&po.champion!==S.user)add(-3,'정규시즌 1위 · 통합 우승 실패');
-    else if(rr===2&&!sw)add(-3,'2위로 가을야구 첫 시리즈 탈락');
+    if(rr===1&&po.champion!==S.user)add(-1,'정규시즌 1위 · 통합 우승 실패');
+    else if(rr===2&&!sw)add(-1,'2위로 가을야구 첫 시리즈 탈락');
     else if(rr>=3&&rr<=5&&!sw&&S.target<=3)add(-2,'가을야구 첫판 탈락');
     const ha=S.fin.homeG?S.fin.att/S.fin.homeG:null;if(ha&&S.prevAtt){const r=ha/S.prevAtt-1;add(r<=-0.1?-2:r>=0.1?1:0,`평균 관중 ${r>=0?'+':''}${Math.round(r*100)}%`);}
   }
@@ -2289,10 +2289,12 @@ function enterReview(){
   S.missN=ur>S.target?(S.missN||0)+1:0;
   let fired=S.owner<(gmYear()===1?25:40),fireWhy=fired?'구단주 신뢰 '+Math.round(S.owner):'';
   if(fired&&nsShield()){fired=false;fireWhy='';lines.push('신구장 개장 효과로 구단주가 해임을 보류');}
-  if(!fired&&S.missN>=3&&!nsShield()){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
-  if(!fired&&S.missN>=2&&S.owner<65&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
-  if(!fired&&S.owner<(gmYear()===1?35:50)&&fa_<40&&!nsShield()){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
-  if(!fired&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:48)&&!nsShield()){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  const goodYr=ur<=S.target&&ur<=5&&S.cash>=-30;if(goodYr&&S.owner<45){S.owner=45;lines.push('목표 달성 · 가을야구 진출로 구단주가 신임 (신뢰 45 보장)');}
+  if(goodYr){fired=false;fireWhy='';}
+  if(!fired&&!goodYr&&S.missN>=3&&!nsShield()){fired=true;fireWhy=`${S.missN}시즌 연속 목표 순위 미달`;}
+  if(!fired&&!goodYr&&S.missN>=2&&S.owner<65&&gmYear()>=2&&!nsShield()){fired=true;fireWhy=`2시즌 연속 목표 순위 미달, 구단주 신뢰 ${Math.round(S.owner)}`;}
+  if(!fired&&!goodYr&&S.owner<(gmYear()===1?35:50)&&fa_<40&&!nsShield()){fired=true;fireWhy=`팬 여론이 시즌 내내 '${fanMood(fa_)[1]}'였고 구단주 신뢰도 ${Math.round(S.owner)}에 그쳤습니다`;}
+  if(!fired&&!goodYr&&(S.strikes||0)>=2&&S.owner<(gmYear()===1?28:48)&&!nsShield()){fired=true;fireWhy=`경고 ${S.strikes}회 누적, 구단주 신뢰 ${Math.round(S.owner)}`;}
   if(!fired)S.strikes=Math.max(0,(S.strikes||0)-1);
   const g=S.gmc;let gmEnd=null,earn=0;
   if(g){earn=g.sal+(ur<=5||po.seeds.includes(S.user)?0.5:0)+(po.champion===S.user?g.winBonus:0);S.gmEarn=(S.gmEarn||0)+earn;
@@ -4621,6 +4623,7 @@ function hotSeat(){
   if(S.fans>=70){cut+=4;gs.push(`팬 여론 '${fanMood(S.fans)[1]}'`);}
   const good=(S.trades||[]).filter(x=>x.y===S.year&&x.flag&&((x.dir==='in')===(x.flag==='hot'))&&!x.reb).length;if(good){cut+=Math.min(6,good*3);gs.push(`성공한 선수 이동 ${good}건`);}
   sc=Math.max(0,sc-cut);
+  if(S.phase==='season'&&S.day>=20&&standings().indexOf(ut)+1<=S.target)sc=Math.min(sc,12);
   const lv=sc<8?0:sc<18?1:sc<30?2:3;
   return {sc:Math.round(sc),lv,rs,gs,cut:Math.round(cut),name:['안정','주의','위험','경질 임박'][lv],cls:['','warn','bad','bad'][lv]};
 }
@@ -4629,7 +4632,7 @@ function hotSeatCheck(){
   const ut=T(S.user),gap=standings().indexOf(ut)+1-S.target;
   const pd=gap>=5?-4:gap>=3?-2.8:gap>=2?-1.8:gap>=1?-0.8:gap<=-3?1:gap<=-1?0.3:0;
   if(pd){S.owner=clamp(S.owner+pd,0,100);if(pd<=-2)news(`구단주가 성적 부진에 불만을 드러냈습니다. 목표 ${S.target}위인데 현재 ${S.target+gap}위입니다 (구단주 신뢰 ${pd}).`,'bad');}
-  {const th=perfThreats();if(th.length){const od=th.reduce((a,x)=>a+x.od,0);S.owner=clamp(S.owner+od,0,100);
+  {const th=perfThreats();if(th.length&&gap>0){const od=th.reduce((a,x)=>a+x.od,0);S.owner=clamp(S.owner+od,0,100);
     news(`구단주가 팀 경기력을 문제 삼았습니다: ${th.map(x=>x.t).join(', ')} (구단주 신뢰 ${od.toFixed(1)}).`,'bad');
     if(th.some(x=>x.k==='streak'))fanEv(`${-T(S.user).streak}연패… 단장은 대체 뭐 하는 거냐`,'bad');}}
   try{mgrHeatTick();}catch(e){}
@@ -4643,7 +4646,7 @@ function hotSeatCheck(){
   }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
   else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
   try{fanTick();}catch(e){}
-  if(!nsShield()&&S.owner<(gmYear()===1?12:18)&&S.fans<(gmYear()===1?30:35)&&S.day>=30)return fireMid(h);
+  if(!nsShield()&&gap>0&&S.owner<(gmYear()===1?12:18)&&S.fans<(gmYear()===1?30:35)&&S.day>=30)return fireMid(h);
 }
 /* 경질된 게임은 어떤 저장(백업·기록·저장 코드)으로도 다시 이어 할 수 없음 */
 function firedList(){try{return JSON.parse(localStorage.getItem('gm_fired')||'[]');}catch(e){return [];}}
@@ -5892,8 +5895,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-99';
+const APP_VER='2026.12.12-100';
 const CHANGELOG=[
+ {v:'2026.12.12-100',d:'12월 12일',t:'단장 경질',items:['성적이 좋을 때 경질 압박 완화']},
  {v:'2026.12.12-99',d:'12월 12일',t:'구단주 목표',items:['구단주 목표 순위 완화']},
  {v:'2026.12.12-98',d:'12월 12일',t:'라인업',items:['자동 편성 시 선발진을 능력 순으로 1선발부터 배치']},
  {v:'2026.12.12-97',d:'12월 12일',t:'운영 자금',items:['운영 자금 여유 확대']},

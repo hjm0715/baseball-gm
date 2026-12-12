@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797083133"></script>
-<script src="firebase-adapter.js?v=1797083133"></script>
-<script src="analytics.js?v=1797083133"></script>
+<script src="config.js?v=1797085987"></script>
+<script src="firebase-adapter.js?v=1797085987"></script>
+<script src="analytics.js?v=1797085987"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -501,6 +501,8 @@ const era=ps=>ps.outs?eraV(ps).toFixed(2):'-';
 const ip=o=>Math.floor(o/3)+(o%3?'.'+(o%3):'');
 const chip=t=>!t?'<span class="tag cl">FA</span>':`<span class="tchip" style="--tc:${t.color};--tx:${inkFor(t.color)}">${esc(t.short)}</span>`;
 function inkFor(hex){const h=String(hex||'#000').replace('#','');if(h.length<6)return '#fff';const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return (r*299+g*587+b*114)/1000>150?'#14201a':'#fff';}
+const DONATE_URL='https://toon.at/donate/yagudanjang';
+function donateBtn(style){return `<a class="btn sm" href="${DONATE_URL}" target="_blank" rel="noopener" ${style?`style="${style}"`:''}>☕ 개발자에게 커피 한잔</a>`;}
 const tname=t=>!t?'무소속':(t.city?t.city+' ':'')+t.name;
 
 function makeName(f){return f?pick(FF)+' '+pick(FL):pick(SUR)+pick(GIV)+pick(GIV);}
@@ -2114,7 +2116,8 @@ function celebrateHtml(){
    ${m?`<div class="cel-mvp"><span>한국시리즈 MVP</span><b>${esc(m.name)}</b><span>${POS_KO[m.pos]} · OVR ${ovr(m)}</span>${c.quote?`<span style="font-style:italic;margin-top:4px">🎤 ${esc(c.quote)}</span>`:''}</div>`:''}
    <ul class="cel-rw"><li><b>+${won(c.prize)}</b><span>우승 상금</span></li><li><b>+20</b><span>팬 열기</span></li><li><b>+18</b><span>구단주 신뢰 (결산 때)</span></li><li><b>+18%</b><span>내년 관중</span></li>${c.bonus?`<li><b>+${won(c.bonus)}</b><span>단장 우승 보너스</span></li>`:''}<li><b>+10%</b><span>다음 시즌 관중</span></li></ul>
    <div class="cel-count">구단 통산 <b>${c.n}</b>번째 우승 ${'★'.repeat(Math.min(c.n,10))}</div>
-   <button class="btn primary cel-btn" data-act="celebrateDone">우승 세리머니 마치기</button></div></div>`;
+   <button class="btn primary cel-btn" data-act="celebrateDone">우승 세리머니 마치기</button>
+   <p style="margin:10px 0 0;text-align:center"><a href="${DONATE_URL}" target="_blank" rel="noopener" style="color:rgba(255,255,255,.85);font-size:13px">☕ 우승 기념으로 개발자에게 커피 한잔</a></p></div></div>`;
 }
 function runConfetti(){
   const cv=document.getElementById('conf');if(!cv||cv.dataset.on)return;cv.dataset.on='1';
@@ -4482,7 +4485,7 @@ function renderStart(){
     <div class="lights"><i></i><i></i><i></i></div>
     <h1>야구 단장실</h1>
     <p>10개 구단, 144경기 정규시즌, 와일드카드부터 한국시리즈까지. 단장으로서 타순과 마운드를 짜고, 트레이드와 FA, 신인 드래프트로 구단을 우승으로 이끄세요. 구단주의 신뢰를 잃으면 해임됩니다.</p>
-    <p style="margin-top:12px"><button class="btn sm" data-act="shareGame" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.5)">📣 친구에게 게임 알려주기</button></p>
+    <p style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-act="shareGame" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.5)">📣 친구에게 게임 알려주기</button>${donateBtn('background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.5);text-decoration:none')}</p>
   </div></section>
   <main class="wrap stack">
     ${siteLoginCard(true)}
@@ -5534,7 +5537,7 @@ function renderOffice(){
     <div class="cloud-box"><span id="cloudDot" class="cloud-dot ${cloud.status}" aria-hidden="true"></span><div style="flex:1;min-width:0"><b>온라인 계정 저장</b><div id="cloudStat" class="small muted">${esc(cloudStatusText())}</div>
       <div class="small muted" style="margin-top:4px">구글로 로그인하면 어느 기기에서든 같은 게임을 이어서 할 수 있어요. 로그인하지 않으면 이 브라우저에서만 이어집니다. 세이브는 나만 볼 수 있어요.</div></div>
       ${window.gmSiteLogin?`<div style="margin-top:8px">${window.gmSiteUser&&window.gmSiteUser.google?`<span class="small">구글 계정 연결됨${window.gmSiteUser.name?' · '+esc(window.gmSiteUser.name):''}</span> <button class="btn sm" data-act="siteLogout" style="margin-left:6px">로그아웃</button>`:`<button class="gbtn" data-act="siteLogin">${G_SVG}Google로 로그인해서 다른 기기에서도 이어하기</button>`}</div>`:''}
-      <div style="margin:0 0 8px"><button class="btn sm" data-act="shareGame">📣 친구에게 게임 알려주기</button></div>
+      <div style="margin:0 0 8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm" data-act="shareGame">📣 친구에게 게임 알려주기</button>${donateBtn('text-decoration:none')}<span class="muted small">무료 게임이에요. 후원해도 게임 혜택은 없어요 🙏</span></div>
       ${cloud.col?`<span class="btn-group"><button class="btn sm" data-act="cloudSaveNow">지금 저장</button>${metaFired(cloud.meta)&&!(S&&S.gid===cloud.meta.gid)?'':'<button class="btn sm" data-act="cloudLoad">계정에서 불러오기</button>'}</span>${saveHistHtml()}`:''}</div>
     <p class="muted small" style="margin:12px 0 8px">로그인 없이 옮기려면 저장 코드를 복사해 두었다가 아래 칸에 붙여넣고 불러오세요.</p>
     <textarea id="saveCode" class="inp" rows="3" placeholder="저장 코드를 붙여넣으세요" style="font-family:var(--f-mono);font-size:11px"></textarea>
@@ -6012,8 +6015,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-106';
+const APP_VER='2026.12.12-107';
 const CHANGELOG=[
+ {v:'2026.12.12-107',d:'12월 12일',t:'후원',items:['개발자 후원 버튼 추가']},
  {v:'2026.12.12-106',d:'12월 12일',t:'랭킹',items:['랭킹에 라이벌 단장 추가']},
  {v:'2026.12.12-105',d:'12월 12일',t:'스토브리그',items:['스토브리그 단장 인터뷰 추가']},
  {v:'2026.12.12-104',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 팀의 목표 미달 경질 기준 완화','경질 시 이유 안내와 새 게임 시작 팝업 추가']},

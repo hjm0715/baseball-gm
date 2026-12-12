@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797056381"></script>
-<script src="firebase-adapter.js?v=1797056381"></script>
-<script src="analytics.js?v=1797056381"></script>
+<script src="config.js?v=1797056497"></script>
+<script src="firebase-adapter.js?v=1797056497"></script>
+<script src="analytics.js?v=1797056497"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -533,8 +533,8 @@ function faMarket(p){
   const am=p.age<=29?1.05:p.age<=31?1:p.age<=33?0.85:0.85;
   return {war:r.w,list:r.list,val:Math.max(0.3,r1(warPay(r.w)*am))};
 }
-function mktDisc(p){return Math.min(S.phase==='season'?0.6:0.4,(p.noBid||0)*0.07);}
-function discTag(p){const d=mktDisc(p);return p.team==null&&d>0?`<span class="tag cl" title="원하는 구단이 없어 스스로 몸값을 낮췄습니다">💸 몸값 -${Math.round(d*100)}%</span>`:'';}
+function mktDisc(p){return Math.min(S.phase==='season'?0.7:0.5,(p.noBid||0)*0.1);}
+function discTag(p){const d=mktDisc(p);return p.team==null&&d>0?`<span class="tag cl" title="원하는 구단이 없어 스스로 몸값을 낮췄습니다">${p.lost===S.year||p.lost===S.year-1&&S.phase==='season'?'🧳 FA 미아 · ':'💸 '}몸값 -${Math.round(d*100)}%</span>`:'';}
 function askSalary(p){
   const o=ovr(p)-(p.pos==='RP'?4:0);
   let s=Math.max(0.3,Math.pow(Math.max(0,o-44)/40,2)*70);
@@ -2022,7 +2022,7 @@ function simDay(){
   S.day++;
   if(S.day<F_SWAP_DAY&&S.day%10===7)seasonImports();
   if(S.day>20&&S.day<F_SWAP_DAY&&S.day%10===5)aiForeignSwaps();
-  if(S.day%5===0){const cut=[];for(const p of S.fa.map(P)){if(!p||mktDisc(p)>=0.6)continue;p.noBid=(p.noBid||0)+1;if(p.noBid%3===0&&ovr(p)>=55&&!isNewImport(p))cut.push(p);}
+  if(S.day%5===0){const cut=[];for(const p of S.fa.map(P)){if(!p||mktDisc(p)>=0.7)continue;p.noBid=(p.noBid||0)+1;if(p.noBid%3===0&&ovr(p)>=55&&!isNewImport(p))cut.push(p);}
     if(cut.length)news(`💸 팀을 찾지 못한 FA ${cut.slice(0,3).map(p=>`${p.name}(${p.foreign?'외':p.asia?'아':POS_KO[p.pos]}, 요구 ${p.foreign||p.asia?usdS(faAsk(p)):won(faAsk(p))})`).join(', ')}${cut.length>3?` 외 ${cut.length-3}명`:''}이(가) 몸값을 더 낮췄습니다. 영입 기회일 수 있어요.`);}
   if(S.day===DEADLINE)news('트레이드 마감일이 지났습니다. 시즌 종료 후 다시 트레이드할 수 있습니다.');
   if(S.day>=S.schedule.length)startPost();
@@ -3003,7 +3003,7 @@ function faAdvance(){
   S.faDay=(S.faDay||0)+1;_sr=null;sanitizeBids();
   _fitc=null;const snap={};for(const p of S.fa.map(P))snap[p.id]=rankedBids(p).map(x=>({t:x.b.t,sal:x.b.sal,opt:x.b.opt}));
   aiRaise();aiBids();
-  {const cut=[];for(const p of S.fa.map(P)){if(!p)continue;if((p.bids||[]).length){p.noBid=0;continue;}if(mktDisc(p)>=0.4)continue;p.noBid=(p.noBid||0)+1;
+  {const cut=[];for(const p of S.fa.map(P)){if(!p)continue;if((p.bids||[]).length){p.noBid=0;continue;}if(mktDisc(p)>=0.5)continue;p.noBid=(p.noBid||0)+1;
       if((p.noBid===2||p.noBid===4)&&(ovr(p)>=55||p.prev===S.user))cut.push(p);}
     if(cut.length)news(`💸 원하는 구단이 없는 ${cut.slice(0,4).map(p=>`${p.name}(${p.foreign?'외':p.asia?'아':POS_KO[p.pos]})`).join(', ')}${cut.length>4?` 외 ${cut.length-4}명`:''}이(가) 몸값을 스스로 낮췄습니다.`);}
   const feed=[];
@@ -3136,6 +3136,9 @@ function closeFA(){
     if(ovr(p)>=62)news(`FA ${p.name}, ${tname(t)}와 계약`);
   }
   for(const id of S.fa)P(id).bids=[];
+  {const lost=S.fa.map(P).filter(p=>p&&ovr(p)>=55&&!(p.foreign&&isNewImport(p))).sort((a,b)=>ovr(b)-ovr(a));
+    for(const p of lost){p.lost=S.year;p.noBid=Math.max(p.noBid||0,5);}
+    if(lost.length)news(`🧳 FA 미아: ${lost.slice(0,4).map(p=>`${p.name}(${p.foreign?'외':p.asia?'아':POS_KO[p.pos]})`).join(', ')}${lost.length>4?` 외 ${lost.length-4}명`:''}이(가) 팀을 찾지 못해 몸값을 크게 낮췄습니다. FA 시장에서 싸게 데려올 수 있어요.`);}
   S.teams.forEach(fixTeam);
   setupDraft();
 }
@@ -5895,8 +5898,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-100';
+const APP_VER='2026.12.12-101';
 const CHANGELOG=[
+ {v:'2026.12.12-101',d:'12월 12일',t:'FA',items:['아무도 영입하지 않은 FA는 FA 미아가 되어 몸값을 낮춤']},
  {v:'2026.12.12-100',d:'12월 12일',t:'단장 경질',items:['성적이 좋을 때 경질 압박 완화']},
  {v:'2026.12.12-99',d:'12월 12일',t:'구단주 목표',items:['구단주 목표 순위 완화']},
  {v:'2026.12.12-98',d:'12월 12일',t:'라인업',items:['자동 편성 시 선발진을 능력 순으로 1선발부터 배치']},

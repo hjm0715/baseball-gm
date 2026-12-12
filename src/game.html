@@ -2229,6 +2229,7 @@ function enterReview(){
   {const mv=(S.trades||[]).filter(x=>x.y===S.year&&x.flag);const og=mv.filter(x=>x.dir==='out'&&x.flag==='hot'&&!x.reb).length,ib=mv.filter(x=>x.dir==='in'&&x.flag==='cold').length,ig=mv.filter(x=>x.dir==='in'&&x.flag==='hot').length,oc=mv.filter(x=>x.dir==='out'&&x.flag==='cold').length;
     const md=ig*2+oc-og*3-ib*2;if(mv.length&&md){delta+=md;lines.push(`선수 이동 평가 (영입 성공 ${ig} · 잘 보냄 ${oc} · 놓친 선수 활약 ${og} · 영입 실패 ${ib}) ${md>0?'+':''}${md}`);}}
   if(tax>0){delta-=3;lines.push(`샐러리캡 ${S.capViol}회 연속 초과: 제재금 ${won(tax)} (초과분의 ${rate*100}%)${S.pickPenalty?', 다음 드래프트 1라운드 9단계 하락':''} -3`);}
+  if(ur<=S.target&&delta<0&&S.cash>=0&&!(tax>0)){lines.push(`목표 순위 달성 · 흑자 운영으로 구단주 신뢰 유지 (원래 ${delta})`);delta=0;}
   S.owner=clamp(S.owner+delta,0,100);
   const fa_=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
   S.missN=ur>S.target?(S.missN||0)+1:0;
@@ -4578,7 +4579,7 @@ function hotSeat(){
 function hotSeatCheck(){
   if(S.phase!=='season'||S.firedMid||S.day<20)return;
   const ut=T(S.user),gap=standings().indexOf(ut)+1-S.target;
-  const pd=gap>=5?-4:gap>=3?-2.8:gap>=2?-1.8:gap>=1?-0.8:gap<=-3?1:gap<=-1?0.3:0;
+  const pd=gap<=-3?1:gap<=-1?0.3:0;
   if(pd){S.owner=clamp(S.owner+pd,0,100);if(pd<=-2)news(`구단주가 성적 부진에 불만을 드러냈습니다. 목표 ${S.target}위인데 현재 ${S.target+gap}위입니다 (구단주 신뢰 ${pd}).`,'bad');}
   {const th=perfThreats();if(th.length&&gap>0){const od=th.reduce((a,x)=>a+x.od,0);S.owner=clamp(S.owner+od,0,100);
     news(`구단주가 팀 경기력을 문제 삼았습니다: ${th.map(x=>x.t).join(', ')} (구단주 신뢰 ${od.toFixed(1)}).`,'bad');
@@ -5843,8 +5844,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-101';
+const APP_VER='2026.12.12-102';
 const CHANGELOG=[
+ {v:'2026.12.12-102',d:'12월 12일',t:'구단주 신뢰',items:['시즌 중 순위로 구단주 신뢰가 떨어지지 않음','목표 달성 시 시즌 결산 신뢰 하락 없음']},
  {v:'2026.12.12-101',d:'12월 12일',t:'FA',items:['아무도 영입하지 않은 FA는 FA 미아가 되어 몸값을 낮춤']},
  {v:'2026.12.12-100',d:'12월 12일',t:'단장 경질',items:['성적이 좋을 때 경질 압박 완화']},
  {v:'2026.12.12-99',d:'12월 12일',t:'구단주 목표',items:['구단주 목표 순위 완화']},

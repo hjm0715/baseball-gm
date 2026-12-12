@@ -3907,9 +3907,13 @@ const BOARD_N=50;
 /* 랭킹 서버에서 덮어써지기 전 받아 둔 기록 (계정별 1회 복구용) */
 const RESTORE_SNAP={'cXblfV9smfeZ5fja1TX1Zk0MDyP2':{"gm":"방****츠","team":"부산 타이탄즈","short":"G","color":"#0b2a5b","seasons":28,"titles":21,"w":2539,"l":1419,"d":74,"year":2054,"hist":[{"rank":1,"post":"우승","y":2054,"sw":1,"rec":"87-54-3"},{"post":"우승","rank":1,"sw":1,"rec":"97-45-2","y":2053},{"y":2052,"rank":1,"rec":"90-52-2","post":"우승","sw":1},{"rec":"87-55-2","y":2051,"sw":1,"rank":1,"post":"우승"},{"rec":"104-39-1","rank":1,"sw":1,"y":2050,"post":"우승"},{"rec":"97-46-1","post":"우승","rank":1,"sw":1,"y":2049},{"sw":1,"rank":1,"y":2048,"post":"우승","rec":"97-46-1"},{"rank":1,"post":"우승","rec":"89-52-3","sw":1,"y":2047},{"sw":1,"post":"우승","rec":"99-42-3","rank":1,"y":2046},{"sw":1,"rec":"105-37-2","post":"우승","rank":1,"y":2045},{"sw":1,"rank":1,"post":"우승","rec":"107-35-2","y":2044},{"sw":0,"rec":"96-47-1","y":2043,"post":"와일드카드 탈락","rank":2},{"rec":"93-49-2","y":2042,"post":"우승","rank":1,"sw":1},{"y":2041,"rec":"90-52-2","sw":2,"rank":1,"post":"우승"},{"post":"와일드카드 탈락","rank":2,"sw":0,"y":2040,"rec":"92-48-4"},{"sw":1,"rec":"106-35-3","y":2039,"post":"우승","rank":1},{"y":2038,"rank":1,"rec":"103-37-4","post":"우승","sw":1},{"rank":4,"post":"한국시리즈 탈락","y":2037,"sw":3,"rec":"76-67-1"},{"y":2036,"rec":"79-59-6","sw":2,"post":"우승","rank":2},{"post":"우승","rank":1,"sw":1,"y":2035,"rec":"87-53-4"}],"ach":["ps1","ps3","ks5","ks8","reg1","integ","reg3","integ2","champ","b2b","dyn","threepeat","ring5","w80","w90","w95","w100","p600","p650","p700","w150","w300","w800","w1200","s3","s5","s10","s15","under","trust","trust3","trust5","fan","fan3","fan90","mvp","gg3","mvp3","roy","roy2","roy3","trade","trade6","trade10","ops1","era1","both1","rd200","cash50","merch5","cash150","att15","att18","att21","newpark"],"achN":55,"achPts":6410,"fired":false}};
 function restorePick(o){const sn=cloud.uid&&RESTORE_SNAP[cloud.uid];if(sn&&!(S&&S.restoredFrom)&&(!o||(o.seasons||0)<sn.seasons))return sn;return o;}
-function restoreCand(o){return !!(o&&o.gm&&!o.fired&&(o.seasons||0)>=2&&(o.seasons||0)>((S&&S.history||[]).length)+1&&(!o.gid||!S||o.gid!==S.gid));}
+function restoreSame(o){if(!o||!S||!S.teams)return false;const H=S.history||[];if(o.gid&&o.gid===S.gid)return true;
+  if((o.hist||[]).some(h=>H.some(x=>x.y===h.y&&x.rec===h.rec)))return true;
+  try{const c=careerSummary0();if(Math.abs((o.seasons||0)-c.seasons)<=1&&(o.titles||0)===c.titles&&Math.abs((o.w||0)-c.w)<=150)return true;}catch(e){}
+  return false;}
+function restoreCand(o){return !!(o&&o.gm&&!o.fired&&(o.seasons||0)>=2&&(o.seasons||0)>((S&&S.history||[]).length)+1&&!restoreSame(o));}
 async function restoreCheck(){if(!cloud.db||!cloud.uid||(S&&S.restoreSkip))return;try{const od=await cloud.db.collection('board').doc(cloud.uid).get();const o=restorePick(od&&od.exists?od.data():null);if(restoreCand(o)){cloud.boardRestore=o;render();}}catch(e){}}
-function restoreCard(){const o=cloud.boardRestore;if(!o||(S&&S.restoreSkip)||ui.restore)return '';
+function restoreCard(){const o=cloud.boardRestore;if(!o||(S&&S.restoreSkip)||ui.restore||!restoreCand(o))return '';
   return `<div class="card" style="border:2px solid var(--accent)"><div class="card-h"><h2>🏛️ 랭킹 기록으로 단장 경력 복구</h2></div>
    <p style="margin:0 0 8px">이 계정의 랭킹에 지금 게임보다 긴 단장 기록이 남아 있어요: <b>${esc(o.team||'')} · ${o.seasons}시즌 · 우승 ${o.titles||0}회 · ${o.year}년까지</b> (통산 ${o.w||0}승 ${o.l||0}패)</p>
    <p class="small muted" style="margin:0 0 10px">복구하면 새 리그에서 <b>${(o.year||2026)+1}년 시즌</b>부터 시작하고, 단장 경력(시즌 기록 · 우승 · 업적 · 단장 점수 · 랭킹)을 그대로 이어받아요. 선수 명단은 랭킹에 저장돼 있지 않아서 복구할 수 없어요. 지금 게임은 이 기기 백업에 남아요.</p>
@@ -5829,8 +5833,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.11-94';
+const APP_VER='2026.12.12-95';
 const CHANGELOG=[
+ {v:'2026.12.12-95',d:'12월 12일',t:'경력 복구',items:['랭킹 기록과 현재 기록이 같으면 복구 안내를 띄우지 않음']},
  {v:'2026.12.11-94',d:'12월 11일',t:'우승 보상',items:['우승 보상 상향']},
  {v:'2026.12.10-93',d:'12월 10일',t:'구단 이름',items:['복구된 구단 이름 수정']},
  {v:'2026.12.10-92',d:'12월 10일',t:'경력 복구',items:['단장 경력 복구가 버튼 한 번에 끝나도록 수정']},

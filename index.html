@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797054640"></script>
-<script src="firebase-adapter.js?v=1797054640"></script>
-<script src="analytics.js?v=1797054640"></script>
+<script src="config.js?v=1797056159"></script>
+<script src="firebase-adapter.js?v=1797056159"></script>
+<script src="analytics.js?v=1797056159"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -3366,10 +3366,10 @@ function startSeason(first){
   for(const p of pool.slice(40)){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   const srk=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
-  {let tg=Math.max(2,srk.indexOf(S.user)+1);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}
+  {let tg=Math.max(3,srk.indexOf(S.user)+2);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}
     const lr=!first&&S.history&&S.history[0]&&S.history[0].rank,easy=g&&g.mod>0&&(S.year-g.start)<(g.modYears||0);
-    if(lr&&!easy&&lr+1<tg){tg=lr+1;news(`지난 시즌 ${lr}위를 했으니 구단주의 기대치도 올라갔습니다. 올해 목표는 ${tg}위 이내입니다.`,'bad');}
-    if(lr===1&&!easy&&tg>1){tg=1;news('지난 시즌 우승팀입니다. 구단주의 올해 목표는 2연패, 최종 1위입니다.','bad');}
+    if(lr&&!easy&&lr+2<tg){tg=lr+2;news(`지난 시즌 ${lr}위를 했으니 구단주의 기대치도 올라갔습니다. 올해 목표는 ${tg}위 이내입니다.`,'bad');}
+    if(lr===1&&!easy&&tg>2){tg=2;news('지난 시즌 우승팀입니다. 구단주의 올해 목표는 2위 이내입니다.','bad');}
     S.target=clamp(tg,1,9);}
   if(!first&&(S.missN||0)>=1)news(S.missN>=2?`⚠️ ${S.missN}시즌 연속 목표 미달입니다. 올해도 목표 ${S.target}위에 못 미치면 해임됩니다.`:`⚠️ 지난 시즌 목표에 못 미쳤습니다. 2시즌 연속 미달이면 해임될 수 있습니다 (올해 목표 ${S.target}위).`,'bad');
   if(!first)for(const t of S.teams){if(t.id===S.user)continue;let n=0;
@@ -5892,8 +5892,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-98';
+const APP_VER='2026.12.12-99';
 const CHANGELOG=[
+ {v:'2026.12.12-99',d:'12월 12일',t:'구단주 목표',items:['구단주 목표 순위 완화']},
  {v:'2026.12.12-98',d:'12월 12일',t:'라인업',items:['자동 편성 시 선발진을 능력 순으로 1선발부터 배치']},
  {v:'2026.12.12-97',d:'12월 12일',t:'운영 자금',items:['운영 자금 여유 확대']},
  {v:'2026.12.12-96',d:'12월 12일',t:'랭킹',items:['경질된 단장 기록도 랭킹에 남도록 변경']},

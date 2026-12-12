@@ -3942,7 +3942,19 @@ function careerApply(o){
   S.achSeen=[...(o.ach||[])];S.year=(o.year||S.year)+1;S.owner=Math.max(S.owner,80);S.fans=Math.max(S.fans,75);
   S.restoredFrom={seasons:o.seasons,titles:o.titles,year:o.year,at:Date.now()};S.restoreSkip=true;
   news(`🏛️ 랭킹 기록으로 단장 경력을 복구했어요: ${o.seasons}시즌 · 우승 ${o.titles||0}회. ${S.year}년 시즌을 새 리그에서 시작합니다.`,'good');}
-function boardClean(arr){const me=cloud.uid,L=(arr||[]).flatMap(x=>x?[x,...(Array.isArray(x.past)?x.past:[]).map((p,i)=>({...p,id:x.id+'~'+i,pastOf:x.id,fired:true}))]:[]).filter(x=>x&&x.gm),best=new Map();
+const BOARD_NPC_BASE=Date.UTC(2026,11,12);
+const BOARD_NPC=[
+ {id:'npc_a',gm:'정*우',team:'서울 제미니스',short:'GEM',color:'#c30452',seasons:12,titles:6,w:1010,l:690,d:28,year:2038,score:4820,achN:41,owner:88,act:1,ps:260,tr:0.35,cur:[41,29,1,2]},
+ {id:'npc_b',gm:'한*석',team:'인천 비치헤드',short:'BHD',color:'#ce0e2d',seasons:9,titles:3,w:720,l:560,d:16,year:2035,score:2960,achN:33,owner:74,act:1,ps:190,tr:0.2,cur:[38,33,0,4]},
+ {id:'npc_c',gm:'윤*아',team:'광주 벵골스',short:'BEN',color:'#d7192a',seasons:6,titles:1,w:452,l:400,d:12,year:2032,score:1240,achN:22,owner:63,act:1,ps:140,tr:0.12,cur:[33,35,1,5]},
+ {id:'npc_d',gm:'서*훈',team:'창원 랩터스',short:'RAP',color:'#315288',seasons:5,titles:0,w:340,l:372,d:8,year:2031,score:610,achN:14,owner:31,fired:true},
+ {id:'npc_e',gm:'오*진',team:'대전 호크스',short:'HWK',color:'#ff6600',seasons:2,titles:0,w:150,l:136,d:2,year:2028,score:290,achN:8,owner:58,act:1,ps:90,tr:0.04,cur:[27,31,0,6]}];
+function boardNpc(){const wk=Math.max(0,Math.min(40,Math.floor((Date.now()-BOARD_NPC_BASE)/(7*864e5))));
+  return BOARD_NPC.map(b=>{const x={...b,ach:[],npc:true,updated:BOARD_NPC_BASE+wk*7*864e5};delete x.cur;
+    if(b.act&&wk){x.seasons+=wk;x.year+=wk;x.w+=wk*76;x.l+=wk*66;x.d+=wk*2;x.titles+=Math.floor(wk*b.tr);x.score+=wk*b.ps+Math.floor(wk*b.tr)*100;x.achN=Math.min(61,x.achN+Math.floor(wk/2));}
+    if(b.cur)x.cur={y:x.year+1,w:b.cur[0],l:b.cur[1],d:b.cur[2],rk:b.cur[3]};
+    x.pct=x.w/Math.max(1,x.w+x.l);return x;});}
+function boardClean(arr){const me=cloud.uid,L=(arr||[]).concat(boardNpc()).flatMap(x=>x?[x,...(Array.isArray(x.past)?x.past:[]).map((p,i)=>({...p,id:x.id+'~'+i,pastOf:x.id,fired:true}))]:[]).filter(x=>x&&x.gm),best=new Map();
   for(const x of L){const k=x.gid?'g:'+x.gid:'i:'+x.id;const o=best.get(k);if(!o||x.id===me||(o.id!==me&&(x.updated||0)>(o.updated||0)))best.set(k,x);}
   let out=[...best.values()];
   out=out.filter(x=>!(x.guest&&x.id!==me&&out.some(y=>y!==x&&!y.guest&&y.gm===x.gm&&y.team===x.team&&(y.updated||0)>=(x.updated||0))));
@@ -4006,7 +4018,7 @@ function renderRank(){
   const wall=`<div class="card hof-wall"><div class="card-h"><h2>🏛️ 명예의 전당 헌액</h2><span class="muted small">우승 5회 이상, 또는 10시즌 이상 재임 · 우승 2회 · 단장 점수 2,500점 이상</span></div>
    <p class="muted small" style="margin:0 0 8px">등급 기준: 브론즈 150 · 실버 400 · 골드 800(3시즌) · 플래티넘 1,400(우승 1회 · 5시즌) · 다이아몬드 2,200(우승 2회 · 7시즌) · <b>레전드 3,500(우승 5회 · 10시즌)</b></p>
     ${ind.length?`<div class="hof-grid">${ind.map(x=>`<div class="hof-plaque${x.id===me?' me':''}"><div class="hof-ic">🏛️</div><b>${esc(gmName(x))}</b><span class="small">${esc(x.team||'')}</span><span class="small muted">${x.seasons}시즌 · 우승 ${x.titles}회 · ${boardScore(x)}점</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">아직 헌액된 단장이 없어요. 첫 번째 주인공이 되어 보세요.</p>'}</div>`;
-  const achCard=achCardHtml(allB);
+  const achCard=achCardHtml(allB.filter(x=>!x.npc));
   return `<div class="stack">
    <div class="card"><div class="card-h"><h2>명예의 전당</h2><span class="muted small">${cloud.boardTop?`상위 ${BOARD_N}명 표시`:`이 게임을 함께 하는 단장 ${b.length}명`}${cloud.boardTop?` · <button class="link" data-act="boardRefresh">새로고침</button>`:''}</span></div>
     <div class="row" style="margin-bottom:10px;gap:10px"><span>내 단장 점수 <b class="big-num">${mc.score}</b></span>${tierBadge(mc.score,false,mc)}${mc.inducted?'<span class="tag f">명예의 전당 헌액</span>':''}${(()=>{const t=tierOf(mc.score,mc);return t.next?`<span class="muted small">${t.next.n}까지 ${Math.max(0,t.next.at-mc.score)}점${t.next.need.length?` + ${t.next.need.join(' · ')}`:''}</span>`:'';})()}</div>
@@ -5945,8 +5957,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-105';
+const APP_VER='2026.12.12-106';
 const CHANGELOG=[
+ {v:'2026.12.12-106',d:'12월 12일',t:'랭킹',items:['랭킹에 라이벌 단장 추가']},
  {v:'2026.12.12-105',d:'12월 12일',t:'스토브리그',items:['스토브리그 단장 인터뷰 추가']},
  {v:'2026.12.12-104',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 팀의 목표 미달 경질 기준 완화','경질 시 이유 안내와 새 게임 시작 팝업 추가']},
  {v:'2026.12.12-102',d:'12월 12일',t:'구단주 신뢰',items:['시즌 중 순위로 구단주 신뢰가 떨어지지 않음','목표 달성 시 시즌 결산 신뢰 하락 없음']},

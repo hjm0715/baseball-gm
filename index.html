@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797086743"></script>
-<script src="firebase-adapter.js?v=1797086743"></script>
-<script src="analytics.js?v=1797086743"></script>
+<script src="config.js?v=1797140286"></script>
+<script src="firebase-adapter.js?v=1797140286"></script>
+<script src="analytics.js?v=1797140286"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -2631,7 +2631,7 @@ function sreqStill(r,t){
   return false;
 }
 function sreqCand(r,t,youth,used){
-  const pool=S.teams.filter(x=>x.id!==t.id).flatMap(x=>x.roster.map(P)).concat((S.fa||[]).map(P)).filter(p=>p&&!p.inj&&!p.foreign&&!p.asia&&!isFranchise(p)&&!(used||[]).includes(p.id)&&sreqMatch(r,p,t));
+  const pool=S.teams.filter(x=>x.id!==t.id).flatMap(x=>x.roster.map(P)).concat((S.fa||[]).map(P)).filter(p=>p&&!p.inj&&!p.foreign&&!p.asia&&!isFranchise(p)&&!(p.team!=null&&isUntouchable(T(p.team),p))&&!(used||[]).includes(p.id)&&sreqMatch(r,p,t));
   pool.sort((a,b)=>(youth?(a.age<=26)-(b.age<=26):0)*-1||ovr(b)-ovr(a));
   const p=pool[Math.min(pool.length-1,Math.floor(rand()*Math.min(3,pool.length)))];
   return p?{id:p.id,name:p.name}:null;
@@ -2666,13 +2666,39 @@ function sreqTick(){
   for(const r of q.list){if(r.st==='open'){if(!sreqStill(r,ut)){r.st='done';r.self=true;ok++;S.owner=clamp(S.owner+1,0,100);}else{r.st='fail';bad++;S.owner=clamp(S.owner-1.5,0,100);S.mood=clamp((S.mood||0)-0.001,-0.006,0.006);}}}
   if(ok||bad)news(`${q.mgr} 감독: ${bad?`"요청드린 ${q.list.filter(r=>r.st==='fail').map(r=>r.name).join(', ')} 보강이 끝내 안 됐네요. 있는 선수로 버텨 보겠습니다." (구단주 신뢰 -${bad*1.5})`:'"선수들이 스스로 약점을 메웠습니다. 다행입니다."'}`,bad?'bad':'good');
 }
+function mgrPkg(r){
+  const p=r.cand&&P(r.cand.id),ut=T(S.user);if(!p||p.team==null||p.team===S.user)return null;
+  const key=`${p.id}|${S.day}|${ut.roster.length}|${T(p.team).roster.length}`;if(r.pkgKey===key)return r.pkg;
+  const starters=new Set([...(ut.lineup||[]).map(e=>e.id||e),...(ut.rot||[]),ut.cl].filter(x=>x!=null));
+  const same=q=>isP(p)?q.pos===p.pos:!isP(q)&&(q.pos===p.pos||canPlay(q,p.pos));
+  if(isUntouchable(T(p.team),p)){r.pkgKey=key;r.pkg='unt';return r.pkg;}
+  const rep=ut.roster.map(P).filter(q=>q&&!q.inj&&!q.foreign&&!q.asia&&same(q)&&ovr(q)<ovr(p)&&!isFranchise(q)).sort((a,b)=>ovr(b)-ovr(a))[0];
+  const why=q=>q===rep?`${esc(p.name)}이(가) 오면 자리가 겹쳐요`:q.age<=23&&q.pot>=ovr(q)+8?'유망주 카드':!starters.has(q.id)?(isP(q)?(q.pos==='RP'?'불펜 여유 자원':'선발 대기 자원'):'벤치 자원'):ovr(q)>=ovr(p)-3?'아까운 주전이지만 이 정도는 줘야 합니다':'전력 손실은 감수할 만해요';
+  const pool0=ut.roster.map(P).filter(q=>q&&!q.inj&&q!==rep&&!isFranchise(q)&&!(starters.has(q.id)&&ovr(q)>=ovr(p)-3));
+  const poolAll=ut.roster.map(P).filter(q=>q&&!q.inj&&q!==rep&&!isFranchise(q));
+  const mk=(f,all)=>(all?poolAll:pool0).filter(f).sort((a,b)=>(all?0:(starters.has(a.id)-starters.has(b.id)))||tval(b)-tval(a)).slice(0,14);
+  const ok=ids=>{const c=tradeCheck(p.team,ids,[p.id]);return !c.block&&c.ratio>=1?c:null;};
+  const cost=ids=>ids.map(P).reduce((x,q)=>x+tval(q)+(starters.has(q.id)&&q!==rep?ovr(q)*0.3:0),0);
+  let best=null;const tryIds=ids=>{if(!ok(ids))return;const c=cost(ids);if(!best||c<best.c)best={ids,c};};
+  const base=rep?[rep]:[];
+  if(rep)tryIds([rep.id]);
+  for(const pool of [mk(q=>ovr(q)<=ovr(p)+2),mk(()=>true),mk(()=>true,1)]){if(best)break;
+    for(const a of pool)tryIds([...base.map(q=>q.id),a.id]);
+    if(!best)for(let i=0;i<pool.length;i++)for(let j=i+1;j<pool.length;j++)tryIds([...base.map(q=>q.id),pool[i].id,pool[j].id]);
+    if(!best&&rep){for(const a of pool)tryIds([a.id]);if(!best)for(let i=0;i<pool.length;i++)for(let j=i+1;j<pool.length;j++)tryIds([pool[i].id,pool[j].id]);}
+    if(!best){const P3=pool.slice(0,12);for(let i=0;i<P3.length;i++)for(let j=i+1;j<P3.length;j++)for(let k=j+1;k<P3.length;k++)tryIds([P3[i].id,P3[j].id,P3[k].id]);}}
+  r.pkgKey=key;r.pkg=best?best.ids.map(id=>{const q=P(id);return {id,why:why(q)};}):[];return r.pkg;
+}
 function seasonReqHtml(){
   const q=S.sreq;if(!q||q.y!==S.year||S.phase!=='season'||!q.list.length)return '';
   const tag=r=>r.st==='done'?'<span class="tag f">완료</span>':r.st==='fail'?'<span class="tag inj">실패</span>':'<span class="tag cl">진행 중</span>';
   const cand=r=>{const p=r.cand&&P(r.cand.id);if(!p||r.st!=='open')return '';const t=p.team!=null?T(p.team):null;
-    return `<div class="small muted" style="margin-top:4px">감독이 눈여겨본 선수: <button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button> (${t?esc(t.short):'FA'} · ${esc(p.pos)} · ${hb(p)} · OVR ${ovr(p)})</div>`;};
+    let pk='';if(t&&t.id!==S.user&&!tradeOpen()){const g=mgrPkg(r);
+      pk=g==='unt'?`<div class="small muted" style="margin-top:4px">💬 감독: "${esc(p.name)}은(는) ${esc(t.short)}가 절대 안 내줄 핵심 선수라네요. 비슷한 다른 선수를 알아봐 주세요."</div>`:g&&g.length?`<div class="small" style="margin-top:4px">💬 감독: "${g.map(x=>{const q=P(x.id);return `<button class="link" data-act="player" data-arg="${q.id}">${esc(q.name)}</button>(${esc(q.pos)} · OVR ${ovr(q)}, ${x.why})`;}).join(' + ')} 정도면 ${esc(t.short)}도 받을 것 같습니다."</div>`
+        :`<div class="small muted" style="margin-top:4px">💬 감독: "우리 쪽에서 맞춰 줄 카드가 마땅치 않네요. 다른 선수를 알아봐 주셔도 됩니다."</div>`;}
+    return `<div class="small muted" style="margin-top:4px">감독이 눈여겨본 선수: <button class="link" data-act="player" data-arg="${p.id}">${esc(p.name)}</button> (${t?esc(t.short):'FA'} · ${esc(p.pos)} · ${hb(p)} · OVR ${ovr(p)})</div>${pk}`;};
   const btn=r=>{if(r.st!=='open')return '';const p=r.cand&&P(r.cand.id);
-    if(p&&p.team!=null&&p.team!==S.user&&!tradeOpen())return `<button class="btn sm primary" data-act="tradeFor" data-arg="${p.id}">트레이드 문의</button>`;
+    if(p&&p.team!=null&&p.team!==S.user&&!tradeOpen()){const g=mgrPkg(r);return g&&g!=='unt'&&g.length?`<button class="btn sm primary" data-act="tradeMgr" data-arg="${p.id}">감독 제안대로 트레이드 문의</button>`:`<button class="btn sm primary" data-act="tradeFor" data-arg="${p.id}">트레이드 문의</button>`;}
     if(p&&p.team==null)return `<button class="btn sm primary" data-act="player" data-arg="${p.id}">영입 제안</button>`;
     return `<button class="btn sm" data-act="tab" data-arg="trade">트레이드</button>`;};
   const left=q.due-S.day;
@@ -5867,6 +5893,7 @@ function act(a,v,el,e){
     case 'rnScNew':{const L=scoutPool(),x=L[+v];if(!x)return;L.splice(+v,1);x.hiredY=S.year+1;x.yrs+=1;S.scout=x;S.renewAsk=(S.renewAsk||[]).filter(k=>k!=='sc');news(`${x.name} 스카우트를 새로 영입했습니다 (안목 ${'★'.repeat(x.lv)}, ${SC_REG[x.reg]} 전문).`,'good');toast(`${x.name} 스카우트 영입`);commit();return;}
     case 'mgrRenew':{const m=T(S.user).mgr;if(!m||m.yrs>0)return;m.sal=sr(m.sal*1.1);m.yrs=Math.max(1,m.want||2);news(`${m.name} 감독과 ${m.yrs}년 연봉 ${won(m.sal)}에 재계약했습니다.`,'good');commit();return;}
     case 'scoutTeam':ui.scoutTeam=+v;render();return;
+    case 'tradeMgr':{const p=P(+v);if(!p||p.team==null)return;const r=(S.sreq&&S.sreq.list||[]).find(x=>x.cand&&x.cand.id===p.id);const g=r?mgrPkg(r):null;ui.tradeTeam=p.team;ui.give=(Array.isArray(g)?g:[]).map(x=>x.id).filter(id=>P(id)&&P(id).team===S.user);ui.get=[p.id];ui.msg='';ui.tab='trade';ui.modal=null;render();window.scrollTo(0,0);return;}
     case 'tradeFor':{const p=P(+v);if(!p||p.team==null)return;ui.tradeTeam=p.team;ui.give=[];ui.get=[p.id];ui.msg='';ui.tab='trade';ui.modal=null;render();window.scrollTo(0,0);return;}
     case 'tradeWith':ui.tradeTeam=+v;ui.give=[];ui.get=[];ui.tab='trade';render();window.scrollTo(0,0);return;
     case 'merch':{const [k,pid]=String(v).split(':');const r=merchLaunch(k,pid!=null?+pid:null);if(r)toast(r);commit();return;}
@@ -6012,8 +6039,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.12-109';
+const APP_VER='2026.12.13-110';
 const CHANGELOG=[
+ {v:'2026.12.13-110',d:'12월 13일',t:'현장 요청',items:['감독이 트레이드 요청 시 보낼 선수도 제안']},
  {v:'2026.12.12-109',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 시 경질·재계약 거절 없음']},
  {v:'2026.12.12-106',d:'12월 12일',t:'랭킹',items:['랭킹에 라이벌 단장 추가']},
  {v:'2026.12.12-105',d:'12월 12일',t:'스토브리그',items:['스토브리그 단장 인터뷰 추가']},

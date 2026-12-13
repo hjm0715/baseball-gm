@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797140286"></script>
-<script src="firebase-adapter.js?v=1797140286"></script>
-<script src="analytics.js?v=1797140286"></script>
+<script src="config.js?v=1797141987"></script>
+<script src="firebase-adapter.js?v=1797141987"></script>
+<script src="analytics.js?v=1797141987"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1161,7 +1161,7 @@ function invSeasonStart(first){
   if(cp.fm)for(const p of T(S.user).roster.map(P))if(p)p.fm=clamp((p.fm||0)+cp.fm,-1,1);
   if(cp.k==='us')for(const p of T(S.user).roster.map(P))if(p&&p.age<=25&&rand()<0.3){for(const k of (isP(p)?['stf','ctl']:['con','pow','eye']))p[k]=clamp(p[k]+1,20,95);}
   S.cash-=tot;if(S.fin)S.fin.inv=(S.fin.inv||0)+tot;
-  {const fc=fixedCosts();S.cash-=fc.tot;if(S.fin)S.fin.fix=(S.fin.fix||0)+fc.tot;news(`🧾 고정 지출 ${won(fc.tot)}: 선수단 보험·의료 ${won(fc.ins)}, 구장 노후 보수 ${won(fc.fac)}, 원정 이동·숙박 ${won(fc.trv)}.`,'');}
+  {const fc=fixedCosts();S.cash-=fc.tot;if(S.fin)S.fin.fix=(S.fin.fix||0)+fc.tot;news(`🧾 고정 지출 ${won(fc.tot)}: 선수단 보험·의료 ${won(fc.ins)}, 구장 노후 보수 ${won(fc.fac)}, 원정 이동·숙박 ${won(fc.trv)}${fc.hi>0?`, 고액 연봉 부대비용(에이전트·세무) ${won(fc.hi)}`:''}.`,'');}
   news(`💸 시즌 준비 비용 ${won(tot)}: ${parts.join(', ')}.${cp.fm?` 스프링캠프 효과로 선수단 컨디션이 올라왔어요.`:''}`,'');
 }
 function nsOpenNow(){const I=inv(),n=I.ns,t=T(S.user);n.done=S.year;n.nmLeft=NS.nameY;n.tenAt=tenY();S.fans=clamp(S.fans+NS.fans,0,100);S.owner=clamp(S.owner+NS.own2,0,100);
@@ -1178,7 +1178,7 @@ function invHtml(){
    ${off?`<div class="stack" style="gap:4px;margin:6px 0 10px">${CAMP.map(c=>`<label class="row small" style="gap:8px;cursor:pointer"><input type="radio" name="camp" data-act="invCamp" data-arg="${c.k}" ${cp===c.k?'checked':''}> <b>${c.n}</b> <span class="muted">${won(c.c)} · ${c.d}</span></label>`).join('')}</div>`:'<p class="muted small" style="margin:4px 0 10px">캠프지는 오프시즌에 고를 수 있어요.</p>'}
    <div class="eyebrow">🏗️ 구장 시설 <span class="muted small">· 한 번 공사 · 매년 유지비 8% · 공사는 오프시즌에만</span></div>
    <div class="stack" style="gap:6px;margin-top:6px">${Object.entries(STAD).map(([k,x])=>`<div class="row small" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span>${x.i} <b>${x.n}</b> <span class="muted">${x.d}</span></span>${I.stad[k]?'<span class="tag f">완공</span>':`<button class="btn sm" data-act="invStad" data-arg="${k}" ${off?'':'disabled'}>공사 ${won(x.c)} (유지 연 ${won(r1(x.c*0.08))})</button>`}</div>`).join('')}</div>
-   <p class="muted small" style="margin:10px 0 0">${nsOpen()?'구장 사용료: 신구장이라 면제.':`구장 사용료: 홈경기마다 ${won(LEASE)} (시즌 약 ${won(r1(LEASE*72))})를 지자체에 냅니다.`}<br>고정 지출(보험·구장 보수·원정 이동, 다음 시즌 약 ${(()=>{const fc=fixedCosts();return won(r1(fc.tot+0.7+0.25))})()})과 운영비는 단장 재임이 길어질수록 매년 늘어납니다.</p></div>`;
+   <p class="muted small" style="margin:10px 0 0">${nsOpen()?'구장 사용료: 신구장이라 면제.':`구장 사용료: 홈경기마다 ${won(LEASE)} (시즌 약 ${won(r1(LEASE*72))})를 지자체에 냅니다.`}<br>고정 지출(보험·구장 보수·원정 이동, 다음 시즌 약 ${(()=>{const fc=fixedCosts();return won(r1(fc.tot+0.5+0.25))})()})과 운영비는 단장 재임이 길어질수록 매년 늘어납니다.</p></div>`;
 }
 function farmPay(){const f=farmOf(T(S.user)),c=farmYearCost(f);if(c>0){S.cash-=c;S.fin.farm=(S.fin.farm||0)+c;}return c;}
 function eduOk(p){return p&&p.team===S.user&&p.age<=25&&!p.foreign&&!p.asia;}
@@ -1794,7 +1794,7 @@ function evtMake(k,ut){
     return {tid:t.id,title:`${t.short} 전력 급상승`,text:`${tname(t)}이(가) 대체 외국인 선수 영입과 부상자 복귀로 전력을 크게 끌어올렸어요.`,def:0,opts:[['확인','']]};}
   if(k==='rain'){if(!rot.length)return null;
     return {title:'장마철 연속 우천 취소',text:'비로 경기가 계속 밀려 더블헤더가 잡혔어요. 선발 투수들의 체력 부담이 커져요.',def:0,opts:[['확인','선발진 컨디션이 떨어져요']]};}
-  if(k==='owner'){const amt=Math.round(ri(8,15)+Math.min(15,Math.max(0,S.cash*0.05)));
+  if(k==='owner'){if(S.ownEvY===S.year||S.cash<20)return null;S.ownEvY=S.year;const amt=Math.round(ri(4,8)+Math.min(8,Math.max(0,S.cash*0.03)));
     return {amt,title:'구단주 예산 회수 요청',text:`모기업 사정을 이유로 구단주가 운영 자금 ${won(amt)}을(를) 반납하라고 요청했어요.`,def:0,opts:[[`예산 반납 (-${won(amt)})`,'자금이 줄지만 구단주와 관계는 지켜요'],['정중히 거절','자금은 지키지만 구단주 신뢰가 크게 떨어져요']]};}
   if(k==='mgrClash'){const p=pick(act.filter(x=>x.age<=23&&x.pot>=68));if(!p)return null;
     return {pid:p.id,title:'감독과 기용 갈등',text:`${mgrOf(ut).name} 감독이 유망주 ${jos(p.name,'을','를')} 2군으로 내리고 베테랑을 쓰겠다고 해요. 단장은 키워야 한다는 입장이죠.`,def:0,opts:[['감독 결정 존중','유망주는 2군으로 가고 감독과 관계는 좋아져요'],['유망주 기용 지시','유망주가 더 크지만 감독과 선수단 분위기가 나빠져요']]};}
@@ -1815,7 +1815,7 @@ function evtTick(){
   if(S.evt){if(S.day-S.evt.d>=3){news(`⏱️ '${S.evt.title}'에 결정을 내리지 않아 운영팀이 '${S.evt.opts[S.evt.def][0]}'(으)로 처리했어요.`);evtResolve(S.evt.def,true);}return;}
   if(S.day<5||S.day>=140||S.day-(S.evtLast??-99)<8||rand()>0.1)return;
   const ut=T(S.user);
-  for(let i=0;i<6;i++){const k=pick(['fatigue','feud','scandal','homesick','rookie','rival','rain','slump','owner','mgrClash','playtime','earlyRet','extension','owner','mgrClash','playtime','earlyRet','extension']),e=evtMake(k,ut);
+  for(let i=0;i<6;i++){const k=pick(['fatigue','feud','scandal','homesick','rookie','rival','rain','slump','owner','mgrClash','playtime','earlyRet','extension','slump','mgrClash','playtime','earlyRet','extension']),e=evtMake(k,ut);
     if(e){S.evt={...e,k,d:S.day,y:S.year};S.evtLast=S.day;S.evtY=S.year;S._evt=true;news(`⚡ 돌발 상황: ${e.title}`,'');return;}}
 }
 let evtSum='';
@@ -3318,9 +3318,9 @@ const PARENT=[{n:'경영 위기',ic:'🚨',bc:-25,d:'모기업 실적이 크게 
   {n:'안정',ic:'🏢',bc:0,d:'모기업 경영이 안정적입니다. 평소 수준의 지원을 받습니다.'},
   {n:'호황',ic:'📈',bc:12,d:'모기업 실적이 좋아 지원금이 늘었습니다. 투자할 기회예요.'}];
 const BC_BASE=46;
-function opsDay(){return 0.24+Math.min(0.12,(S.history||[]).length*0.01);}
+function opsDay(){return 0.12+Math.min(0.06,(S.history||[]).length*0.005);}
 function tenY(){return (S.history||[]).length;}
-function fixedCosts(){const y=tenY(),pay=cashPay(T(S.user));const ins=r1(1+pay*0.05),fac=nsOpen()?0:r1(Math.min(12,y*0.7)),trv=r1(Math.min(5,1.5+y*0.25));return {ins,fac,trv,tot:r1(ins+fac+trv)};}
+function fixedCosts(){const y=tenY(),pay=cashPay(T(S.user));const ins=r1(1+pay*0.05),fac=nsOpen()?0:r1(Math.min(8,y*0.5)),trv=r1(Math.min(5,1.5+y*0.25)),hi=r1(Math.max(0,pay-80)*0.4);return {ins,fac,trv,hi,tot:r1(ins+fac+trv+hi)};}
 const BC_RANK=[6,4,3,2,1,0,-1,-2,-3,-4];
 function aiBudget(t){if(t.budget==null){t.plv=t.plv??2;t.budget=84+PARENT[t.plv].bc;}return t.budget+(t.ns&&t.ns.done?4:0)+(t.id!==S.user?12:0);}
 function aiParentShift(){for(const t of S.teams){if(t.id===S.user)continue;const r=rand();t.plv=t.plv??2;
@@ -3421,8 +3421,8 @@ function startSeason(first){
   let bc=first?BC_BASE:parentShift();
   if(!first&&S.history&&S.history[0]){const h0=S.history[0],lr=h0.rr??h0.rank;if(lr>=1&&lr<=10){const adj=BC_RANK[lr-1]-(lr>=8?2:0);bc=Math.max(10,bc+adj);
     news(adj>=0?`📺 지난 시즌 ${lr}위 성적 덕분에 중계권·모기업 지원이 ${won(adj)} 늘었습니다 (올해 ${won(bc)}).`:`📺 지난 시즌 ${lr}위 성적으로 중계권 배분과 모기업 지원이 ${won(-adj)} 줄었습니다 (올해 ${won(bc)}).`,adj>=0?'good':'bad');}}
-  if(!first&&S.cash-loanBal()>100){const cut=Math.min(Math.max(0,bc-12),Math.round((S.cash-loanBal()-100)*0.2*10)/10);if(cut>0){bc=r1(bc-cut);news(`🏢 구단 통장에 잉여 자금이 쌓여 모기업이 올해 지원금을 ${won(cut)} 줄였습니다 (올해 ${won(bc)}).`,'bad');}}
-  if(!first&&S.cash-loanBal()>200){const rp=r1((S.cash-loanBal()-200)*0.15);S.cash-=rp;news(`🏢 모기업 차입금 상환으로 ${won(rp)}이 빠져나갔습니다.`,'bad');}
+  if(!first&&S.cash-loanBal()>250){const cut=Math.min(Math.max(0,bc-12),Math.round((S.cash-loanBal()-250)*0.1*10)/10);if(cut>0){bc=r1(bc-cut);news(`🏢 구단 통장에 잉여 자금이 쌓여 모기업이 올해 지원금을 ${won(cut)} 줄였습니다 (올해 ${won(bc)}).`,'bad');}}
+  if(!first&&S.cash-loanBal()>400){const rp=r1((S.cash-loanBal()-400)*0.1);S.cash-=rp;news(`🏢 모기업 차입금 상환으로 ${won(rp)}이 빠져나갔습니다.`,'bad');}
   S.cash+=bc;
   ensureMgrs();{const um=T(S.user).mgr;if(um&&um.yrs<=0){um.yrs=1;um.sal=sr(um.sal*1.1);news(`계약이 끝난 ${um.name} 감독과 1년 연봉 ${won(um.sal)}에 재계약했습니다.`);}}
   S.prevAtt=S.fin&&S.fin.homeG?S.fin.att/S.fin.homeG:null;
@@ -6039,8 +6039,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.13-110';
+const APP_VER='2026.12.13-111';
 const CHANGELOG=[
+ {v:'2026.12.13-111',d:'12월 13일',t:'밸런스',items:['운영자금 밸런스 조정: 아끼면 쌓이고, 많이 쓰면 부족해짐']},
  {v:'2026.12.13-110',d:'12월 13일',t:'현장 요청',items:['감독이 트레이드 요청 시 보낼 선수도 제안']},
  {v:'2026.12.12-109',d:'12월 12일',t:'단장 경질',items:['가을야구 진출 시 경질·재계약 거절 없음']},
  {v:'2026.12.12-106',d:'12월 12일',t:'랭킹',items:['랭킹에 라이벌 단장 추가']},

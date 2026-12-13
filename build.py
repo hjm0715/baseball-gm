@@ -30,14 +30,14 @@ head='''<!doctype html>
 <meta property="og:url" content="https://hjm0715.github.io/baseball-gm/">
 <meta property="og:site_name" content="야구 단장실">
 <meta property="og:locale" content="ko_KR">
-<meta property="og:image" content="https://hjm0715.github.io/baseball-gm/og.png">
+<meta property="og:image" content="https://hjm0715.github.io/baseball-gm/og2.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="야구 단장실 - 무료 웹 야구 단장 게임">
+<meta property="og:image:alt" content="야구 단장실 게임 화면 - 정규시즌 순위표">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="야구 단장실 - 내가 만드는 프로야구 구단">
 <meta name="twitter:description" content="FA, 트레이드, 드래프트, 감독 계약까지. 구단주에게 잘리지 않고 왕조를 세워 보세요.">
-<meta name="twitter:image" content="https://hjm0715.github.io/baseball-gm/og.png">
+<meta name="twitter:image" content="https://hjm0715.github.io/baseball-gm/og2.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">

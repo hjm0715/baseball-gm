@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797168908"></script>
-<script src="firebase-adapter.js?v=1797168908"></script>
-<script src="analytics.js?v=1797168908"></script>
+<script src="config.js?v=1797168975"></script>
+<script src="firebase-adapter.js?v=1797168975"></script>
+<script src="analytics.js?v=1797168975"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1554,6 +1554,7 @@ function repImg(r){const W=1080,H=1350,c=document.createElement('canvas');c.widt
   tx('⚾ 야구 단장실',70,H-60,30,'#fff',800);tx('hjm0715.github.io/baseball-gm',W-70,H-60,26,'#9fb3a8',500,'right');
   c.toBlob(async b=>{if(!b){toast('이미지를 만들지 못했어요.');return;}const name=`season-report-${r.y}.png`;
     try{const f=new File([b],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:`${r.y} 시즌 리포트`});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    try{const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;if(dl){try{await dl.save({filename:name,data:b});toast('시즌 리포트 이미지를 저장했어요.');}catch(e){if(e&&e.code!=='declined')toast('이미지를 저장하지 못했어요.');}return;}}catch(e){}
     const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);toast('시즌 리포트 이미지를 저장했어요.');},'image/png');}
 /* ---------- 투수 혹사 관리 ---------- */
 const PEN_MODE={save:{n:'보호',d:'전날 던진 불펜은 쉬게 하고 선발 투구 수도 줄여요. 부상은 줄지만 접전에서 불리할 수 있어요.',sp:-10},norm:{n:'보통',d:'3연투와 한 주 과부하만 막아요.',sp:0},all:{n:'총력',d:'3연투까지 허용하고 선발도 길게 던져요. 당장은 이기기 쉽지만 혹사 부상 위험이 커져요.',sp:10}};

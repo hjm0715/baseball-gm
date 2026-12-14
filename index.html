@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797168975"></script>
-<script src="firebase-adapter.js?v=1797168975"></script>
-<script src="analytics.js?v=1797168975"></script>
+<script src="config.js?v=1797259816"></script>
+<script src="firebase-adapter.js?v=1797259816"></script>
+<script src="analytics.js?v=1797259816"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -4715,7 +4715,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+firePopup()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?restoreCard()+intvCard()+pressCard()+tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+(ui.rep!=null?repModal():'')+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate?firePopup():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?restoreCard()+ultCard()+intvCard()+pressCard()+tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+(ui.rep!=null?repModal():'')+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate?firePopup()+ultPopup():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -4938,13 +4938,14 @@ function hotSeatCheck(){
   if((h.lv>=2||(h.lv>=1&&gap>=2))&&S.day-(S.lastStrike??-99)>=15){
     S.strikes++;S.lastStrike=S.day;
     if(S.strikes===1)news(`구단주가 단장에게 공식 경고를 보냈습니다: "${h.rs.slice(0,2).join(', ')}. 이대로면 곤란합니다."`,'bad');
-    else if(S.strikes===2)news('구단주 최후통첩: "다음 평가에서도 달라진 게 없으면 결단하겠습니다." 언론에서 단장 교체설이 나옵니다.','bad');
-    else if(S.day>=40&&!nsShield()&&(gmYear()===1?((h.lv===3&&S.owner<35)||S.owner<18)&&S.owner<22:((h.lv>=3&&S.owner<50)||S.owner<30)))return fireMid(h);
+    else if(S.strikes===2){news('언론에서 단장 교체설이 나옵니다.','bad');ultIssue(h,true);}
+    else if(S.day>=40&&!nsShield()&&S.ult&&S.ult.y===S.year&&S.day-S.ult.d>=10&&(gmYear()===1?((h.lv===3&&S.owner<35)||S.owner<18)&&S.owner<22:((h.lv>=3&&S.owner<50)||S.owner<30)))return fireMid(h);
     else news('구단주가 단장 교체를 진지하게 검토하고 있다는 보도가 나왔습니다.','bad');
   }else if(S.strikes>0&&(h.lv===0||(h.lv===1&&h.cut>=8&&S.day-(S.lastRelief??-99)>=20))){S.strikes--;S.lastRelief=S.day;news(h.lv===0?'성적과 여론이 안정되면서 단장 교체설이 잦아들었습니다.':`${h.gs.slice(0,2).join(', ')} 덕분에 구단주의 경고가 한 단계 누그러졌습니다.`,'good');}
   else if(h.cut>=10&&S.owner<60){S.owner=clamp(S.owner+1,0,100);news(`구단주가 반등 흐름에 만족감을 드러냈습니다: ${h.gs.slice(0,2).join(', ')} (구단주 신뢰 +1).`,'good');}
   try{fanTick();}catch(e){}
-  if(!nsShield()&&gap>0&&S.owner<(gmYear()===1?12:18)&&S.fans<(gmYear()===1?30:35)&&S.day>=30)return fireMid(h);
+  if(!nsShield()&&gap>0&&S.owner<(gmYear()===1?12:18)&&S.fans<(gmYear()===1?30:35)&&S.day>=30){if(S.ult&&S.ult.y===S.year&&S.day-S.ult.d>=10)return fireMid(h);ultIssue(h,true);}
+  try{ultCheck(h);}catch(e){console.warn(e);}
 }
 /* 경질된 게임은 어떤 저장(백업·기록·저장 코드)으로도 다시 이어 할 수 없음 */
 function firedList(){try{return JSON.parse(localStorage.getItem('gm_fired')||'[]');}catch(e){return [];}}
@@ -4961,6 +4962,47 @@ function fireMid(h){
   news(`${S.gm} 단장이 시즌 ${S.day}경기 만에 경질됐습니다.`,'bad');
   if(S.autoBoard!==false)setTimeout(()=>boardPost(true),300);
 }
+/* ---------- 구단주 최후통첩 ---------- */
+function gLeft(){const u=T(S.user);return Math.max(0,144-(u.w+u.l+u.d));}
+function fireForecast(){const ut=T(S.user),rk=standings().indexOf(ut)+1,gy=gmYear(),o=S.owner,R=[];
+  if(nsShield())return {rk,safe:true,R,shield:true};
+  if(rk<=5)return {rk,safe:true,R};
+  const miss=rk>S.target&&(rk>=6||rk-S.target>=2),mN=(S.missN||0)+(miss?1:0);
+  const fa=S.fanAcc&&S.fanAcc.y===S.year&&S.fanAcc.n?S.fanAcc.sum/S.fanAcc.n:S.fans;
+  if(o<(gy===1?25:40))R.push(`구단주 신뢰 ${Math.round(o)} (기준 ${gy===1?25:40})`);
+  if(mN>=3)R.push(`${mN}시즌 연속 목표 미달`);
+  else if(mN>=2&&o<50&&gy>=2)R.push('2시즌 연속 목표 미달');
+  if(o<(gy===1?35:50)&&fa<40)R.push(`팬 여론 시즌 평균 ${Math.round(fa)}`);
+  if((S.strikes||0)>=2&&o<(gy===1?28:48))R.push(`구단주 경고 ${S.strikes}회`);
+  const g=S.gmc;if(g&&S.year>=g.start+g.years-1&&o<62)R.push('단장 계약 마지막 해 (재계약 기준 신뢰 62)');
+  return {rk,safe:!R.length,R};}
+function ultOn(){return S.phase==='season'&&S.ult&&S.ult.y===S.year;}
+function ultIssue(h,mid){if(S.phase!=='season'||S.firedMid||(S.ult&&S.ult.y===S.year))return;const f=fireForecast();
+  S.ult={y:S.year,d:S.day,mid:!!mid,why:(mid?h.rs:f.R.length?f.R:h.rs).slice(0,3),seen:false};S._ult=true;
+  news(`🚨 구단주 최후통첩: "${S.ult.why.slice(0,2).join(', ')}. 이대로 시즌이 끝나면 단장을 바꾸겠습니다."`,'bad');}
+function ultCheck(h){if(S.phase!=='season'||S.day<60||(S.ult&&S.ult.y===S.year))return;const f=fireForecast();if(!f.safe&&!f.shield)ultIssue(h,false);}
+function ultConds(){const f=fireForecast(),ut=T(S.user),gy=gmYear(),need=gy===1?25:40,g=S.gmc,last=g&&S.year>=g.start+g.years-1;
+  const L=[[f.rk<=5,`가을야구 진출 (5위 이내) — 성공하면 시즌 후 경질 없음`,`현재 ${f.rk}위${f.rk>5?` · 5위와 ${(()=>{const st=standings(),a=st[4];return Math.max(0,((a.w-a.l)-(ut.w-ut.l))/2).toFixed(1).replace(/\.0$/,'');})()}경기 차`:''}`],
+    [S.owner>=(last?62:need+5),`구단주 신뢰 ${last?62:need+5} 이상${last?' (단장 재계약 기준)':''}`,`현재 ${Math.round(S.owner)}`],
+    [S.fans>=45,'팬 여론 45 이상',`현재 ${Math.round(S.fans)} (${fanMood(S.fans)[1]})`]];
+  return {f,L};}
+function ultTips(){const t=[];if(S.day<DEADLINE)t.push(`트레이드 마감까지 ${DEADLINE-S.day}일 — 약한 포지션을 보강하세요`);
+  try{const mh=mgrHeat();if(mh&&mh.lv>=2)t.push('감독 교체로 분위기를 바꿀 수 있어요 (감독 탭)');}catch(e){}
+  if(S.fans<45)t.push('팬 여론이 낮아요 — 연승, 팬 행사, 기자회견 답변이 도움이 돼요');
+  if(S.cash<0)t.push('운영 자금 적자도 구단주 평가를 깎아요');return t;}
+function ultBody(){const {f,L}=ultConds(),u=S.ult;
+  return `<p style="margin:0 0 10px">${f.safe?'<b class="txt-good">지금 시즌이 끝나면: 유임</b>':`<b style="color:var(--bad)">지금 시즌이 끝나면: 경질</b> <span class="muted small">(${esc(f.R.join(' · '))})</span>`} · 남은 ${gLeft()}경기</p>
+   <ul class="news">${L.map(([ok,k,v])=>`<li><span class="t">${ok?'✅':'⬜'} <b>${k}</b> <span class="muted small">${v}</span></span></li>`).join('')}</ul>
+   ${u&&u.mid?'<p class="small" style="margin:8px 0 0;color:var(--bad)">시즌 중에도 성적과 신뢰가 더 떨어지면 바로 경질될 수 있어요.</p>':''}
+   ${ultTips().length?`<div class="eyebrow" style="margin-top:10px">할 수 있는 것</div><ul class="news">${ultTips().map(x=>`<li><span class="t small">${esc(x)}</span></li>`).join('')}</ul>`:''}`;}
+function ultCard(){if(!ultOn()||S.fired)return '';const u=S.ult;
+  return `<div class="card" style="border:2px solid var(--bad);margin-bottom:16px"><div class="card-h"><h2>🚨 구단주 최후통첩</h2><span class="muted small">${u.d}경기째 통보</span></div>
+   <p class="small" style="margin:0 0 8px">"${esc(u.why.slice(0,2).join(', '))}. 이대로 시즌이 끝나면 단장을 바꾸겠습니다."</p>${ultBody()}</div>`;}
+function ultPopup(){if(!ultOn()||S.ult.seen||S.fired||S.celebrate)return '';const u=S.ult;
+  return `<div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-label="구단주 최후통첩" style="border-top:5px solid var(--bad)"><div class="modal-h"><div><div class="eyebrow">구단주실 호출</div><h2>🚨 최후통첩</h2></div></div>
+   <p style="margin:0 0 12px">구단주: "${esc(u.why.slice(0,2).join(', '))}. 솔직히 실망스럽습니다. 이대로 시즌이 끝나면 단장을 바꾸겠습니다."</p>
+   ${ultBody()}
+   <div class="row" style="margin-top:14px"><button class="btn primary" data-act="ultOk">반드시 만회하겠습니다</button></div></div></div>`;}
 /* ---------- 스토브리그 단장 인터뷰 ---------- */
 function intvAvail(){return S&&S.teams&&!S.fired&&S.phase==='off'&&S.offStage!=='review'&&!(S.intv&&S.intv.y===S.year);}
 function intvQs(){
@@ -5986,9 +6028,9 @@ function commit(){save();render();}
 function doSim(n){
   S.secIntro=false;
   const t=T(S.user),w0=t.w,l0=t.l,d0=t.d;let stopped=false;
-  let why='';for(let i=0;i<n&&S.phase==='season'&&!S.firedMid;i++){simDay();if(S._offer||S._evt||S._press){why=S._press?'press':S._evt?'evt':'offer';delete S._offer;delete S._evt;delete S._press;stopped=i<n-1;break;}}
+  let why='';for(let i=0;i<n&&S.phase==='season'&&!S.firedMid;i++){simDay();if(S._offer||S._evt||S._press||S._ult){why=S._ult?'ult':S._press?'press':S._evt?'evt':'offer';delete S._offer;delete S._evt;delete S._press;delete S._ult;stopped=i<n-1;break;}}
   const w=t.w-w0,l=t.l-l0,d=t.d-d0,g=w+l+d;
-  if(stopped)toast(`${why==='press'?'기자회견이 잡혀':why==='evt'?'구단에 돌발 상황이 생겨':'트레이드 제안이 와서'} 진행을 멈췄습니다 (${g}경기 ${w}승 ${l}패)`);
+  if(stopped)toast(`${why==='ult'?'구단주 최후통첩이 와서':why==='press'?'기자회견이 잡혀':why==='evt'?'구단에 돌발 상황이 생겨':'트레이드 제안이 와서'} 진행을 멈췄습니다 (${g}경기 ${w}승 ${l}패)`);
   else if(g>1)toast(`${g}경기 진행: ${w}승 ${l}패${d?' '+d+'무':''}${S._extNew?` · ✍️ FA 예상 선수 ${S._extNew}명 비FA 다년계약`:''}`);
   else if(S._extNew)toast(`✍️ FA 예상 선수 ${S._extNew}명이 비FA 다년계약을 맺었어요`);
   S._extNew=0;
@@ -6111,6 +6153,7 @@ function act(a,v,el,e){
     case 'faPrev':ui.faPrev=!ui.faPrev;render();return;
     case 'waivClaim':{const id=+v,c=S.waivClaim||(S.waivClaim=[]);if(c.includes(id))S.waivClaim=c.filter(x=>x!==id);else c.push(id);commit();return;}
     case 'pressPick':pressPick(v);commit();return;
+    case 'ultOk':if(S.ult){S.ult.seen=true;}commit();return;
     case 'pressSkip':if(S.press){S.press.done=true;S.press.hide=true;S.owner=clamp(S.owner-1,0,100);news('🎙️ 기자회견을 생략했어요. 언론의 비판 기사가 나왔어요 (구단주 신뢰 -1).','bad');}commit();return;
     case 'pressHide':if(S.press)S.press.hide=true;render();return;
     case 'penMode':if(PEN_MODE[v]){S.penMode=v;commit();}return;
@@ -6412,8 +6455,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.13-116';
+const APP_VER='2026.12.14-117';
 const CHANGELOG=[
+ {v:'2026.12.14-117',d:'12월 14일',t:'새 기능',items:['구단주 최후통첩 도입 (경질 전 경고)']},
  {v:'2026.12.13-116',d:'12월 13일',t:'새 기능',items:['육성선수 제도 도입 (로스터 탭)','시즌 리포트 카드 · 이미지 저장']},
  {v:'2026.12.13-115',d:'12월 13일',t:'버그 수정',items:['2차 드래프트 보호선수 인원 수정','2차 드래프트 1~3년차 자동 보호 오류 수정']},
  {v:'2026.12.13-114',d:'12월 13일',t:'현장 요청',items:['2차 드래프트 도입 (홀수 해 오프시즌)','AI 구단의 비FA 다년계약 축소, FA 대어는 시장에 나오도록 조정','해외파 복귀 FA·옵트아웃 추가','FA 대어 랭킹·FA 루머 뉴스','FA 성향에 출전 기회 추가','AI 구단의 대어 영입 경쟁 강화']},

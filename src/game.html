@@ -3593,7 +3593,9 @@ function startSeason(first){
     }
   }
   const pool=S.fa.map(P).sort((a,b)=>ovr(b)-ovr(a));
-  for(const p of pool.slice(40)){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}
+  {const fo=pool.filter(p=>p.foreign||p.asia),dm=pool.filter(p=>!p.foreign&&!p.asia);
+   const drop=[...fo.slice(30),...dm.filter(p=>ovr(p)<40),...dm.filter(p=>ovr(p)>=40).slice(80)];
+   for(const p of drop){S.fa=S.fa.filter(x=>x!==p.id);delete S.players[p.id];}}
   for(const id of Object.keys(S.players))if(S.players[id].team===null&&!S.fa.includes(+id))delete S.players[id];
   const srk=[...S.teams].sort((a,b)=>strength(b)-strength(a)).map(t=>t.id);
   {let tg=Math.max(3,srk.indexOf(S.user)+2);const g=S.gmc;if(g&&g.mod){const yr=S.year-g.start;if(g.mod<0||yr<(g.modYears||99))tg+=g.mod;}
@@ -6414,8 +6416,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.18-121';
+const APP_VER='2026.12.18-122';
 const CHANGELOG=[
+ {v:'2026.12.18-122',d:'12월 18일',t:'버그 수정',items:['FA 미아가 시즌 시작 때 사라지던 오류 수정 (시즌 중에도 계약 가능)']},
  {v:'2026.12.18-121',d:'12월 18일',t:'밸런스',items:['해외 복귀 선수 요구 연봉 현실화']},
  {v:'2026.12.18-120',d:'12월 18일',t:'편의',items:['해외 복귀 선수 요구 조건(계약 기간·총액) 표시']},
  {v:'2026.12.18-119',d:'12월 18일',t:'버그 수정',items:['FA 시장 마감 후 이적한 선수의 보상 선택이 건너뛰어지던 오류 수정']},

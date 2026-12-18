@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797603966"></script>
-<script src="firebase-adapter.js?v=1797603966"></script>
-<script src="analytics.js?v=1797603966"></script>
+<script src="config.js?v=1797604480"></script>
+<script src="firebase-adapter.js?v=1797604480"></script>
+<script src="analytics.js?v=1797604480"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -540,7 +540,9 @@ function faMarket(p){
 }
 function mktDisc(p){return Math.min(S.phase==='season'?0.7:0.5,(p.noBid||0)*0.1);}
 function discTag(p){const d=mktDisc(p);return p.team==null&&d>0?`<span class="tag cl" title="원하는 구단이 없어 스스로 몸값을 낮췄습니다">${p.lost===S.year||p.lost===S.year-1&&S.phase==='season'?'🧳 FA 미아 · ':'💸 '}몸값 -${Math.round(d*100)}%</span>`:'';}
+function retSal(p,k,cap){const o=ovr(p)-(p.pos==='RP'?4:0);let s=Math.pow(Math.max(0,o-44)/40,2)*70*SALX_F*k;s=Math.min(cap,s);if(p.age>=34)s*=0.75;return Math.max(1,r1(s));}
 function askSalary(p){
+  if(p.abroad&&p.team==null&&!p.foreign&&!p.asia)return retSal(p,0.55,25);
   const o=ovr(p)-(p.pos==='RP'?4:0);
   let s=Math.max(0.3,Math.pow(Math.max(0,o-44)/40,2)*70);
   if(p.foreign){s=clamp(s*1.15,5,25);if(isNewImport(p))s=Math.min(s,F_NEW);}
@@ -2605,7 +2607,7 @@ function mlbYear(){
   for(const {a,early} of out)mlbReturn(a,early);
 }
 function termTxt(sal,yrs){return `${yrs}년 총액 ${won(sal*yrs)} (연평균 ${won(sal)})`;}
-function mlbRetAsk(p){return {sal:sr(Math.max(1,askSalary(p)*1.2)),yrs:p.age<=31?4:p.age<=34?3:2};}
+function mlbRetAsk(p){return {sal:sr(retSal(p,0.7,30)),yrs:p.age<=31?4:p.age<=34?3:2};}
 function mlbReturn(a,early){
   const p=a.p,t=T(a.from);p.team=null;p.prev=a.from;p.faGrade=null;p.noBid=0;p.bids=[];resetStats(p);
   S.players[p.id]=p;
@@ -6467,8 +6469,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.18-120';
+const APP_VER='2026.12.18-121';
 const CHANGELOG=[
+ {v:'2026.12.18-121',d:'12월 18일',t:'밸런스',items:['해외 복귀 선수 요구 연봉 현실화']},
  {v:'2026.12.18-120',d:'12월 18일',t:'편의',items:['해외 복귀 선수 요구 조건(계약 기간·총액) 표시']},
  {v:'2026.12.18-119',d:'12월 18일',t:'버그 수정',items:['FA 시장 마감 후 이적한 선수의 보상 선택이 건너뛰어지던 오류 수정']},
  {v:'2026.12.16-118',d:'12월 16일',t:'밸런스',items:['중계권·모기업 지원금 시즌 중 분할 입금','올 시즌 예상 수지 표시 (구단 운영 탭)','하위권 지원금 감소 · 모기업 위기 충격 완화','최저 관중 상향']},

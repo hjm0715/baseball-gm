@@ -4200,13 +4200,20 @@ function restoreSame(o){if(!o||!S||!S.teams)return false;const H=S.history||[];i
   if((o.hist||[]).some(h=>H.some(x=>x.y===h.y&&x.rec===h.rec)))return true;
   try{const c=careerSummary0();if(Math.abs((o.seasons||0)-c.seasons)<=1&&(o.titles||0)===c.titles&&Math.abs((o.w||0)-c.w)<=150)return true;}catch(e){}
   return false;}
-function restoreCand(o){return !!(o&&o.gm&&!o.fired&&(o.seasons||0)>=2&&(o.seasons||0)>((S&&S.history||[]).length)+1&&!restoreSame(o));}
+function restoreCand(o){try{if(localStorage.getItem('gm_rst_undo'))return false;}catch(e){}if((!S||!S.teams)&&cloud.meta&&!metaFired(cloud.meta))return false;return !!(o&&o.gm&&!o.fired&&(o.seasons||0)>=2&&(o.seasons||0)>((S&&S.history||[]).length)+1&&!restoreSame(o));}
 async function restoreCheck(){if(!cloud.db||!cloud.uid||(S&&S.restoreSkip))return;try{const od=await cloud.db.collection('board').doc(cloud.uid).get();const o=restorePick(od&&od.exists?od.data():null);if(restoreCand(o)){cloud.boardRestore=o;render();}}catch(e){}}
 function restoreCard(){const o=cloud.boardRestore;if(!o||(S&&S.restoreSkip)||ui.restore||!restoreCand(o))return '';
   return `<div class="card" style="border:2px solid var(--accent)"><div class="card-h"><h2>🏛️ 랭킹 기록으로 단장 경력 복구</h2></div>
    <p style="margin:0 0 8px">이 계정의 랭킹에 지금 게임보다 긴 단장 기록이 남아 있어요: <b>${esc(o.team||'')} · ${o.seasons}시즌 · 우승 ${o.titles||0}회 · ${o.year}년까지</b> (통산 ${o.w||0}승 ${o.l||0}패)</p>
    <p class="small muted" style="margin:0 0 10px">복구하면 새 리그에서 <b>${(o.year||2026)+1}년 시즌</b>부터 시작하고, 단장 경력(시즌 기록 · 우승 · 업적 · 단장 점수 · 랭킹)을 그대로 이어받아요. 선수 명단은 랭킹에 저장돼 있지 않아서 복구할 수 없어요. 지금 게임은 이 기기 백업에 남아요.</p>
    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="careerRestore">단장 경력 복구하기</button><button class="btn sm" data-act="careerSkip">복구 안 함 (지금 게임으로 랭킹 갱신)</button></div></div>`;}
+function undoSrc(){const rf=S&&S.restoredFrom;if(!rf||Date.now()-(rf.at||0)>14*864e5)return null;
+  const m=(cloud.baks||[]).find(x=>x&&x.gid&&x.gid!==S.gid&&!metaFired(x)&&(!rf.prevGid||x.gid===rf.prevGid));if(m)return {m,txt:cloudMetaText(m)};
+  const pv=lsPeek(LS_KEY+'_prev');if(pv){try{const r=localStorage.getItem(LS_KEY+'_prev'),o=JSON.parse(r.startsWith('LZ1:')?LZ.unzip(r.slice(4)):r);if(o&&o.gid!==S.gid)return {local:1,txt:pv};}catch(e){}}return null;}
+function restoreUndoCard(){const u=undoSrc();if(!u)return '';
+  return `<div class="card" style="border:2px solid var(--accent)"><div class="card-h"><h2>↩️ 복구 전 게임으로 되돌리기</h2></div>
+   <p style="margin:0 0 10px">단장 경력 복구 전에 하던 게임이 백업에 남아 있어요: <b>${u.txt}</b></p>
+   <button class="btn primary" data-act="restoreUndo">복구 전 게임 불러오기</button></div>`;}
 function careerApply(o){
   const t=T(S.user),H=(o.hist||[]).map(h=>({y:h.y,rank:h.rank,rr:h.rank,rec:h.rec,post:h.post||'-',sw:h.sw||0,owner:80}));
   const sum=k=>H.reduce((a,h)=>a+(+String(h.rec).split('-')[k]||0),0);
@@ -4666,7 +4673,7 @@ function render(){
   const app=document.getElementById('app');
   if(!S){app.innerHTML=renderStart();return;}
   if(S.firedMid){app.innerHTML=renderFiredMid()+firePopup()+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');return;}
-  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?restoreCard()+ultCard()+intvCard()+pressCard()+tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+(ui.rep!=null?repModal():'')+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate?firePopup()+ultPopup():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
+  app.innerHTML=renderHeader()+`<main class="wrap">${inAppBar()}${saveFailBar()}${guestBar()}${ui.tab==='home'?restoreCard()+restoreUndoCard()+ultCard()+intvCard()+pressCard()+tipHtml()+evtResHtml()+absCardsHtml():''}${cloudBanner()}${ui.tab==='home'&&siteLoginCard(false)?`<div style="margin-bottom:14px">${siteLoginCard(false)}</div>`:''}${renderTab()}</main>`+renderModal()+(ui.rep!=null?repModal():'')+secFab()+(ui.sec?secPanel():'')+(S.celebrate?celebrateHtml():'')+(!S.celebrate?firePopup()+ultPopup():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!ui.modal&&(S.retNumAsk||[]).length?retNumPopHtml():'')+(!S.celebrate&&!S.ceremony&&!S.nsCer&&!(S.retNumAsk||[]).length?guestPop():'')+(S.nsCer&&!S.celebrate?nsCerHtml():'')+(S.ceremony&&!S.celebrate&&S.phase==='off'?ceremonyHtml():'')+(S.faReport&&!ui.modal?faReportHtml():'')+((S.compLost||[]).some(c=>c.pop)&&!ui.modal&&!S.faReport?compPopHtml():'')+((S.renewAsk||[]).length&&S.phase==='off'&&S.offStage!=='review'&&!S.ceremony&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?renewPopHtml():'')+((S.milDone||[]).some(x=>x.pop)&&!ui.modal&&!S.faReport&&!(S.compLost||[]).some(c=>c.pop)?milPopHtml():'')+cmpBar()+(ui.cmpOpen&&!ui.modal?cmpHtml():'')+(ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:'');
 }
 const GM_TYPES={
   rebuild:{n:'리빌딩형',years:4,sal:2,mod:2,modYears:2,trust:55,cash:0,winBonus:2,pitch:'당장 성적보다 팀의 미래를 봅니다. 처음 두 시즌은 목표 순위를 낮춰 드리겠습니다.',pros:['계약 4년으로 가장 깁니다','처음 2시즌은 목표 순위가 2단계 낮습니다','구단주 신뢰가 가장 높게 시작합니다'],cons:['연봉이 가장 적습니다','추가 운영 자금이 없습니다']},
@@ -6302,13 +6309,17 @@ function act(a,v,el,e){
     case 'import':{try{const o=importCode(document.getElementById('saveCode').value);if(firedBlock(o))return;ui.tab='home';ui.modal=null;ui.startStep=null;ui.msg='';boot({S:o});save();toast(`${tname(T(S.user))} 게임을 불러왔습니다.`);}catch(err){ui.msg='저장 코드를 읽을 수 없습니다. 코드 전체를 정확히 붙여넣었는지 확인하세요.';render();}return;}
     case 'newgame':ui.confirm='newgame';render();return;
     case 'cloudLoad':cloudLoadNow();return;
-    case 'careerRestore':{const o=cloud.boardRestore;if(!o)return;if(S&&S.teams&&!confirm(`단장 경력을 복구할까요?\n${o.team} · ${o.seasons}시즌 · 우승 ${o.titles||0}회 · ${o.year}년까지\n\n새 리그에서 ${(o.year||2026)+1}년 시즌부터 시작해요. 선수 명단은 복구되지 않아요.\n지금 게임은 이 기기 백업에 남아요.`))return;
+    case 'careerRestore':{const o=cloud.boardRestore;if(!o)return;if(S&&S.teams&&!confirm(`단장 경력을 복구할까요?\n${o.team} · ${o.seasons}시즌 · 우승 ${o.titles||0}회 · ${o.year}년까지\n\n⚠️ 지금 게임의 구단·선수·단장 이름은 모두 사라지고, 새 리그에서 ${(o.year||2026)+1}년 시즌부터 다시 시작해요. 선수 명단은 복구되지 않아요.\n\n지금 게임은 계정 백업에 남아서, 홈 화면의 '복구 전 게임으로 되돌리기'로 돌아갈 수 있어요.\n\n정말 복구할까요?`))return;
+      const prevGid=S&&S.gid;
       const gmN=(S&&S.gm)||ui.gmName||'단장';localKeep();ui.restore=o;S=null;ui.preview=buildLeague();ui.startStep=null;ui.tab='home';ui.cityIn=null;ui.nameIn=null;
       try{const parts=String(o.team||'').split(' ');if(parts.length>=2){ui.cityIn=parts[0];ui.nameIn=parts.slice(1).join(' ');}}catch(e){}
       {const TL=ui.preview.teams;let i=TL.findIndex(t=>ui.nameIn&&t.name===ui.nameIn);if(i<0)i=TL.findIndex(t=>ui.cityIn&&t.city===ui.cityIn);ui.startTeam=i<0?0:i;}
       ui.gmName=gmN;ui.gmPick='std';ui.gmRaise=false;
       try{localStorage.removeItem(LS_KEY);}catch(e){}cloud.newer=false;cloud.force=true;
-      act('signGM');try{save();}catch(e){}try{cloudSave();}catch(e){}window.scrollTo(0,0);toast(S&&S.restoredFrom?'🏛️ 단장 경력을 복구했어요!':'복구에 실패했어요. 다시 시도해 주세요.');return;}
+      act('signGM');if(S&&S.restoredFrom)S.restoredFrom.prevGid=prevGid||null;try{save();}catch(e){}try{cloudSave();}catch(e){}window.scrollTo(0,0);toast(S&&S.restoredFrom?'🏛️ 단장 경력을 복구했어요!':'복구에 실패했어요. 다시 시도해 주세요.');return;}
+    case 'restoreUndo':{const u=undoSrc();if(!u)return;if(!confirm('단장 경력 복구 전에 하던 게임으로 되돌릴까요?\n'+u.txt.replace(/<[^>]+>/g,'')))return;try{localStorage.setItem('gm_rst_undo','1');}catch(e){}cloud.boardRestore=null;
+      if(u.local){act('localPrevLoad');return;}
+      (async()=>{await cloudLoadMeta(u.m,'복구 전 게임');if(S&&S.gid===u.m.gid){S.restoreSkip=true;cloud.boardRestore=null;save();render();}})();return;}
     case 'careerSkip':if(!confirm('랭킹의 예전 단장 기록을 지금 게임 기록으로 바꿀까요? 예전 기록은 되돌릴 수 없어요.'))return;if(S&&S.teams){S.restoreSkip=true;cloud.boardRestore=null;save();boardPost(false);}else{cloud.boardRestore=null;render();}return;
     case 'shareGame':{const url='https://hjm0715.github.io/baseball-gm/',t=S&&S.teams?T(S.user):null;
       const text=t?`야구 단장실에서 ${tname(t)} 단장 ${(()=>{try{return gmYear();}catch(e){return 1;}})()}년째! 너도 구단 하나 맡아 봐 ⚾`:'내가 프로야구 단장이 된다면? 무료 야구 단장 게임 ⚾';
@@ -6416,8 +6427,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.18-122';
+const APP_VER='2026.12.19-123';
 const CHANGELOG=[
+ {v:'2026.12.19-123',d:'12월 19일',t:'버그 수정',items:['단장 경력 복구 시 기존 게임이 사라지던 문제 수정','복구 전 게임으로 되돌리기 추가']},
  {v:'2026.12.18-122',d:'12월 18일',t:'버그 수정',items:['FA 미아가 시즌 시작 때 사라지던 오류 수정 (시즌 중에도 계약 가능)']},
  {v:'2026.12.18-121',d:'12월 18일',t:'밸런스',items:['해외 복귀 선수 요구 연봉 현실화']},
  {v:'2026.12.18-120',d:'12월 18일',t:'편의',items:['해외 복귀 선수 요구 조건(계약 기간·총액) 표시']},

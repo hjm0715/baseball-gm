@@ -29,9 +29,9 @@
 <meta name="theme-color" content="#0b2a5b">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"야구 단장실","alternateName":"KBO 야구 단장 게임","url":"https://hjm0715.github.io/baseball-gm/","description":"프로야구 구단 단장이 되어 FA, 트레이드, 드래프트, 외국인 선수, 감독 계약까지 운영하는 무료 웹 야구 매니지먼트 게임","genre":["스포츠","시뮬레이션","매니지먼트"],"gamePlatform":["Web browser","Mobile"],"applicationCategory":"Game","operatingSystem":"Any","inLanguage":"ko","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"KRW"}}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BE%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=1797664106"></script>
-<script src="firebase-adapter.js?v=1797664106"></script>
-<script src="analytics.js?v=1797664106"></script>
+<script src="config.js?v=1797664849"></script>
+<script src="firebase-adapter.js?v=1797664849"></script>
+<script src="analytics.js?v=1797664849"></script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 </head>
 <body>
@@ -1378,7 +1378,7 @@ function strength(t){
   const ps=pitchers(t);
   return top(hitters(t),9)*.5+top(ps.filter(p=>p.pos==='SP'),5)*.3+top(ps.filter(p=>p.pos==='RP'),5)*.2;
 }
-function peekSP(t){for(let k=0;k<t.rot.length;k++){const p=P(t.rot[(t.rotIdx+k)%t.rot.length]);if(p&&!p.inj)return p;}return null;}
+function peekSP(t){for(let k=0;k<t.rot.length;k++){const p=P(t.rot[(t.rotIdx+k)%t.rot.length]);if(p&&!p.inj&&p.act&&p.team===t.id&&spRest(p)>=3)return p;}return null;}
 
 /* ---------- game simulation ---------- */
 function gameLineup(t){
@@ -1393,12 +1393,17 @@ function gameLineup(t){
   }
   return lu;
 }
+/* 선발 휴식: 마지막 등판(30구 이상) 후 지난 날짜. 2일 이하 등판 불가, 3일 큰 부진, 4일 약간 부진 */
+function spRest(p){return p&&p.lastY===S.year&&(p.lastPc||0)>=30&&p.lastDay!=null?S.day-p.lastDay:99;}
+function restPf(p){const r=spRest(p);return r<=2?0.65:r===3?0.72:r===4?0.92:1;}
+function restLim(p){const r=spRest(p);return r<=2?-40:r===3?-30:r===4?-10:0;}
+function restTag(p){const r=spRest(p);return r<=4?` <span class="tag ${r<=3?'bad':'cl'}" title="마지막 등판 후 ${r}일">⏳ 휴식 ${r}일</span>`:'';}
 function gameSP(t){
   for(let k=0;k<t.rot.length;k++){
     const id=t.rot[(t.rotIdx+k)%t.rot.length],p=P(id);
-    if(p&&!p.inj&&p.act&&p.team===t.id){t.rotIdx=(t.rotIdx+k+1)%t.rot.length;return id;}
+    if(p&&!p.inj&&p.act&&p.team===t.id&&spRest(p)>=3){t.rotIdx=(t.rotIdx+k+1)%t.rot.length;return id;}
   }
-  const ps=pitchers(t).filter(p=>!p.inj&&p.act).sort((a,b)=>b.sta-a.sta);
+  const ps=pitchers(t).filter(p=>!p.inj&&p.act).sort((a,b)=>((spRest(b)>=3)-(spRest(a)>=3))||(b.sta-a.sta));
   return (ps[0]||pitchers(t)[0]).id;
 }
 const POS_DW={C:1.3,SS:1.4,'2B':1.15,CF:1.3,'3B':1.0,LF:0.8,RF:0.85,'1B':0.6};
@@ -1568,7 +1573,8 @@ function pFat(p){const L=wlLog(p);let cons=0;for(let d=S.day-1;d>=S.day-6;d--){i
   else{if(cons>=3||wk>=95)lv=2;else if(cons>=2||wk>=65)lv=1;}
   return {cons,wk,last,lv,sp};}
 function fatPf(p){const f=pFat(p);if(f.sp)return f.lv>=2?0.95:1;return (f.cons>=3?0.88:f.cons>=2?0.95:1)*(f.wk>=85?0.95:1);}
-function fatTag(p){if(!isP(p)||S.phase!=='season')return '';const f=pFat(p);if(!f.lv)return '';return `<span class="tag ${f.lv>=2?'bad':'cl'}" title="최근 7일 ${f.wk}구${f.cons?` · ${f.cons}일 연속 등판`:''}">${f.lv>=2?'🥵 혹사':'😮‍💨 피로'}</span>`;}
+function fatTag(p){const rt=isP(p)&&(S.phase==='season'||S.phase==='post')&&p.team!=null&&T(p.team)&&T(p.team).rot.includes(p.id)?restTag(p):'';return fatTag0(p)+rt;}
+function fatTag0(p){if(!isP(p)||S.phase!=='season')return '';const f=pFat(p);if(!f.lv)return '';return `<span class="tag ${f.lv>=2?'bad':'cl'}" title="최근 7일 ${f.wk}구${f.cons?` · ${f.cons}일 연속 등판`:''}">${f.lv>=2?'🥵 혹사':'😮‍💨 피로'}</span>`;}
 function wlInjMul(p){if(!isP(p))return 1;const f=pFat(p);return f.lv>=2?3:f.lv===1?1.6:1;}
 function penHtml(){if(S.phase!=='season')return '';const t=T(S.user),m=penMode(t);
   const L=pitchers(t).filter(p=>p.act&&!p.inj).map(p=>({p,f:pFat(p)})).filter(x=>x.f.wk>0).sort((a,b)=>b.f.lv-a.f.lv||b.f.wk-a.f.wk).slice(0,8);
@@ -1586,8 +1592,8 @@ function simGame(hId,aId,rec,post){
   const dayC=tm.map(t=>{let c=clamp(norm(0,0.017),-0.04,0.04);if(!post&&S.phase==='season'&&S.day>=20&&t.w+t.l>0){const pc=t.w/(t.w+t.l);c-=(pc-0.5)*0.18+Math.max(0,pc-0.6)*0.3;}if(!post&&S.phase==='season'&&S.day>=70)c+=raceAdj(t);return c;});
   const MO=M.map((m,i)=>({hr:m.style==='power'?1.08:m.style==='small'?0.95:1,k:m.style==='power'?1.05:1,hit:(m.tac-60)*0.0004+(m.lead-60)*0.0002+(tm[i].id===S.user?(S.mood||0):0)+(tm[i].mo||0)+dayC[i]+(post?(rand()-0.5)*0.07:0)+(tm[1-i].id===S.user?Math.min(3,defChamp())*0.005:0)+(tm[i].id===S.user?(inv().ana||0)*0.0015+(i===1&&nsOpen()?NS.home:0):0)-(tm[1-i].id===S.user?(inv().ana||0)*0.001:0)}));
   const spAdj=M.map(m=>(m.style==='starter'?12:m.style==='bullpen'?-15:0)+(m.pit-60)*0.15);
-  const limit=(d,p)=>{const si=g.indexOf(d);return d.used[0]===p.id?55+p.sta*0.55+spAdj[si]+(post?0:PEN_MODE[penMode(d.t)].sp):12+p.sta*0.35;};
-  const ffC={},ff=p=>post?1:(ffC[p.id]??(ffC[p.id]=fatPf(p)));
+  const limit=(d,p)=>{const si=g.indexOf(d);return d.used[0]===p.id?55+p.sta*0.55+spAdj[si]+restLim(p)+(post?0:PEN_MODE[penMode(d.t)].sp):12+p.sta*0.35;};
+  const ffC={},ff=p=>ffC[p.id]??(ffC[p.id]=(post?1:fatPf(p))*(g.some(d=>d.used[0]===p.id)?restPf(p):1));
 
   function reliever(d,inn,diff,closerSit){
     const t=d.t,pm=penMode(t),rested=p=>{if(post)return true;const f=pFat(p);if(pm==='save')return !(p.lastDay===S.day-1)&&f.wk<70;if(pm==='all')return f.cons<3&&!(p.lastDay===S.day-1&&(p.lastPc||0)>=40);return !(p.lastDay===S.day-1&&(p.lastPc||0)>=25)&&f.cons<2&&f.wk<95;};
@@ -1690,7 +1696,7 @@ function simGame(hId,aId,rec,post){
   }
   for(const side of [0,1]){
     const x=g[side];
-    for(const id of x.used){const p=P(id);p.lastDay=S.day;p.lastPc=x.pc[id]||0;
+    for(const id of x.used){const p=P(id);p.lastDay=S.day;p.lastY=S.year;p.lastPc=x.pc[id]||0;
       if(rec&&!post&&S.phase==='season'){p.wl=(p.wl||[]).filter(w=>w.y===S.year&&S.day-w.d<=6);p.wl.push({y:S.year,d:S.day,pc:p.lastPc});
         if(x.t.id===S.user){const hc=S.abuseCd||(S.abuseCd={});if((p.lastPc>=120||wlLog(p).filter(w=>w.d>=S.day-2).length>=3)&&S.day-(hc[p.id]??-99)>=12){hc[p.id]=S.day;S.fans=clamp(S.fans-1,0,100);news(`🥵 ${p.name} ${p.lastPc>=120?`${p.lastPc}구 역투`:'3연투'} — 혹사 논란이 일고 있어요 (팬 -1). 투수 피로도 카드에서 관리할 수 있어요.`,'bad');fanEv(`${p.name} 저렇게 굴리다 팔 나간다… 관리 좀 해라`,'bad');}}}}
     if(rec){
@@ -5141,7 +5147,7 @@ function renderHome(){
   let match='';
   if(m){
     const home=m[0]===S.user,opp=T(home?m[1]:m[0]),mySP=peekSP(ut),oSP=peekSP(opp);
-    const side=(t,sp,lab)=>`<div class="side">${`<span class="tchip lg" style="--tc:${t.color};--tx:${inkFor(t.color)}">${t.short}</span>`}<div><b>${esc(tname(t))}</b><span>${lab} · ${t.w}승 ${t.l}패 · 선발 ${sp?esc(sp.name):'-'}${sp?` (ERA ${era(sp.ps)})`:''}</span></div></div>`;
+    const side=(t,sp,lab)=>`<div class="side">${`<span class="tchip lg" style="--tc:${t.color};--tx:${inkFor(t.color)}">${t.short}</span>`}<div><b>${esc(tname(t))}</b><span>${lab} · ${t.w}승 ${t.l}패 · 선발 ${sp?esc(sp.name):'-'}${sp?` (ERA ${era(sp.ps)})${restTag(sp)}`:''}</span></div></div>`;
     const a=home?opp:ut,h=home?ut:opp;
     match=`<div class="match">${side(a,a===ut?mySP:oSP,'원정')}<span class="vs">VS</span>${side(h,h===ut?mySP:oSP,'홈')}</div>`;
   }
@@ -6482,8 +6488,9 @@ function boot(data){
   on('rcCopy',()=>{try{const t=lsRead()||'';navigator.clipboard.writeText(t).then(()=>alert('세이브 데이터를 복사했어요. 메모장 등에 붙여넣어 보관하세요.'));}catch(err){alert('복사하지 못했어요.');}});
 }};}
 /* ---------- 업데이트 소식 ---------- */
-const APP_VER='2026.12.19-123';
+const APP_VER='2026.12.19-124';
 const CHANGELOG=[
+ {v:'2026.12.19-124',d:'12월 19일',t:'선발 휴식',items:['선발투수 휴식일 적용 (포스트시즌 포함)']},
  {v:'2026.12.19-123',d:'12월 19일',t:'버그 수정',items:['단장 경력 복구 시 기존 게임이 사라지던 문제 수정','복구 전 게임으로 되돌리기 추가']},
  {v:'2026.12.18-122',d:'12월 18일',t:'버그 수정',items:['FA 미아가 시즌 시작 때 사라지던 오류 수정 (시즌 중에도 계약 가능)']},
  {v:'2026.12.18-121',d:'12월 18일',t:'밸런스',items:['해외 복귀 선수 요구 연봉 현실화']},
